@@ -11,6 +11,24 @@ export const paint = (color?: ChartPaint) => (color?.startsWith("--") ? `var(${c
 
 const fmt = (n: number) => n.toLocaleString();
 
+/** Measure an element's width now and whenever it later resizes, so charts do not wait on a late ResizeObserver. */
+function useHostWidth(host: { current: HTMLElement | null }) {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const apply = () => {
+      const next = Math.floor(el.getBoundingClientRect().width);
+      setWidth((prev) => (prev === next ? prev : next));
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return width;
+}
+
 type TipRow = { color: ChartPaint; label: string; value: string };
 type Tip = { anchor: DOMRect; title: string; rows: TipRow[] } | null;
 
@@ -161,15 +179,9 @@ export function ColumnChart({ rows, series, label, height = 150, unit = "", valu
   onSelect?: (label: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const width = useHostWidth(host);
   const [active, setActive] = useState<number | null>(null);
   const { tip, show, hide } = useTip();
-  useEffect(() => {
-    if (!host.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    observer.observe(host.current);
-    return () => observer.disconnect();
-  }, []);
   const sqrt = scale === "sqrt";
   const padL = sqrt ? 4 : 34, padB = 22, padT = valueLabels ? 26 : 8;
   const value = (row: (typeof rows)[number], key: string) => Number(row[key]) || 0;
@@ -270,17 +282,11 @@ export function AreaChart({ rows, series, label, height = 150, unit = "", zoomab
 }) {
   const host = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(0);
+  const width = useHostWidth(host);
   const [active, setActive] = useState<number | null>(null);
   const [range, setRange] = useState<[number, number] | null>(null);
   const drag = useRef<{ x: number; start: number } | null>(null);
   const { tip, show, hide } = useTip();
-  useEffect(() => {
-    if (!host.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    observer.observe(host.current);
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => { setRange(null); }, [rows.length]);
   const zoomState = useRef({ range, total: rows.length, padL: 34, plotW: 0 });
   useEffect(() => {

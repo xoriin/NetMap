@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AreaChart, BarList, ChartLegend, ChartValueLabel, ChartTooltip, useTip, paint, smoothPath } from './ChartPrimitives';
 import type { ChartData } from './PersonalChart';
 import { chartLegendPosition, composeChartView, type ChartViewOptions } from '../utils/chartViews';
@@ -12,10 +12,15 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
   const visualHost = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const { tip, show, hide } = useTip();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const measured = visualHost.current ?? host.current;
     if (!measured) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const apply = () => {
+      const next = Math.floor(measured.getBoundingClientRect().width);
+      setWidth((prev) => (prev === next ? prev : next));
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
     observer.observe(measured);
     return () => observer.disconnect();
   }, [options.type, options.position, options.legend, options.chart, options.bars, options.bar_position, data.rows.length, data.series.length]);
