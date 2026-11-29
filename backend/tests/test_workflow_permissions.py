@@ -7,6 +7,11 @@ import pytest
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 
+# release.yml needs actions: read for `gh run list` and `gh run watch`.
+ALLOWED_DEFAULT_PERMISSIONS = {
+    "release.yml": {"contents": "read", "actions": "read"},
+}
+
 
 @pytest.mark.parametrize("workflow", sorted(WORKFLOWS.glob("*.yml")), ids=lambda p: p.name)
 def test_workflows_default_to_read_only_contents(workflow):
@@ -14,7 +19,12 @@ def test_workflows_default_to_read_only_contents(workflow):
     # inherited default for sibling jobs or reusable workflow calls.
     match = re.search(r"^permissions:\n((?:[ \t]+[^\n]*\n)+)", workflow.read_text(), re.M)
     assert match is not None, f"{workflow.name} needs explicit default token permissions"
-    assert match.group(1).strip() == "contents: read"
+    allowed = ALLOWED_DEFAULT_PERMISSIONS.get(workflow.name)
+    if allowed is not None:
+        granted = dict(re.findall(r"^[ \t]+(\w+):[ \t]+(\w+)[ \t]*$", match.group(1), re.M))
+        assert granted == allowed
+    else:
+        assert match.group(1).strip() == "contents: read"
 
 
 def test_only_release_publication_can_write_repository_contents():
