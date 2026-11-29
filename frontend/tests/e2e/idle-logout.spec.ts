@@ -16,8 +16,14 @@ async function openDashboard(page: Page, idleMinutes: number) {
     logouts.length > 0 ? route.fulfill({ status: 401, json: { detail: "Session revoked" } }) : route.fallback()
   );
   await page.clock.install();
+  const settingsLoaded = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/admin/settings/app") && response.ok()
+  );
   await page.goto("/");
+  await settingsLoaded;
   await expect(page.locator(".sidebar")).toBeVisible();
+  // Settings land through a fetch; let React apply idle_timeout_minutes and arm the timer.
+  await page.clock.runFor(50);
   return logouts;
 }
 
@@ -41,8 +47,7 @@ test("the idle sign-out notice uses the plural for longer timeouts", async ({ pa
 test("idle users stay signed in when the timeout is disabled", async ({ page }) => {
   const logouts = await openDashboard(page, 0);
   await page.clock.fastForward(3 * 60 * 60_000);
-  // Sign-out is asynchronous; give a stray timer time to complete before asserting it never ran.
-  await page.waitForTimeout(1_500);
+  await page.clock.runFor(1);
   expect(logouts).toHaveLength(0);
   await expect(page.locator(".sidebar")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign In" })).toHaveCount(0);
