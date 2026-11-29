@@ -53,14 +53,14 @@ for(const theme of ['light','dark'] as const) {
   await form.getByRole('button',{name:'Save',exact:true}).click();
   await expect(form).toBeHidden();
   expect(posts).toBe(1);
-  expect(state.addressPatches.at(-1)).toEqual([1,{device_id:88}]);
+  await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:88}]);
   await expect(sidebar.getByRole('button',{name:'Open device',exact:true})).toBeVisible();
   await pickDevice(page,'Not linked');
-  expect(state.addressPatches.at(-1)).toEqual([1,{device_id:null}]);
+  await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:null}]);
   await pickDevice(page,'Existing server');
-  expect(state.addressPatches.at(-1)).toEqual([1,{device_id:7}]);
+  await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:7}]);
   await sidebar.getByRole('button',{name:'Unlink',exact:true}).click();
-  expect(state.addressPatches.at(-1)).toEqual([1,{device_id:null}]);
+  await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:null}]);
   await expect(sidebar.getByRole('button',{name:'Add to Inventory',exact:true})).toBeVisible();
  });
 }
@@ -106,7 +106,7 @@ test('a failed link after creating a device retries without creating a second de
  await retry.getByRole('button',{name:'Retry link',exact:true}).click();
  await expect(retry).toBeHidden();
  expect(posts).toBe(1);
- expect(state.addressPatches.at(-1)).toEqual([1,{device_id:91}]);
+ await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:91}]);
 });
 
 test('address editors without Inventory write can link but cannot create devices',async({page})=>{
@@ -151,7 +151,7 @@ test('an Inventory device with an equivalent IPv6 spelling is offered instead of
  await page.getByRole('button',{name:'Link device',exact:true}).last().click();
  await expect(page.getByRole('dialog',{name:'Add device',exact:true})).toBeHidden();
  expect(posts).toBe(0);
- expect(state.addressPatches.at(-1)).toEqual([1,{device_id:12}]);
+ await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:12}]);
 });
 
 test('a successful create-and-link never shows the retry dialog while the link is saving',async({page})=>{
@@ -176,6 +176,6 @@ test('a successful create-and-link never shows the retry dialog while the link i
  await expect(page.getByRole('dialog',{name:'Link the created device'})).toHaveCount(0);
  release();
  await expect(form).toBeHidden();
- expect(state.addressPatches.at(-1)).toEqual([1,{device_id:95}]);
+ await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:95}]);
  expect(await page.evaluate(()=>(window as unknown as {retrySeen?:boolean}).retrySeen ?? false)).toBe(false);
 });
