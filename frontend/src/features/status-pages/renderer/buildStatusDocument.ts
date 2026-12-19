@@ -4,6 +4,7 @@ import type {
 } from "../statusPagesApi";
 import { themeCss } from "./themeCss";
 import { HEARTBEAT_SCRIPT } from "./heartbeatScript";
+import { safeHttpUrl } from "../../../utils/url";
 import type { DarkStyle } from "../../../providers/ThemeProvider";
 import { groupIconMarkup, groupIconShapes } from "../groupIcons";
 import { REDUCED_MOTION_OVERRIDE, RENDERER_CSP, type StatusColorScheme, builtinStyles } from "./builtinStyles";
@@ -109,16 +110,6 @@ function makeBuilder(doc: Document, now: Date, arrivals: Map<number, Set<number>
       return node;
     },
   };
-}
-
-export function safeHttpUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
-  } catch {
-    return null;
-  }
 }
 
 function externalLink(b: Builder, href: string | null | undefined, text: string): HTMLAnchorElement | null {

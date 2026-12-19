@@ -19,6 +19,7 @@ import { useToast } from "../../components/Toast";
 import { useApiQuery } from "../../hooks/useApiQuery";
 import { DeviceForm } from "../devices/DeviceForm";
 import { parseIp, sameIp } from "../../utils/ipParse";
+import { safeHttpUrl } from "../../utils/url";
 import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
 
 /** Hierarchy is a lens on the register, never a prerequisite for entering an address. */
@@ -815,7 +816,7 @@ export function ExternalIpPanel({
                             <td className={alt.trim()}>
                               <span className="external-ip-purpose-cell">
                                 {address.label || <span className="external-ip-muted">—</span>}
-                                {address.url && <a className="external-ip-url" href={address.url} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>Open</a>}
+                                {safeHttpUrl(address.url) && <a className="external-ip-url" href={safeHttpUrl(address.url)!} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>Open</a>}
                               </span>
                             </td>
                             <td className={alt.trim()}>{device ?? <span className="external-ip-muted">—</span>}</td>

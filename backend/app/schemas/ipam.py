@@ -2,6 +2,7 @@ from __future__ import annotations
 
 
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -214,6 +215,11 @@ class ExternalIpSummary(BaseModel):
     free: int
 
 
+def _is_web_url(value: str) -> bool:
+    parts = urlsplit(value)
+    return parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
+
+
 class ExternalIpAddressBase(BaseModel):
     location_id: int | None = None
     device_id: int | None = None
@@ -223,6 +229,16 @@ class ExternalIpAddressBase(BaseModel):
     owner: str | None = Field(default=None, max_length=120)
     tags: str | None = Field(default=None, max_length=500)
     notes: str | None = None
+
+    @field_validator("url")
+    @classmethod
+    def _web_url(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        if not value:
+            return None
+        if not _is_web_url(value):
+            raise ValueError("URL must start with http:// or https:// and include a host")
+        return value
 
 
 class ExternalIpAddressCreate(ExternalIpAddressBase):
@@ -242,6 +258,12 @@ class ExternalIpAddressOut(ExternalIpAddressBase):
     updated_at: UtcDatetime
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("url")
+    @classmethod
+    def _web_url(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value if value and _is_web_url(value) else None
 
 
 class ExternalMigrationDecline(BaseModel):

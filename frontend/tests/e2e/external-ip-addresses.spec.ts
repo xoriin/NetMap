@@ -645,3 +645,17 @@ test("#53 a range with one missing address does not inherit single-address Inven
   expect(state.addresses).toHaveLength(2);
   expect(state.addressPatches).toEqual([]);
 });
+
+test("only http and https address URLs become Open links", async ({ page }) => {
+  await setupExternalIps(page, {
+    addresses: [
+      mockAddress({ id: 1, ip_address: "203.0.113.21", url: "javascript:alert(document.domain)" }),
+      mockAddress({ id: 2, ip_address: "203.0.113.22", url: "https://portal.example.com/ip/22" }),
+      mockAddress({ id: 3, ip_address: "203.0.113.23", url: "data:text/html,<script>alert(1)</script>" }),
+    ],
+  });
+  await expect(page.getByText("203.0.113.21", { exact: true })).toBeVisible();
+  const links = page.locator("a.external-ip-url");
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveAttribute("href", "https://portal.example.com/ip/22");
+});
