@@ -92,6 +92,12 @@ as_netmap mkdir -p /tmp/nginx/client_body /tmp/nginx/proxy /tmp/nginx/fastcgi /t
 
 envsubst '${APP_PORT}' < /etc/netmap/aio-nginx.conf.template > /tmp/nginx.generated.conf
 
+# Security headers for the app page and assets, from the same SECURE_* settings as the API.
+if ! (cd /app && python3 -m app.core.nginx_headers) > /tmp/nginx-security-headers.conf; then
+  echo "netmap: WARNING: could not write security headers; using minimal headers" >&2
+  printf '%s\n' 'add_header X-Content-Type-Options "nosniff" always;' 'add_header X-Frame-Options "DENY" always;' > /tmp/nginx-security-headers.conf
+fi
+
 # Trust X-Forwarded-For / X-Forwarded-Proto only from TRUSTED_PROXY_IPS (JSON
 # list or comma-separated addresses/CIDRs). Invalid entries are skipped.
 python3 - > /tmp/nginx-realip.conf <<'PY'

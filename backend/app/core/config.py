@@ -128,6 +128,21 @@ class Settings(BaseSettings):
         ),
         alias="SECURE_CONTENT_SECURITY_POLICY",
     )
+    secure_app_content_security_policy: str = Field(
+        default=(
+            "default-src 'self'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none'; "
+            "object-src 'none'; "
+            "script-src 'self' 'sha256-fdS28bHFPo6b35+UVk0kV9GfRZLNUjdzQFVcz48otf4='; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; "
+            "font-src 'self' data:; "
+            "connect-src 'self' ws: wss: https://nominatim.openstreetmap.org; "
+            "frame-src 'self' https://www.openstreetmap.org"
+        ),
+        alias="SECURE_APP_CONTENT_SECURITY_POLICY",
+    )
     secure_referrer_policy: str = Field(
         default="strict-origin-when-cross-origin",
         alias="SECURE_REFERRER_POLICY",
