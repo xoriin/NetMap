@@ -5,7 +5,6 @@ import threading
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.v1.router import api_router
 from app.core.app_log import install_app_log
@@ -22,6 +21,7 @@ from app.db.firewall_session import init_firewall_db, rebuild_firewall_fts_if_ne
 from app.db.session import SessionLocal, init_db
 from app.middleware.csrf import CsrfProtectionMiddleware
 from app.middleware.security import SecurityHeadersMiddleware
+from app.middleware.trusted_host import HealthCheckTrustedHostMiddleware
 from app.services.syslog.server import syslog_service
 from app.services.syslog.storage import cleanup_expired_events
 
@@ -60,7 +60,9 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(CsrfProtectionMiddleware)
     if settings.trusted_hosts:
-        app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
+        app.add_middleware(
+            HealthCheckTrustedHostMiddleware, allowed_hosts=settings.trusted_hosts
+        )
     if settings.secure_headers_enabled:
         app.add_middleware(SecurityHeadersMiddleware)
 
