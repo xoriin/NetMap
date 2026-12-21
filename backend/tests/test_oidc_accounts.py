@@ -1,6 +1,8 @@
 """Service-level tests for identity linking, provisioning (Phase 2),
 and role/group claim mapping (Phase 4)."""
 
+from datetime import datetime, timezone
+
 import pytest
 from sqlalchemy import select
 
@@ -489,30 +491,73 @@ def test_0087_lets_a_database_choice_of_sso_win_over_an_env_file(monkeypatch, tm
     assert _link_value(conn) is None
 
 
-# --- Existing-email refusals stay generic --------------------------------------
+# --- Refusals keep the generic code but log the real reason -------------------
 
 
-GENERIC_NOT_LINKED = "No local account is linked to this identity and auto-provisioning is disabled"
+def _refusal(db, config, claims):
+    with pytest.raises(OidcProviderError) as exc:
+        login_with_claims(db, config, claims)
+    assert exc.value.code == "account_not_linked"
+    assert db.scalar(select(ExternalIdentity)) is None
+    return exc.value.detail
 
 
-def test_existing_email_refusal_does_not_reveal_the_account(db):
+def test_admin_account_email_refusal_says_link_from_profile(db):
     _local_user(db, role=UserRole.SUPER_ADMIN)
     db.commit()
-    with pytest.raises(OidcProviderError) as exc:
-        login_with_claims(db, _config(link_by_email=True), _claims())
-    assert exc.value.code == "account_not_linked"
-    assert exc.value.detail == GENERIC_NOT_LINKED
-    assert db.scalar(select(ExternalIdentity)) is None
+    detail = _refusal(db, _config(link_by_email=True), _claims())
+    assert "admin or two-factor account" in detail
+    assert "Profile" in detail
+    assert "auto-provisioning" not in detail
 
 
-def test_unverified_email_never_links_or_reveals_an_account(db):
+def test_two_factor_account_email_refusal_says_link_from_profile(db):
+    user = _local_user(db)
+    user.totp_enabled_at = datetime.now(timezone.utc)
+    db.commit()
+    assert "admin or two-factor account" in _refusal(db, _config(link_by_email=True), _claims())
+
+
+def test_email_in_use_with_link_by_email_off_says_so(db):
+    _local_user(db)
+    db.commit()
+    detail = _refusal(db, _config(link_by_email=False), _claims())
+    assert "link by email is off" in detail
+    assert "auto-provisioning" not in detail
+
+
+def test_unverified_email_never_links_and_says_why(db):
     existing = _local_user(db)
     db.commit()
     config = _config(link_by_email=True, allow_unverified_email=True)
-    with pytest.raises(OidcProviderError) as exc:
-        login_with_claims(db, config, _claims(email_verified=False))
-    assert exc.value.code == "account_not_linked"
-    assert exc.value.detail == GENERIC_NOT_LINKED
-    assert db.scalar(select(ExternalIdentity)) is None
-    # No second account is created for an email someone already uses.
+    detail = _refusal(db, config, _claims(email_verified=False))
+    assert "not verified" in detail
     assert [u.id for u in db.scalars(select(User)).all()] == [existing.id]
+
+
+def test_duplicate_email_refusal_says_more_than_one_account(db):
+    _local_user(db, username="one")
+    _local_user(db, username="two")
+    db.commit()
+    assert "more than one NetMap account" in _refusal(db, _config(link_by_email=True), _claims())
+
+
+def test_account_linked_to_another_subject_says_so(db):
+    login_with_claims(db, _config(link_by_email=True), _claims())
+    db.commit()
+    with pytest.raises(OidcProviderError) as exc:
+        login_with_claims(db, _config(link_by_email=True), _claims(sub="subject-2"))
+    assert exc.value.code == "account_not_linked"
+    assert "already linked to a different identity" in exc.value.detail
+
+
+def test_unknown_identity_without_auto_provisioning_says_auto_provisioning_is_off(db):
+    detail = _refusal(db, _config(auto_provision=False), _claims())
+    assert "auto-provisioning is off" in detail
+
+
+def test_refusal_details_never_name_the_account(db):
+    _local_user(db, username="secret-admin", role=UserRole.SUPER_ADMIN)
+    db.commit()
+    detail = _refusal(db, _config(link_by_email=True), _claims())
+    assert "secret-admin" not in detail

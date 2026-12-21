@@ -222,6 +222,29 @@ def _find_email_link_candidate(db: Session, issuer: str, email: str) -> User | N
     return user
 
 
+def _not_linked_reason(db: Session, config: OidcRuntimeConfig, claims: dict, issuer: str, matches: list[User]) -> str:
+    if not matches:
+        return "No NetMap account is linked to this identity and auto-provisioning is off"
+    if len(matches) > 1:
+        return "The email from the identity provider belongs to more than one NetMap account, so it was not linked automatically"
+    user = matches[0]
+    if not config.link_by_email:
+        return (
+            "The email from the identity provider belongs to an existing NetMap account and link by email is off; "
+            "that user can link single sign-on from their Profile"
+        )
+    if claims.get("email_verified") is not True:
+        return "The email from the identity provider belongs to an existing NetMap account but the provider has not verified it, so it was not linked"
+    if _links_from_profile_only(user):
+        return "The email from the identity provider belongs to an admin or two-factor account, which links single sign-on only from its Profile"
+    linked = db.scalar(
+        select(ExternalIdentity).where(ExternalIdentity.issuer == issuer, ExternalIdentity.user_id == user.id)
+    )
+    if linked is not None:
+        return "The NetMap account with this email is already linked to a different identity from this provider"
+    return "The email from the identity provider belongs to an existing NetMap account that could not be linked automatically"
+
+
 def login_with_claims(db: Session, config: OidcRuntimeConfig, claims: dict) -> OidcLoginResult:
     """Resolve verified claims to a local user, linking or provisioning."""
     email = check_email_policy(config, claims)
@@ -255,12 +278,12 @@ def login_with_claims(db: Session, config: OidcRuntimeConfig, claims: dict) -> O
         if user is None and (matches or not config.auto_provision):
             # Never create a second account for an email a local account already
             # uses, nor auto-link an admin or 2FA account (the owner links SSO
-            # from their Profile instead). The refusal is the same generic one
-            # as an unlinked identity, so it does not reveal that the email is
-            # in use, and only a verified email is ever used to link.
+            # from their Profile instead). The person signing in only sees the
+            # generic code, so it does not reveal that the email is in use; the
+            # logged detail says why. Only a verified email is ever used to link.
             raise OidcProviderError(
                 "account_not_linked",
-                "No local account is linked to this identity and auto-provisioning is disabled",
+                _not_linked_reason(db, config, claims, issuer, matches),
             )
         if user is None:
             user = User(
