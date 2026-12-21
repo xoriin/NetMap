@@ -98,6 +98,7 @@ def detect_conflicts(
     devices: list[tuple[int, str, str | None]],         # (id, ip, label)
     dhcp_ips: set[str] | None = None,
     reservations: list[tuple[str, str]] | None = None,  # (ip, label)
+    external_ips: set[str] | None = None,
 ) -> list[dict]:
     conflicts: list[dict] = []
 
@@ -139,10 +140,18 @@ def detect_conflicts(
 
     # IPs not in any defined subnet
     all_nets = [n for _, _, n in parsed]
+    external = set()
+    for ext_ip in external_ips or ():
+        try:
+            external.add(ipaddress.ip_address(ext_ip))
+        except ValueError:
+            continue
     for dev_id, ip, label in devices:
         try:
             ip_obj = ipaddress.ip_address(ip)
         except ValueError:
+            continue
+        if ip_obj in external:
             continue
         if all_nets and not any(ip_obj in net for net in all_nets):
             conflicts.append({

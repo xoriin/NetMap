@@ -107,6 +107,10 @@ def _reserved_ips(db: Session) -> set[str]:
     return set(db.scalars(select(IpReservation.ip_address)).all())
 
 
+def _external_ips(db: Session) -> set[str]:
+    return set(db.scalars(select(ExternalIpAddress.ip_address)).all())
+
+
 def _parse_ip_set(ips: set[str]) -> frozenset:
     result = set()
     for ip in ips:
@@ -318,7 +322,9 @@ def ipam_summary(
     device_rows = [(row.id, row.ip_address, row.display_name or row.hostname or row.ip_address) for row in devices]
     res_rows = db.execute(select(IpReservation.ip_address, IpReservation.label)).all()
     reservation_list = [(row.ip_address, row.label) for row in res_rows]
-    conflicts = detect_conflicts(subnet_rows, device_rows, dhcp_ips=dhcp_ips, reservations=reservation_list)
+    conflicts = detect_conflicts(
+        subnet_rows, device_rows, dhcp_ips=dhcp_ips, reservations=reservation_list, external_ips=_external_ips(db)
+    )
 
     dhcp_count = db.scalar(select(func.count()).select_from(DhcpLease)) or 0
     reservation_count = db.scalar(select(func.count()).select_from(IpReservation)) or 0
@@ -702,7 +708,10 @@ def list_conflicts(
     subnet_rows = [(s.id, s.cidr, s.name) for s in subnets]
     device_rows = [(row.id, row.ip_address, row.display_name or row.hostname or row.ip_address) for row in devices]
     reservation_list = [(row.ip_address, row.label) for row in res_rows]
-    return [ConflictEntry(**c) for c in detect_conflicts(subnet_rows, device_rows, dhcp_ips=dhcp_ips_set, reservations=reservation_list)]
+    conflicts = detect_conflicts(
+        subnet_rows, device_rows, dhcp_ips=dhcp_ips_set, reservations=reservation_list, external_ips=_external_ips(db)
+    )
+    return [ConflictEntry(**c) for c in conflicts]
 
 
 # ── DHCP leases ───────────────────────────────────────────────────────────────
