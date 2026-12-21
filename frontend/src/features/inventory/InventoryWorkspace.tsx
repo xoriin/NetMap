@@ -54,6 +54,21 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 
 const INVENTORY_PAGE_SIZE_KEY = "netmap.inventory.pageSize";
 const INVENTORY_PAGE_SIZE_MIGRATION_KEY = "netmap.inventory.pageSizeDefault25";
+const INVENTORY_SORT_KEY = "netmap.inventory.sort";
+const INVENTORY_SORT_COLUMNS = ["device", "ip", "type", "os", "status", "latency", "group", "location"];
+
+function readInventorySort(): { key: string; dir: "asc" | "desc" } {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(INVENTORY_SORT_KEY) ?? "null");
+    if (saved && typeof saved === "object") {
+      const { key, dir } = saved as { key?: unknown; dir?: unknown };
+      if (typeof key === "string" && INVENTORY_SORT_COLUMNS.includes(key) && (dir === "asc" || dir === "desc")) return { key, dir };
+    }
+  } catch {
+    return { key: "device", dir: "asc" };
+  }
+  return { key: "device", dir: "asc" };
+}
 type InventoryStatusFilter = "all" | "online" | "offline" | "warning" | "unknown" | "disabled" | "paused";
 
 const INVENTORY_STATUS_FILTER_OPTIONS: SwatchOption[] = [
@@ -130,8 +145,8 @@ export function InventoryWorkspace({
   const [snmpProfiles, setSnmpProfiles] = useState<SnmpProfile[]>([]);
   const [busy, setBusy] = useState(false);
   const [inventoryError, setInventoryError] = useState<string | null>(null);
-  const [inventorySortKey, setInventorySortKey] = useState<string>("device");
-  const [inventorySortDir, setInventorySortDir] = useState<"asc" | "desc">("asc");
+  const [inventorySortKey, setInventorySortKey] = useState<string>(() => readInventorySort().key);
+  const [inventorySortDir, setInventorySortDir] = useState<"asc" | "desc">(() => readInventorySort().dir);
   const [inventoryView, setInventoryView] = useState<InventoryViewId>(() => readInventoryViewFromLocation());
   const [inventorySearch, setInventorySearch] = useState("");
   const [showDeviceForm, setShowDeviceForm] = useState(false);
@@ -414,6 +429,10 @@ export function InventoryWorkspace({
   useEffect(() => {
     window.localStorage.setItem(INVENTORY_PAGE_SIZE_KEY, String(pageSize));
   }, [pageSize]);
+
+  useEffect(() => {
+    window.localStorage.setItem(INVENTORY_SORT_KEY, JSON.stringify({ key: inventorySortKey, dir: inventorySortDir }));
+  }, [inventorySortKey, inventorySortDir]);
 
   useEffect(() => {
     let cancelled = false;
@@ -909,7 +928,7 @@ export function InventoryWorkspace({
           </>}
           header={<>
               <span aria-label="Device selection" />
-              {["device", "ip", "type", "os", "status", "latency", "group", "location"].map((key, i) => {
+              {INVENTORY_SORT_COLUMNS.map((key, i) => {
                 const labels = ["Device", "IP", "Device Type", "OS", "Status", "Latency", "VLAN / Group", "Location"];
                 const active = inventorySortKey === key;
                 return (
