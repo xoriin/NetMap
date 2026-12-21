@@ -351,3 +351,34 @@ def test_link_by_email_acknowledgement_ignores_unreadable_timestamp(db):
     assert ack["acknowledged"] is True
     assert ack["by"] == "root"
     assert ack["at"] is None
+
+
+@pytest.mark.parametrize("pasted", [
+    f"{ISSUER}/.well-known/openid-configuration",
+    f"{ISSUER}/.well-known/openid-configuration/",
+    f"  {ISSUER}/  ",
+])
+def test_issuer_pasted_as_discovery_url_is_normalised(admin_client, db, fake_http, pasted):
+    set_oidc_db_settings(db, issuer=pasted, redirect_url="https://netmap.example/api/v1/auth/oidc/callback")
+    assert get_oidc_config(db).issuer == ISSUER
+    payload = admin_client.post("/api/v1/admin/oidc-settings/test").json()
+    assert payload["ok"] is True
+
+
+def test_discovery_404_names_the_url_instead_of_blaming_the_network(admin_client, db, monkeypatch):
+    import io
+    import urllib.error
+
+    def not_found(request, timeout=None):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, io.BytesIO(b""))
+
+    clear_provider_caches()
+    monkeypatch.setattr("app.services.oidc.provider.urllib.request.urlopen", not_found)
+    set_oidc_db_settings(db, issuer="https://idp.example/o/oauth2/v2/auth")
+    payload = admin_client.post("/api/v1/admin/oidc-settings/test").json()
+    discovery = next(c for c in payload["checks"] if c["name"] == "discovery")
+    assert discovery["ok"] is False
+    assert "https://idp.example/o/oauth2/v2/auth/.well-known/openid-configuration" in discovery["message"]
+    assert "HTTP 404" in discovery["message"]
+    assert "could not be reached" not in discovery["message"]
+    assert "DNS" not in discovery["message"]

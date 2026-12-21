@@ -40,6 +40,8 @@ const SSO_ERROR_MESSAGES: Record<string, string> = {
   jwks_invalid: TOKEN_ERROR,
   provider_invalid_response: PROVIDER_SETUP_ERROR,
   provider_metadata_invalid: PROVIDER_SETUP_ERROR,
+  discovery_not_found: PROVIDER_SETUP_ERROR,
+  provider_http_error: PROVIDER_SETUP_ERROR,
   insecure_provider_url: PROVIDER_SETUP_ERROR,
 };
 

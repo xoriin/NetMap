@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.core.secrets import decrypt_secret, encrypt_secret
 from app.models.system_setting import SystemSetting
 from app.models.user import UserRole
+from app.services.oidc.provider import normalize_issuer
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +167,7 @@ def get_oidc_config(db: Session) -> OidcRuntimeConfig:
 
     return OidcRuntimeConfig(
         enabled=pick_bool("enabled", settings.oidc_enabled),
-        issuer=pick("issuer", settings.oidc_issuer).strip().rstrip("/"),
+        issuer=normalize_issuer(pick("issuer", settings.oidc_issuer)),
         client_id=pick("client_id", settings.oidc_client_id).strip(),
         client_secret=client_secret,
         redirect_url=pick("redirect_url", settings.oidc_redirect_url).strip(),

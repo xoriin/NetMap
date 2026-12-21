@@ -58,6 +58,8 @@ def _http_get_json(url: str) -> dict:
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
             payload = json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        raise OidcProviderError("provider_http_error", f"{url} returned HTTP {exc.code}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise OidcProviderError("provider_unreachable", f"Unable to reach identity provider: {exc}") from exc
     except (ValueError, TypeError) as exc:
@@ -103,15 +105,25 @@ def _http_post_form(url: str, data: dict[str, str], *, basic_auth: tuple[str, st
     return payload
 
 
+DISCOVERY_SUFFIX = "/.well-known/openid-configuration"
+
+
+def normalize_issuer(issuer: str) -> str:
+    issuer = issuer.strip().rstrip("/")
+    if issuer.lower().endswith(DISCOVERY_SUFFIX):
+        issuer = issuer[: -len(DISCOVERY_SUFFIX)].rstrip("/")
+    return issuer
+
+
 def discovery_url(issuer: str) -> str:
-    return issuer.rstrip("/") + "/.well-known/openid-configuration"
+    return normalize_issuer(issuer) + DISCOVERY_SUFFIX
 
 
 REQUIRED_METADATA_FIELDS = ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri")
 
 
 def fetch_provider_metadata(issuer: str, *, force_refresh: bool = False) -> dict:
-    issuer = issuer.rstrip("/")
+    issuer = normalize_issuer(issuer)
     _require_safe_url(issuer, "Issuer")
     now = time.monotonic()
     with _cache_lock:
@@ -119,7 +131,12 @@ def fetch_provider_metadata(issuer: str, *, force_refresh: bool = False) -> dict
         if cached and not force_refresh and now - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
 
-    metadata = _http_get_json(discovery_url(issuer))
+    try:
+        metadata = _http_get_json(discovery_url(issuer))
+    except OidcProviderError as exc:
+        if exc.code != "provider_http_error":
+            raise
+        raise OidcProviderError("discovery_not_found", f"No OpenID discovery document: {exc.detail}") from exc
     for field_name in REQUIRED_METADATA_FIELDS:
         if not metadata.get(field_name):
             raise OidcProviderError(

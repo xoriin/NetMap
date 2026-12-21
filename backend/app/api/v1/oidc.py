@@ -591,6 +591,8 @@ def _run_provider_checks(config: OidcRuntimeConfig, redirect_url: str) -> list[O
 def _explain_provider_error(exc: OidcProviderError) -> str:
     hints = {
         "provider_unreachable": "The provider could not be reached. Check the issuer URL, DNS, and container egress.",
+        "discovery_not_found": "The provider answered, but not with a discovery document. The issuer is usually just the provider's base URL, such as https://accounts.google.com.",
+        "provider_http_error": "The provider answered with an error for this URL.",
         "insecure_provider_url": "Provider URLs must use HTTPS (plain HTTP is only allowed for localhost).",
         "issuer_mismatch": "The issuer in the discovery document differs from the configured issuer. Copy the issuer exactly as the provider publishes it.",
         "provider_metadata_invalid": "The discovery document is incomplete. Confirm the issuer URL points at an OIDC provider (not an OAuth2-only endpoint).",
