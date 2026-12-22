@@ -196,7 +196,7 @@ export function TopologyWorkspace({
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
   const [removedLinks, setRemovedLinks] = useState<Relationship[] | null>(null);
-  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number } } | null>(null);
+  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number }; groupPrefs: Record<string, GroupDisplayPref> } | null>(null);
   const [minimapNodes, setMinimapNodes] = useState<MiniMapNode[]>([]);
   const [minimapExtent, setMinimapExtent] = useState<MiniMapExtent | null>(null);
   const deviceTapRef = useRef<(deviceId: number, point: ScreenPoint | null) => void>(() => {});
@@ -1786,16 +1786,26 @@ export function TopologyWorkspace({
     if (!cy || visibleGroupNames.length < 2) return;
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
     const before = layoutPositionsRef.current;
-    const moved = arrangeTopologyGroups({
+    const { positions, devicesPerRow } = arrangeTopologyGroups({
       devices: liveGraph.devices,
       visibleDeviceIds: new Set(filteredGraph.devices.map((device) => device.id)),
       relationships: filteredGraph.relationships,
       positions: before,
       hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
+      groupStyle: (name) => {
+        const pref = groupDisplayPrefs[name] ?? DEFAULT_GROUP_DISPLAY;
+        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: groupDisplayPrefs[name]?.layoutShape === "radial" };
+      },
       aspect: mapArea(cy).width / mapArea(cy).height,
     });
-    const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() } };
-    applyPositions(moved);
+    const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs };
+    applyPositions(positions);
+    setGroupDisplayPrefs((current) => ({
+      ...current,
+      ...Object.fromEntries(Object.entries(devicesPerRow)
+        .filter(([name, perRow]) => (current[name] ?? DEFAULT_GROUP_DISPLAY).maxDevicesPerRow !== perRow)
+        .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], maxDevicesPerRow: perRow }])),
+    }));
     fitClearOfControls(cy);
     setArrangeUndo(undo);
   }
@@ -1803,6 +1813,7 @@ export function TopologyWorkspace({
   function undoArrangeGroups() {
     if (!arrangeUndo) return;
     applyPositions(arrangeUndo.positions);
+    setGroupDisplayPrefs(arrangeUndo.groupPrefs);
     cyRef.current?.viewport({ zoom: arrangeUndo.zoom, pan: arrangeUndo.pan });
     setArrangeUndo(null);
   }

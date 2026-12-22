@@ -10,14 +10,14 @@ const piledUp: Positions = Object.fromEntries(devices.map((d, i) => [`device-${d
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("netmap.topology-layout.v3.1") ?? "{}") as Positions);
 const arrange = (page: Page) => page.locator(".topology-canvas-controls").getByRole("button", { name: "Arrange groups" });
 
-async function boot(page: Page, { prefs = {}, hidden = [] as string[], width = 1440, list = devices, links = relationships } = {}) {
-  await page.addInitScript(([positions, display, hiddenNames]) => {
+async function boot(page: Page, { prefs = {}, hidden = [] as string[], width = 1440, list = devices, links = relationships, positions = piledUp } = {}) {
+  await page.addInitScript(([startAt, display, hiddenNames]) => {
     if (localStorage.getItem("netmap.topology-layout.v3.1")) return;
-    localStorage.setItem("netmap.topology-layout.v3.1", JSON.stringify(positions));
+    localStorage.setItem("netmap.topology-layout.v3.1", JSON.stringify(startAt));
     localStorage.setItem("netmap.topology-layout.meta.1", JSON.stringify({ savedAt: Date.now() + 86_400_000 }));
     localStorage.setItem("netmap.topology-display-prefs.1", JSON.stringify(display));
     localStorage.setItem("netmap.topology-hidden-groups.1", JSON.stringify(hiddenNames));
-  }, [piledUp, { groups: {}, ...prefs }, hidden] as const);
+  }, [positions, { groups: {}, ...prefs }, hidden] as const);
   await page.setViewportSize({ width, height: 900 });
   await setupCoreMocks(page);
   await setupTopologyMocks(page, list, links);
@@ -33,6 +33,13 @@ function overlapping(positions: Positions) {
   return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2).map((b) => `${a.name}/${b.name}`));
 }
 
+function tooClose(positions: Positions) {
+  return devices.flatMap((a, i) => devices.slice(i + 1).filter((b) => {
+    const [p, q] = [positions[`device-${a.id}`], positions[`device-${b.id}`]];
+    return Math.hypot(p.x - q.x, p.y - q.y) < 100;
+  }).map((b) => `${a.id}/${b.id}`));
+}
+
 function innerShape(positions: Positions) {
   return names.map((name) => {
     const own = devices.filter((d) => d.topology_group === name).map((d) => positions[`device-${d.id}`]);
@@ -40,14 +47,14 @@ function innerShape(positions: Positions) {
   });
 }
 
-test("Arrange groups separates every group, keeps each one's own layout and saves", async ({ page }) => {
+test("Arrange groups separates every group, lines up its devices and saves", async ({ page }) => {
   await boot(page);
   expect(overlapping(piledUp).length).toBeGreaterThan(0);
   const save = page.waitForRequest((r) => r.url().includes("/topology/layouts") && r.method() !== "GET");
   await arrange(page).click();
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
-  expect(innerShape(after)).toEqual(innerShape(piledUp));
+  expect(tooClose(after)).toEqual([]);
   expect((await save).postDataJSON().positions["device-1"]).toEqual(after["device-1"]);
   const canvas = (await page.locator(".graph-canvas").boundingBox())!;
   for (const node of await page.locator(".topology-overlay-node").all()) {
@@ -70,6 +77,40 @@ test("Undo puts the groups back where they were", async ({ page }) => {
   await expect(page.locator(".topo-pathbar")).toHaveCount(0);
 });
 
+const lopsided = [...Array.from({ length: 48 }, () => "VLAN 20"), ...Array.from({ length: 6 }, () => "VLAN 40"), "Core", "Core", "Cloud"]
+  .map((group, i) => mockDevice({ id: i + 1, hostname: `node-${i + 1}`, ip_address: `10.0.1.${i + 1}`, topology_group: group }));
+const tower: Positions = Object.fromEntries(lopsided.map((d, i) => [`device-${d.id}`, i < 48 ? { x: (i % 4) * 150, y: Math.floor(i / 4) * 134 } : { x: 1000 + (i - 48) * 150, y: 500 }]));
+const lopsidedLinks = [49, 55, 57].map((target, i) => mockRelationship({ id: i + 1, source_device_id: 1, target_device_id: target }));
+const prefsNow = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("netmap.topology-display-prefs.1") ?? "{}").groups ?? {});
+
+function groupSize(positions: Positions, name: string) {
+  const own = lopsided.filter((d) => d.topology_group === name).map((d) => positions[`device-${d.id}`]);
+  return { width: Math.max(...own.map((p) => p.x)) - Math.min(...own.map((p) => p.x)), height: Math.max(...own.map((p) => p.y)) - Math.min(...own.map((p) => p.y)) };
+}
+
+test("a tall narrow group is reshaped to suit the map, and Undo brings it back", async ({ page }) => {
+  await boot(page, { list: lopsided, links: lopsidedLinks, positions: tower });
+  const icon = page.locator(".topology-overlay-node .topology-device-icon-frame").first();
+  const sizeBefore = (await icon.boundingBox())!.width;
+  await arrange(page).click();
+  const after = await saved(page);
+  const size = groupSize(after, "VLAN 20");
+  expect(size.width).toBeGreaterThan(size.height);
+  await expect.poll(async () => (await icon.boundingBox())!.width).toBeGreaterThan(sizeBefore * 1.2);
+  await expect.poll(async () => (await prefsNow(page))["VLAN 20"]?.maxDevicesPerRow).toBeGreaterThan(4);
+  await page.locator(".topo-pathbar").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await prefsNow(page))["VLAN 20"]).toBeUndefined();
+  expect(groupSize(await saved(page), "VLAN 20")).toEqual(groupSize(tower, "VLAN 20"));
+});
+
+test("a radial group stays radial", async ({ page }) => {
+  await boot(page, { prefs: { groups: { Core: { nodeScalePercent: 125, spacingScalePercent: 120, maxDevicesPerRow: 4, layoutShape: "radial", maxRings: 1 } } } });
+  await arrange(page).click();
+  const after = await saved(page);
+  expect(overlapping(after)).toEqual([]);
+  expect(innerShape(after)[0]).toEqual(innerShape(piledUp)[0]);
+});
+
 test("Undo goes away once the map is changed another way", async ({ page }) => {
   await boot(page);
   await arrange(page).click();
@@ -84,7 +125,7 @@ test("Arrange groups works with the boxes switched off", async ({ page }) => {
   await arrange(page).click();
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
-  expect(innerShape(after)).toEqual(innerShape(piledUp));
+  expect(tooClose(after)).toEqual([]);
 });
 
 test("a hidden group is kept whole and clear of the arranged ones", async ({ page }) => {
@@ -92,7 +133,7 @@ test("a hidden group is kept whole and clear of the arranged ones", async ({ pag
   await arrange(page).click();
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
-  expect(innerShape(after)).toEqual(innerShape(piledUp));
+  expect(innerShape(after).at(-1)).toEqual(innerShape(piledUp).at(-1));
 });
 
 test("Arrange groups needs at least two groups", async ({ page }) => {

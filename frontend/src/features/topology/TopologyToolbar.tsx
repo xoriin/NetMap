@@ -4,6 +4,7 @@ import { IconWifi, IconWifiOff } from "@tabler/icons-react";
 import type { Device, Site } from "../../api/client";
 import type { GroupLayoutShape } from "../../utils/topology";
 import { deviceLabel } from "../../utils/format";
+import { MAX_DEVICES_PER_ROW, MIN_DEVICES_PER_ROW } from "../../utils/groupArrange";
 import { ToolbarMenuItem, ToolbarPopover } from "../../components/ToolbarMenu";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 
@@ -139,7 +140,7 @@ export function TopologyCanvasControls({
         type="button"
         className="nm-btn nm-btn--sm nm-btn--secondary topology-canvas-control"
         aria-label="Arrange groups"
-        title="Lay the groups out neatly, with linked groups close together"
+        title="Reshape and place every group to suit the map, with linked groups close together"
         disabled={!canArrangeGroups}
         onClick={onArrangeGroups}
       >
@@ -419,7 +420,7 @@ export function TopologyToolbar({
           )}
           {(activeGroupDisplay.layoutShape ?? "grid") !== "radial" && <label>
             Per row <span>{activeGroupDisplay.maxDevicesPerRow}</span>
-            <input type="range" min={3} max={8} step={1} value={activeGroupDisplay.maxDevicesPerRow}
+            <input type="range" min={MIN_DEVICES_PER_ROW} max={MAX_DEVICES_PER_ROW} step={1} value={activeGroupDisplay.maxDevicesPerRow}
               onChange={(e) => onMaxPerRowChange(Number(e.target.value))} />
           </label>}
           <label>

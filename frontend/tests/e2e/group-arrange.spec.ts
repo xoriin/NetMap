@@ -1,17 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { arrangeGroupBoxes, type ArrangeBox, type ArrangeLink } from "../../src/utils/groupArrange";
+import { arrangeGroupBoxes, type ArrangeLink } from "../../src/utils/groupArrange";
 
-const box = (id: string, width = 480, height = 320): ArrangeBox => ({ id, width, height });
-const link = (a: string, b: string, count = 1): ArrangeLink => ({ a, b, count, aOffset: { x: 0, y: 0 }, bOffset: { x: 0, y: 0 } });
+type Box = { id: string; width: number; height: number; shapes: { width: number; height: number }[] };
+const box = (id: string, width = 480, height = 320): Box => ({ id, width, height, shapes: [{ width, height }] });
+const link = (a: string, b: string, count = 1): ArrangeLink => ({ a, b, count, aOffsets: [], bOffsets: [] });
 const options = { aspect: 1.7, gap: 100 };
 
-function overlaps(boxes: ArrangeBox[], at: Record<string, { x: number; y: number }>, gap: number) {
+function overlaps(boxes: Box[], at: Record<string, { x: number; y: number }>, gap: number) {
   return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) =>
     Math.abs(at[a.id].x - at[b.id].x) < (a.width + b.width) / 2 + gap - 1
     && Math.abs(at[a.id].y - at[b.id].y) < (a.height + b.height) / 2 + gap - 1).map((b) => `${a.id}/${b.id}`));
 }
 
-function extent(boxes: ArrangeBox[], at: Record<string, { x: number; y: number }>) {
+function extent(boxes: Box[], at: Record<string, { x: number; y: number }>) {
   const x = boxes.flatMap((b) => [at[b.id].x - b.width / 2, at[b.id].x + b.width / 2]);
   const y = boxes.flatMap((b) => [at[b.id].y - b.height / 2, at[b.id].y + b.height / 2]);
   return { width: Math.max(...x) - Math.min(...x), height: Math.max(...y) - Math.min(...y) };
@@ -73,4 +74,13 @@ test("a tree of thirteen groups has no link running behind another group", () =>
       Math.abs(at[a].x + (at[b].x - at[a].x) * t - at[other.id].x) < other.width / 2 - 2
       && Math.abs(at[a].y + (at[b].y - at[a].y) * t - at[other.id].y) < other.height / 2 - 2)).map((other) => `${a}-${b} behind ${other.id}`));
   expect(behind).toEqual([]);
+});
+
+test("a group is given the shape that suits the map", () => {
+  const tower = { id: "big", shapes: [{ width: 700, height: 1900 }, { width: 1300, height: 1100 }, { width: 1900, height: 750 }] };
+  const small = ["a", "b", "c"].map((id) => box(id));
+  const wide = arrangeGroupBoxes([tower, ...small], small.map((b) => link("big", b.id)), { aspect: 2, gap: 100 });
+  const tall = arrangeGroupBoxes([tower, ...small], small.map((b) => link("big", b.id)), { aspect: 0.4, gap: 100 });
+  expect(wide.big.shape).toBeGreaterThan(0);
+  expect(tall.big.shape).toBeLessThan(2);
 });
