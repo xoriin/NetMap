@@ -193,7 +193,7 @@ export function ColumnChart({ rows, series, label, height = 150, unit = "", valu
   const slot = rows.length ? plotW / rows.length : 0;
   const bw = Math.max(4, Math.min(barMax, slot * 0.6));
   const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor(plotW / 70))));
-  const labelLimit = Math.max(2, Math.min(16, Math.floor((slot - 8) / 7)));
+  const labelLimit = Math.max(2, Math.min(16, Math.floor((Math.min(slot * every, slot + padL * 2) - 8) / 7)));
   const ticks: number[] = [];
   for (let v = 0; v <= (sqrt ? 0 : top + 1e-9); v += step) ticks.push(v);
   const columnHeight = (total: number) => (sqrt ? Math.sqrt(total / max) : total / top) * plotH;

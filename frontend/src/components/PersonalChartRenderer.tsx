@@ -127,7 +127,7 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
     const y = (v: number) => baseline - measure(v) / ceiling * (baseline - top);
     const slot = plotW / n, barWidth = Math.min(32, slot * .6);
     const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 80))));
-    const limit = options.type === 'columns' ? Math.max(2, Math.min(14, Math.floor((slot - 8) / 7))) : 13;
+    const limit = options.type === 'columns' ? Math.max(2, Math.min(14, Math.floor((Math.min(slot * every, slot + left * 2) - 8) / 7))) : 13;
     const ticks = [0, ceiling / 2, ceiling];
     content = <>{width > 0 && <svg className="nm-personal-plot" width={width} height={height} role="img" aria-label={`${label}${percent ? ' (%)' : unit ? ` (${unit.trim()})` : ''}`}>
       {ticks.map(v => <g key={v}><line className="nm-chart-grid" x1={left} x2={width - right} y1={baseline - v / ceiling * (baseline - top)} y2={baseline - v / ceiling * (baseline - top)} /><text className="nm-chart-axis" x={left - 6} y={baseline - v / ceiling * (baseline - top) + 4} textAnchor="end">{fmt(v)}{percent ? '%' : ''}</text></g>)}
@@ -142,8 +142,8 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
           {data.series.map((s, si) => { const value = number(row[s.key]), yy = y(value), h = baseline - yy; base -= h; return options.type === 'columns' ? <rect key={s.key} className="nm-chart-column-bar" x={x(i) - barWidth / 2} y={base} width={barWidth} height={Math.max(0, h)} rx={Math.min(3, h / 2)} fill={paint(colour(row, si))} /> : <circle key={s.key} cx={x(i)} cy={yy} r={options.type === 'dots' ? 4.5 : 2.5} fill={paint(colour(row, si))} />; })}
           {options.labels && (options.type === 'columns'
             ? totalOf(row) !== 0 && <ChartValueLabel x={x(i)} y={Math.max(14, y(totalOf(row)) - 8)} text={display(totalOf(row))} />
-            : i % every === 0 && <text className="nm-chart-axis nm-personal-value" x={x(i)} y={Math.max(12, y(number(row[data.series[0].key])) - 8)} textAnchor="middle">{display(number(row[data.series[0].key]))}</text>)}
-          {(i % every === 0 || i === n - 1) && <text className="nm-chart-axis" x={x(i)} y={height - 12} textAnchor="middle"><title>{row.label}</title>{row.label.length > limit ? `${row.label.slice(0, limit - 1)}…` : row.label}</text>}
+            : (n - 1 - i) % every === 0 && <text className="nm-chart-axis nm-personal-value" x={x(i)} y={Math.max(12, y(number(row[data.series[0].key])) - 8)} textAnchor="middle">{display(number(row[data.series[0].key]))}</text>)}
+          {(n - 1 - i) % every === 0 && <text className="nm-chart-axis" x={x(i)} y={height - 12} textAnchor="middle"><title>{row.label}</title>{row.label.length > limit ? `${row.label.slice(0, limit - 1)}…` : row.label}</text>}
           <rect className="nm-chart-hit" x={left + i * slot} y={top} width={slot} height={baseline - top} {...markEvents(row)} />
         </g>;
       })}
