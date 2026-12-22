@@ -350,7 +350,7 @@ test("light table footers carry the same navy band as the panel header", async (
   expect((await headerTextContrast(page)).filter((entry) => entry.ratio < 4.5)).toEqual([]);
 });
 
-test("light Admin users and schedule headers carry the navy band", async ({ page }) => {
+test("light Admin users table uses the shared column header and schedules the navy band", async ({ page }) => {
   await page.route("**/api/v1/**", (route) => route.fulfill({ json: [] }));
   await setupCoreMocks(page);
   await setupTopologyMocks(page);
@@ -359,8 +359,8 @@ test("light Admin users and schedule headers carry the navy band", async ({ page
   await page.addInitScript(() => window.localStorage.setItem("netmap.theme", "light"));
   await page.goto("/admin#users");
   const usersHeader = page.locator(".admin-users-header").first();
-  await expect(usersHeader).toHaveCSS("background-color", "rgb(47, 68, 91)");
-  await expect(usersHeader).toHaveCSS("color", "rgb(241, 245, 249)");
+  await expect(usersHeader).toHaveCSS("background-color", "rgb(238, 241, 244)");
+  await expect(usersHeader).toHaveCSS("color", "rgb(59, 77, 96)");
   await page.goto("/admin#automation");
   const schedules = page.getByRole("region", { name: "Scheduled Scans", exact: true }).locator(":scope > .nm-app-panel-header");
   await expect(schedules).toHaveCSS("background-color", "rgb(47, 68, 91)");
