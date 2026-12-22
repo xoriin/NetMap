@@ -36,6 +36,17 @@ BANIP_PREFIX_RE = re.compile(
     r"(?:^|\s)(?P<package>banIP)/(?P<chain>[^/\s:]+)/(?P<action>[^/\s:]+)/(?P<feed>[^/\s:]+):",
     re.IGNORECASE,
 )
+MIKROTIK_CHAIN_RE = re.compile(
+    r"(?:^|(?<=[\s=]))(?P<chain>[^\s=]{1,64}): in:(?P<in>[^,]{1,80}?) out:(?P<out>[^,]{1,80}),"
+)
+MIKROTIK_FLOW_RE = re.compile(
+    r"\bproto (?P<proto>[^\s,(]{1,20})(?: \([^)]{0,80}\))?, "
+    r"(?P<src>[0-9A-Fa-f:.\[\]]{2,64})->(?P<dst>[0-9A-Fa-f:.\[\]]{2,64})"
+)
+MIKROTIK_HEADER_RE = re.compile(r"^(?:<\d{1,3}>)?(?:\d{4}-\d{2}-\d{2}T\S+\s+\S+\s+)?(?:firewall(?:,[\w-]+)*\s+)?")
+MIKROTIK_ACTION_RE = re.compile(
+    r"(?<![A-Za-z])(?P<action>DROP|ACCEPT|REJECT|ALLOW|DENY|BLOCK|PASS)(?![A-Za-z])", re.IGNORECASE
+)
 ACTION_ALIASES = {
     "acc": "accept",
     "accept": "accept",
@@ -99,6 +110,15 @@ def parse_syslog_line(raw_line: bytes | str, sender_host: str | None = None) -> 
             source_host=source_host,
             raw_log=raw_log,
             **filterlog,
+        )
+
+    mikrotik = parse_mikrotik_message(message)
+    if mikrotik is not None:
+        return ParsedFirewallEvent(
+            event_time=event_time,
+            source_host=source_host,
+            raw_log=raw_log,
+            **mikrotik,
         )
 
     key_value = parse_key_value_message(message)
@@ -205,6 +225,47 @@ def parse_filterlog(message: str) -> dict[str, Any] | None:
         "tracker_id": clean_text(value_at(fields, 3)),
         "reason": clean_text(value_at(fields, 5)),
     }
+
+
+def parse_mikrotik_message(message: str) -> dict[str, Any] | None:
+    chain = MIKROTIK_CHAIN_RE.search(message)
+    if chain is None:
+        return None
+    flow = MIKROTIK_FLOW_RE.search(message, chain.end())
+    if flow is None:
+        return None
+    head = message[: chain.start()]
+    prefix = head.rpartition("msg=")[2] if "CEF:" in head else MIKROTIK_HEADER_RE.sub("", head)
+    action = MIKROTIK_ACTION_RE.search(prefix)
+    in_interface = mikrotik_interface(chain.group("in"))
+    out_interface = mikrotik_interface(chain.group("out"))
+    src_ip, src_port = split_endpoint(flow.group("src"))
+    dst_ip, dst_port = split_endpoint(flow.group("dst"))
+    return {
+        "src_ip": src_ip,
+        "dst_ip": dst_ip,
+        "src_port": src_port,
+        "dst_port": dst_port,
+        "protocol": clean_protocol(flow.group("proto")),
+        "action": clean_action(action.group("action")) if action else None,
+        "interface": in_interface or out_interface,
+        "direction": "in" if in_interface else "out" if out_interface else None,
+        "rule_id": clean_text(prefix),
+        "tracker_id": None,
+        "reason": clean_text(chain.group("chain")),
+    }
+
+
+def mikrotik_interface(value: str) -> str | None:
+    return None if value.startswith("(unknown") else clean_text(value)
+
+
+def split_endpoint(value: str) -> tuple[str | None, int | None]:
+    address = clean_ip(value.strip("[]"))
+    if address is not None:
+        return address, None
+    host, _, port = value.rpartition(":")
+    return clean_ip(host.strip("[]")), clean_port(port)
 
 
 def parse_key_value_message(message: str) -> dict[str, Any] | None:
