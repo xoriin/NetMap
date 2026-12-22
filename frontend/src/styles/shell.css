@@ -56,16 +56,6 @@
   max-width: 280px;
 }
 
-.auth-brand-deco {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.35;
-  pointer-events: none;
-  z-index: 1;
-}
-
 .auth-brand-stats {
   display: flex;
   flex-direction: column;
@@ -475,7 +465,6 @@ body.route-ipam .workspace > :last-child {
 
 .app-topbar-route,
 .app-topbar-account,
-.app-topbar-user,
 .app-topbar-status {
   display: flex;
   align-items: center;
@@ -555,38 +544,6 @@ body.route-ipam .workspace > :last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.app-topbar-version {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.app-topbar-version-copy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  text-align: right;
-}
-
-.app-topbar-version-copy strong {
-  color: var(--nm-text);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.app-topbar-version-copy span,
-.app-topbar-version-copy a {
-  color: var(--nm-text-muted);
-  font-size: 12px;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.app-topbar-version-copy .app-topbar-version-current { color: var(--nm-success); }
-.app-topbar-version-copy .app-topbar-version-update { color: var(--nm-warning); font-weight: 600; }
 
 .app-topbar-status {
   gap: 7px;
@@ -673,34 +630,7 @@ body.route-ipam .workspace > :last-child {
   flex: 0 0 auto;
 }
 
-.loc-topbar-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  min-width: 0;
-}
-
-.loc-topbar-search {
-  width: min(28vw, 280px);
-  min-width: 190px;
-  height: var(--nm-control-md);
-  padding: 0;
-  border: none;
-  background: transparent;
-  gap: 0;
-}
-
-.loc-topbar-search input {
-  min-width: 0;
-  width: 100%;
-}
-
 @media (max-width: 980px) {
-  .loc-topbar-search {
-    width: 210px;
-    min-width: 160px;
-  }
 
   .security-topbar-copy span {
     max-width: 34vw;
@@ -712,15 +642,6 @@ body.route-ipam .workspace > :last-child {
 }
 
 @media (max-width: 760px) {
-  .loc-topbar-actions {
-    width: 100%;
-  }
-
-  .loc-topbar-search {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
-  }
 
   .security-topbar-meta {
     gap: 8px;
@@ -729,34 +650,6 @@ body.route-ipam .workspace > :last-child {
   .security-topbar-copy {
     display: none;
   }
-}
-
-.app-topbar-user {
-  gap: 7px;
-  min-height: 34px;
-  max-width: 280px;
-  border: 1px solid var(--nm-border);
-  border-radius: 999px;
-  padding: 5px 10px;
-  color: var(--nm-text-muted);
-  background: var(--nm-surface);
-  box-shadow: var(--nm-shadow-sm);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.app-topbar-user span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-topbar-user em {
-  color: var(--nm-text-faint);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 700;
 }
 
 body.route-topology {
@@ -825,12 +718,6 @@ body.route-monitoring .dash-layout {
   min-height: 0;
   /* .workspace already supplies the 24px gutter. */
   padding-bottom: 0;
-}
-
-body.route-vlans .dash-header--actions-only,
-body.route-locations .dash-header--actions-only {
-  margin-top: 0;
-  margin-bottom: 8px;
 }
 
 /* Inventory: allow details panel to be sticky (topology-content's overflow:hidden blocks it) */
@@ -904,23 +791,11 @@ body.route-locations .topology-content {
   max-width: 480px;
 }
 
-.workspace-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.workspace-header p,
 .auth-card p {
   margin: 0 0 6px;
   color: #587183;
   font-size: 13px;
   font-weight: 700;
-}
-
-.workspace-header p {
-  text-transform: uppercase;
 }
 
 .workspace h1,
@@ -1073,8 +948,7 @@ body.route-locations .topology-content {
 }
 
 .auth-card button,
-.auth-card .auth-sso-btn,
-.icon-button {
+.auth-card .auth-sso-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1095,8 +969,7 @@ body.route-locations .topology-content {
 }
 
 .auth-card button:hover,
-.auth-card .auth-sso-btn:hover,
-.icon-button:hover {
+.auth-card .auth-sso-btn:hover {
   opacity: 0.92;
   box-shadow: 0 5px 18px rgba(29, 100, 114, 0.42);
   transform: translateY(-1px);
@@ -1266,10 +1139,6 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
   line-height: 1.55;
 }
 
-.icon-button {
-  flex: 0 0 auto;
-}
-
 .error-banner,
 .form-error {
   display: flex;
@@ -1384,9 +1253,8 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
   }
 
   .app-topbar-copy small,
-  .app-topbar-version,
-  .app-topbar-greeting,
-  .app-topbar-account:empty {
+.app-topbar-greeting,
+.app-topbar-account:empty {
     display: none;
   }
 

@@ -101,8 +101,7 @@ body.route-profile .profile-identity .profile-identity-name {
 }
 
 body.route-profile .profile-identity-username,
-body.route-profile .profile-identity-email,
-body.route-profile .profile-avatar-hint {
+body.route-profile .profile-identity-email {
   color: var(--nm-text-muted);
   font-size: var(--nm-text-xs);
 }

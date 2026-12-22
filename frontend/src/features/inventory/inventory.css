@@ -80,7 +80,6 @@
   background: var(--nm-border);
 }
 
-.inventory-layout .inventory-panel-header .inv-select,
 .inventory-layout .inventory-panel-header .nm-swatch-trigger,
 .inventory-layout .inv-pagination-btn {
   border-color: var(--nm-border-strong);
@@ -88,7 +87,6 @@
   color: var(--nm-text-muted);
 }
 
-.inventory-layout .inventory-panel-header .inv-select:hover,
 .inventory-layout .inventory-panel-header .nm-swatch-trigger:hover,
 .inventory-layout .inventory-panel-header .nm-swatch-trigger[aria-expanded="true"] {
   border-color: var(--nm-dropdown-hover-border);

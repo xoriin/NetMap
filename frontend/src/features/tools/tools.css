@@ -953,10 +953,6 @@ body.theme-dark .tools-workspace .tool-output {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .tools-library {
-    display: none;
-  }
-
   .tools-guide {
     grid-column: auto;
   }

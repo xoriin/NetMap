@@ -82,12 +82,6 @@
 
 .sso-check-message { color: var(--nm-text-muted); }
 
-.sso-require-block {
-  margin-top: var(--nm-space-3);
-  padding-top: var(--nm-space-3);
-  border-top: 1px solid var(--nm-border);
-}
-
 /* Scoped to Admin: this stylesheet is preloaded on every page, and an unscoped gutter would leave
    every shared table header short of its wrapper's right edge. */
 .admin-layout .mon-table-body,
@@ -100,28 +94,6 @@
   font-size: var(--nm-text-xs);
   color: var(--nm-text-faint);
   margin: 2px 0 4px;
-}
-
-/* Admin > System panel-palette trial. This deliberately borrows the popup
-   surface hierarchy at a lower elevation while remaining scoped to one page. */
-.admin-system-page .admin-system-stat {
-  border-color: var(--nm-border);
-  background: var(--nm-modal-section);
-  box-shadow: var(--nm-shadow-sm);
-}
-
-.admin-system-page .admin-system-stat:hover {
-  border-color: var(--nm-tab-hover-border);
-  box-shadow: var(--nm-shadow-md);
-  transform: translateY(-1px);
-}
-
-.admin-system-page .admin-system-stat strong {
-  color: var(--nm-text);
-}
-
-.admin-system-page .admin-system-stat > div > span {
-  color: var(--nm-text-muted);
 }
 
 .admin-system-page .admin-panel {
@@ -449,14 +421,9 @@
   gap: 6px;
 }
 
-.admin-layout .admin-panel-spaced,
 .admin-layout .admin-alert-delivery-panel,
 .admin-layout .admin-security-audit-panel {
   margin-top: 0;
-}
-
-.admin-layout .admin-panel-separated {
-  margin-bottom: 16px;
 }
 
 /* Delivery History rows open the notification popup; the summary column shows what was sent. */
@@ -575,9 +542,7 @@
 
 .admin-layout .admin-user-name,
 .admin-layout .notif-method-name,
-.admin-layout .audit-action,
 .admin-layout .audit-actor,
-.admin-layout .audit-target,
 .admin-layout .rbac-perm-label-text strong,
 .admin-layout .entity-colors-heading {
   color: var(--nm-text);
@@ -599,26 +564,8 @@
   background: var(--nm-modal-section);
 }
 
-.admin-layout .notif-method-card,
-.admin-layout .rbac-role-card {
-  border-color: var(--nm-border);
-  background: var(--nm-surface-soft);
-}
-
-.admin-layout .notif-method-card:hover,
-.admin-layout .notif-method-card--selected {
-  border-color: var(--nm-tab-active-border);
-  background: var(--nm-tab-active-bg);
-}
-
-.admin-layout .notif-method-card-label,
 .admin-layout .rbac-role-name {
   color: var(--nm-modal-label);
-}
-
-.admin-layout .notif-method-card-desc,
-.admin-layout .notif-apprise-details summary {
-  color: var(--nm-text-muted);
 }
 
 .admin-layout .email-branding-form {
@@ -681,59 +628,6 @@
   inset: 0 auto auto 0;
   border: 0;
   background: #f0f4f8;
-}
-
-.admin-layout .rbac-role-card--custom {
-  border-color: color-mix(in srgb, #8174a3 32%, var(--nm-border));
-  background: color-mix(in srgb, #8174a3 6%, var(--nm-surface-soft));
-}
-
-.admin-layout .admin-automation-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(380px, 0.95fr);
-  align-items: stretch;
-  gap: 16px;
-  min-width: 0;
-}
-
-.admin-layout .admin-automation-split > .admin-create-form {
-  height: 100%;
-  box-sizing: border-box;
-}
-
-.admin-layout .admin-schedule-library {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 260px;
-  border: 1px solid var(--nm-border);
-  border-radius: var(--nm-radius-md);
-  background: var(--nm-modal-shell);
-}
-
-.admin-layout .admin-schedule-library-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  padding: 9px 13px;
-  border-bottom: 1px solid var(--nm-border);
-  background: var(--nm-modal-header);
-}
-
-.admin-layout .admin-schedule-library-header h3 {
-  margin: 0;
-  color: var(--nm-modal-label);
-  font-size: var(--nm-text-lg);
-  font-weight: 750;
-}
-
-.admin-layout .admin-schedule-library-header span {
-  display: block;
-  margin-top: 2px;
-  color: var(--nm-text-muted);
-  font-size: var(--nm-text-xs);
 }
 
 .admin-layout .admin-schedule-card-list {
@@ -866,22 +760,13 @@
   color: var(--nm-text-muted);
 }
 
-.admin-layout .admin-status-pill.active,
-.admin-layout .notif-status-badge--active,
-.admin-layout .alert-status-pill--active {
+.admin-layout .notif-status-badge--active {
   border-color: color-mix(in srgb, var(--nm-success) 34%, var(--nm-border));
   background: var(--nm-success-soft);
   color: var(--nm-success);
 }
 
-.admin-layout .admin-status-pill.suspended {
-  border-color: color-mix(in srgb, var(--nm-danger) 34%, var(--nm-border));
-  background: var(--nm-danger-soft);
-  color: var(--nm-danger);
-}
-
-.admin-layout .notif-status-badge--off,
-.admin-layout .alert-status-pill {
+.admin-layout .notif-status-badge--off {
   background: var(--nm-surface-soft);
   color: var(--nm-text-muted);
 }
@@ -904,30 +789,10 @@
   color: var(--nm-success);
 }
 
-.admin-layout .audit-category-badge--auth {
-  border-color: var(--nm-tab-active-border);
-  background: var(--nm-tab-active-bg);
-  color: var(--nm-accent-strong);
-}
-
-.admin-layout .audit-category-badge--network,
-.admin-layout .audit-category-badge--device,
-.admin-layout .audit-category-badge--topology {
+.admin-layout .audit-category-badge--device {
   border-color: var(--nm-tab-hover-border);
   background: var(--nm-tab-hover-bg);
   color: var(--nm-accent-strong);
-}
-
-.admin-layout .audit-category-badge--security {
-  border-color: color-mix(in srgb, var(--nm-warning) 36%, var(--nm-border));
-  background: var(--nm-warning-soft);
-  color: color-mix(in srgb, var(--nm-warning) 82%, var(--nm-text));
-}
-
-.admin-layout .audit-category-badge--system {
-  border-color: var(--nm-border);
-  background: var(--nm-surface-soft);
-  color: var(--nm-text-muted);
 }
 
 .admin-layout .scan-observation-row {
@@ -951,26 +816,6 @@
 
 .admin-layout .admin-config-grid dt { color: var(--nm-text-muted); }
 .admin-layout .admin-config-grid dd { color: var(--nm-modal-label); }
-
-.admin-layout .admin-system-stats {
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.admin-layout .admin-system-stat {
-  border-color: var(--nm-border);
-  background: var(--nm-modal-section);
-  box-shadow: var(--nm-shadow-sm);
-}
-
-.admin-layout .admin-system-stat:hover {
-  border-color: var(--nm-tab-hover-border);
-  box-shadow: var(--nm-shadow-md);
-  transform: translateY(-1px);
-}
-
-.admin-layout .admin-system-stat strong { color: var(--nm-text); }
-.admin-layout .admin-system-stat > div > span { color: var(--nm-text-muted); }
 
 .admin-layout .form-error {
   border: 1px solid color-mix(in srgb, var(--nm-danger) 34%, var(--nm-border));
@@ -1009,9 +854,6 @@
 }
 
 @media (max-width: 1050px) {
-  .admin-layout .admin-automation-split {
-    grid-template-columns: 1fr;
-  }
 
   .admin-layout .email-branding-form {
     grid-template-columns: 1fr;
@@ -1071,16 +913,6 @@
   .admin-layout .device-types-panel .device-icons-edit-grid { grid-template-columns: 1fr; }
 }
 
-/* ── Devices & Icons: single-column settings page ────────────────────────────
-   Was a two-column grid holding four unrelated concerns (device types, icon packs,
-   entity colours, cloud providers) with wildly unbalanced columns. Cloud providers
-   moved to its own tab; icon packs folded into the Device types header, since its
-   entire body was one button. Settings pages are single column — see
-   docs/UI_THEME_RULES.md and the Profile page. */
-.admin-layout .admin-tab-content--single {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 /* Canonical compact panel header, matching Inventory and IPAM rather than the tall
    copy block this page used. The description moves out of the bar and under it. */
 .admin-layout .admin-panel-header.nm-app-panel-header {
@@ -1116,16 +948,10 @@
 
 /* Descriptions sit *below* the title in size and weight. They used to render at the
    same scale as the heading, so nothing led the section. */
-.admin-layout .admin-panel-meta,
-.admin-layout .admin-panel-copy {
+.admin-layout .admin-panel-meta {
   color: var(--nm-text-muted);
   font-size: var(--nm-text-xs);
   font-weight: 500;
-}
-
-.admin-layout .admin-panel-copy {
-  margin: 0;
-  padding: 0 14px;
 }
 
 /* ── Device types table ──────────────────────────────────────────────────────
@@ -1208,8 +1034,7 @@
 }
 
 /* Light mode A panel header band (UI_THEME_RULES.md § Light mode A). */
-.admin-layout .admin-users-header,
-.admin-layout .admin-schedule-library-header {
+.admin-layout .admin-users-header {
   --nm-modal-header: var(--nm-panel-head-bg);
   --nm-border: var(--nm-panel-head-border);
   --nm-text: var(--nm-panel-head-text);
@@ -1224,22 +1049,14 @@ body:not(.theme-dark) .admin-layout .admin-users-header {
   color: var(--nm-panel-head-text);
 }
 
-body:not(.theme-dark) .admin-layout .admin-schedule-library-header {
-  color: var(--nm-panel-head-text);
-}
-
 
 /* Task panels reuse nm-app-panel surfaces/headers. Admin owns layout only. */
-.admin-layout .admin-task-grid,
-.admin-layout .admin-resource-layout {
+.admin-layout .admin-task-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: var(--nm-space-4);
   min-width: 0;
-}
-.admin-layout .admin-resource-layout {
-  grid-template-columns: minmax(260px, .8fr) minmax(0, 1.7fr);
 }
 .admin-task-panel { min-width: 0; }
 .admin-task-panel--nested .admin-task-title { gap: var(--nm-space-2); }
@@ -1289,18 +1106,10 @@ body:not(.theme-dark) .admin-layout .admin-schedule-library-header {
 .admin-layout .admin-backup-upload { display: inline-flex; align-items: center; gap: 6px; }
 .admin-layout .rbac-roles-grid { gap: var(--nm-space-4); }
 .admin-role-panel .rbac-perm-list { padding: 0; }
-.admin-layout .admin-automation-split { align-items: stretch; }
-.admin-automation-split > .admin-task-panel { display: flex; flex-direction: column; }
-.admin-automation-split > .admin-task-panel > .admin-task-body { flex: 1; }
 .admin-task-body .email-branding-preview { min-width: 0; }
 .admin-layout .email-branding-form > .admin-task-panel { display: flex; flex-direction: column; }
 .admin-layout .email-branding-form > .admin-task-panel > .admin-task-body { flex: 1; min-height: 0; }
 .admin-layout .admin-email-preview-task > .admin-task-body { display: flex; align-items: stretch; }
-
-@media (max-width: 1200px) {
-  .admin-layout .admin-resource-layout,
-  .admin-layout .admin-automation-split { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 1000px) {
   .admin-layout .admin-task-grid { grid-template-columns: minmax(0, 1fr); }
 }

@@ -8,12 +8,6 @@
   color: var(--nm-text);
 }
 
-.overview-workspace .dash-grids,
-.overview-workspace .dash-grid-3,
-.overview-workspace .dash-grid-2 {
-  gap: 16px;
-}
-
 body.route-overview .overview-workspace .dash-stat {
   border-color: var(--nm-kpi-border);
   border-radius: var(--nm-radius-lg);
@@ -101,29 +95,17 @@ body.theme-dark .overview-workspace .overview-panel > .dash-panel-body {
 .overview-workspace .dash-panel-sub-title,
 .overview-workspace .dash-panel-meta,
 .overview-workspace .dash-device-meta,
-.overview-workspace .dash-device-group,
-.overview-workspace .dash-health-label,
-.overview-workspace .dash-health-count,
-.overview-workspace .dash-breakdown-count {
+.overview-workspace .dash-device-group {
   color: var(--nm-text-muted);
 }
 
 .overview-workspace .dash-device-name,
-.overview-workspace .dash-breakdown-label,
 .overview-workspace .dash-empty-title {
   color: var(--nm-modal-label);
 }
 
 .overview-workspace .dash-device-row {
   border-bottom-color: var(--nm-border);
-}
-
-.overview-workspace .overview-device-type-fill {
-  background: color-mix(in srgb, var(--overview-type-color, var(--nm-accent)) 72%, transparent);
-}
-
-.overview-workspace .overview-group-fill {
-  background: color-mix(in srgb, var(--overview-group-color, var(--nm-accent)) 72%, transparent);
 }
 
 .overview-workspace .dash-tag {
