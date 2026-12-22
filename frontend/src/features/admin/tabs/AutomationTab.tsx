@@ -314,7 +314,7 @@ export function AutomationTab({
                           <strong>{sched.name}</strong>
                           <span className="mono">{sched.target}</span>
                         </div>
-                        <span className={`status-pill status-pill--${sched.enabled ? "online" : "unknown"}`}>
+                        <span className={`nm-pill nm-pill--${sched.enabled ? "online" : "neutral"}`}>
                           {sched.enabled ? "Active" : "Paused"}
                         </span>
                       </header>

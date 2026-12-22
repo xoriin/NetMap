@@ -409,7 +409,7 @@ export function AlertsTab({
                     <td>{rule.channels.map(targetLabel).join(", ") || "—"}</td>
                     <td>{rule.cooldown_minutes >= 60 ? `${rule.cooldown_minutes / 60}h` : `${rule.cooldown_minutes}m`}</td>
                     <td>
-                      <span className={`alert-status-pill${rule.enabled ? " alert-status-pill--active" : ""}`}>
+                      <span className={`nm-pill nm-pill--${rule.enabled ? "online" : "neutral"}`}>
                         {rule.enabled ? "Active" : "Paused"}
                       </span>
                     </td>

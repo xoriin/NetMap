@@ -370,8 +370,8 @@ export function SystemTab({
               <span>Installed</span>
               <strong>{versionInfo ? `${versionInfo.channel ? `${versionInfo.channel}: ` : "v"}${versionInfo.current}` : "—"}</strong>
               {versionInfo?.latest && (versionInfo.up_to_date
-                ? <span className="dash-status-pill dash-status-pill--online">Up to date</span>
-                : <a className="dash-status-pill dash-status-pill--warning" href={versionInfo.release_url} target="_blank" rel="noreferrer">Update available</a>)}
+                ? <span className="nm-pill nm-pill--online">Up to date</span>
+                : <a className="nm-pill nm-pill--warning" href={versionInfo.release_url} target="_blank" rel="noreferrer">Update available</a>)}
             </div>
             <dl className="admin-config-grid admin-version-facts">
               <dt>Latest</dt>

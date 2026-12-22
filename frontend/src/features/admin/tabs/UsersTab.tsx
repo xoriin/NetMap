@@ -326,7 +326,7 @@ export function UsersTab({
                 <div className="admin-col-center">
                   <label className="admin-status-toggle">
                     <input type="checkbox" checked={row.is_active} disabled={busyUserId === row.id || (!canManageSuperAdmins && row.role === "SuperAdmin")} onChange={(e) => void updateUser(row.id, { is_active: e.target.checked })} />
-                    <span className={`admin-status-pill ${row.is_active ? "active" : "suspended"}`}>
+                    <span className={`nm-pill nm-pill--${row.is_active ? "online" : "offline"}`}>
                       {row.is_active ? "Active" : "Disabled"}
                     </span>
                   </label>

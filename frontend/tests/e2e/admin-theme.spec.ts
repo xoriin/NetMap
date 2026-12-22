@@ -1023,14 +1023,14 @@ for (const theme of ["light", "dark"] as const) {
     const row = page.locator(".admin-users-row", { hasText: "bob" });
     const pill = row.getByText("2FA", { exact: true });
     await expect(pill).toBeVisible();
-    const pillStyle = await pill.evaluate((node) => {
+    const pillStyle = await pill.evaluate((node, light) => {
       const probe = document.createElement("span");
       node.parentElement!.appendChild(probe);
-      probe.style.color = getComputedStyle(node).getPropertyValue("--nm-success").trim();
+      probe.style.color = light ? "color-mix(in srgb, var(--nm-success) 65%, var(--nm-text))" : "var(--nm-success)";
       const success = getComputedStyle(probe).color;
       probe.remove();
       return { color: getComputedStyle(node).color, success, display: getComputedStyle(node).display };
-    });
+    }, theme === "light");
     expect(pillStyle.color).toBe(pillStyle.success);
     expect(pillStyle.display).toBe("inline-flex");
     await row.getByRole("button", { name: "Reset 2FA" }).click();
@@ -1074,7 +1074,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const name of ["bob", "carol"]) {
       const row = page.locator(".admin-users-row", { hasText: name });
       const geometry = await row.evaluate((rowNode) => {
-        const status = rowNode.querySelector(".admin-status-pill")!.getBoundingClientRect();
+        const status = rowNode.querySelector(".admin-status-toggle .nm-pill")!.getBoundingClientRect();
         const actions = rowNode.querySelector(".admin-user-row-actions")!;
         const first = actions.querySelector("button")!.getBoundingClientRect();
         const heading = rowNode.parentElement!.querySelector(".admin-users-actions-heading")!.getBoundingClientRect();

@@ -969,18 +969,21 @@ body.theme-dark .nm-status--warning { color: #e8b040; }
 
 /* Richer semantic pills in light mode; neutral and disabled states stay neutral. */
 body:not(.theme-dark) .nm-status--online,
+body:not(.theme-dark) .nm-pill--online,
 body:not(.theme-dark) .status-pill.online {
   background: color-mix(in srgb, var(--nm-success) 22%, var(--nm-surface));
   border-color: color-mix(in srgb, var(--nm-success) 55%, var(--nm-surface));
   color: color-mix(in srgb, var(--nm-success) 65%, var(--nm-text));
 }
 body:not(.theme-dark) .nm-status--offline,
+body:not(.theme-dark) .nm-pill--offline,
 body:not(.theme-dark) .status-pill.offline {
   background: color-mix(in srgb, var(--nm-danger) 18%, var(--nm-surface));
   border-color: color-mix(in srgb, var(--nm-danger) 55%, var(--nm-surface));
   color: color-mix(in srgb, var(--nm-danger) 65%, var(--nm-text));
 }
 body:not(.theme-dark) .nm-status--warning,
+body:not(.theme-dark) .nm-pill--warning,
 body:not(.theme-dark) .status-pill.warning {
   background: color-mix(in srgb, var(--nm-warning) 24%, var(--nm-surface));
   border-color: color-mix(in srgb, var(--nm-warning) 60%, var(--nm-surface));
@@ -1349,6 +1352,12 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
   background: var(--nm-warning-soft);
   color: var(--nm-warning);
   border-color: rgba(212, 145, 44, 0.25);
+}
+
+.nm-pill--neutral {
+  background: var(--nm-surface-soft);
+  color: var(--nm-text-muted);
+  border-color: var(--nm-border);
 }
 
 .nm-pill--sso {
