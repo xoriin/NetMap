@@ -104,3 +104,17 @@ test("inventory keeps the last known status when live ping is off", async ({ pag
   await expect(page.locator(".inventory-row .status-pill").first()).toHaveText(/online/i);
   await expect(page.locator(".inventory-stats .dash-stat--green").first()).toContainText("Last known, live ping off");
 });
+
+test("alert rule actions are fully visible on a laptop-width screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const rule = {
+    id: 1, name: "Core device offline", enabled: true, event_type: "device_offline", device_id: null, port_target_id: null, monitor_id: null,
+    channels: ["email", "webhook"], cooldown_minutes: 15, threshold_ms: null, loss_pct_threshold: null, loss_window_minutes: null,
+    open_incident: false, incident_min_failures: 1, last_triggered_at: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
+  };
+  await start(page, "light", "/admin#alerts", undefined, { "alerts/rules": [rule] });
+  const table = page.locator(".admin-data-table", { hasText: rule.name });
+  const remove = await table.getByRole("button", { name: "Delete" }).boundingBox();
+  const wrap = await table.locator("xpath=..").boundingBox();
+  expect(remove!.x + remove!.width).toBeLessThanOrEqual(wrap!.x + wrap!.width);
+});

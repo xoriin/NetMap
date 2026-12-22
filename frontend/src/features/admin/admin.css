@@ -500,7 +500,7 @@
 
 .admin-layout .admin-data-table {
   width: 100%;
-  min-width: 880px;
+  min-width: 700px;
   border-collapse: collapse;
   color: var(--nm-text);
   font-size: var(--nm-text-sm);
