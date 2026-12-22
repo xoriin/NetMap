@@ -18,6 +18,7 @@ const MANY_LEAVES = 10;
 const SEQUENCE_BLOCK = 12;
 
 const LABEL_CLEARANCE = 75;
+const LABEL_GAP = 10;
 
 const nodeId = (id: number) => `device-${id}`;
 
@@ -34,6 +35,7 @@ function shift(places: Map<string, Point>, dx: number, dy: number, into: Map<str
  * Lays a group out the way its links read: the gateway at the top, whatever hangs
  * off it fanned out below, and devices without links in a block underneath.
  * `perRow` sets how wide the group may get; `mirrored` swaps the branches left to right.
+ * A device linked to another group goes at the end of its row, on the right unless mirrored.
  */
 export function layoutGroupDevices({ devices, relationships, perRow, spacingScale, gateway, mirrored = false }: {
   devices: Device[];
@@ -97,7 +99,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   }
 
   const width = Math.max(1, perRow - 1) * cellX;
-  const stepFor = (labels: number[]) => Math.max(cellX, (2 * (Math.max(MIN_LABEL_WIDTH, ...labels) + 10) * spacingScale) / 1.2);
+  const stepFor = (labels: number[]) => Math.max(cellX, (2 * (Math.max(MIN_LABEL_WIDTH, ...labels) + LABEL_GAP) * spacingScale) / 1.2);
 
   const inRows = (list: Device[], step: number, rowY: number, limit: number, onColumns = false): Branch => {
     const places = new Map<string, Point>();
@@ -170,6 +172,11 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   const entries = rest.filter((device) => reachesOut.has(device.id));
   const spreadEntries = entries.length > 1 && entries.length <= MANY_LEAVES;
   const block = rest.filter((device) => !spreadEntries || !reachesOut.has(device.id));
+  if (entries.length === 1) {
+    block.splice(block.indexOf(entries[0]), 1);
+    const firstRow = Math.ceil((block.length + 1) / Math.ceil((block.length + 1) / Math.max(1, perRow)));
+    block.splice(mirrored ? 0 : firstRow - 1, 0, entries[0]);
+  }
 
   const result = new Map<string, Point>();
   let y = 0;

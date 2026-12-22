@@ -8,21 +8,24 @@ export type Point = { x: number; y: number };
 type Size = { width: number; height: number };
 /** Each shape is one way the box may be laid out; the search picks one. A higher `lead` puts the box nearer the top. */
 export type ArrangeBox = { id: string; shapes: (Size & { mirrored?: boolean; devices?: Point[]; lines?: [Point, Point][] })[]; lead?: number };
-/** Offsets are where the link meets each box, measured from its centre, one per shape of that box. */
-export type ArrangeLink = { a: string; b: string; count: number; aOffsets: Point[]; bOffsets: Point[] };
+/** Offsets are where the link meets each box, measured from its centre, one per shape of that box.
+ * `aWhole`/`bWhole` mark a link drawn from the edge of the box itself rather than from a device. */
+export type ArrangeLink = { a: string; b: string; count: number; aOffsets: Point[]; bOffsets: Point[]; aWhole?: boolean; bWhole?: boolean };
 
 const RUNS = 4;
 
 /** Rows of columns of stacked boxes. */
 type Rows = number[][][];
 type Layout = { rows: Rows; shapes: number[]; score: number };
-type Edge = { a: number; b: number; weight: number; aOffsets: Point[]; bOffsets: Point[] };
+type Edge = Pick<ArrangeLink, "aOffsets" | "bOffsets" | "aWhole" | "bWhole"> & { a: number; b: number; weight: number };
 
 /** A line that only clips the outer edge of a box is far less of a problem than one through its middle. */
 const CORNER_ALLOWANCE = 0.75;
 /** How near a link's midpoint may come to a device before its label covers it. */
 const LABEL_REACH: Size = { width: 67, height: 50 };
 const ICON_REACH = 27;
+/** A link crossing more than this share of a box is reaching a device on its far side. */
+const FAR_SIDE = 0.6;
 /** A box this small next to the one it hangs off sits beside it rather than below. */
 const SATELLITE_SHARE = 0.4;
 const ORIGIN: Point = { x: 0, y: 0 };
@@ -57,6 +60,12 @@ function insideLength(from: Point, to: Point, centre: Point, box: Size) {
   const exitX = dx === 0 ? Infinity : (centre.x + (Math.sign(dx) * box.width) / 2 - from.x) / dx;
   const exitY = dy === 0 ? Infinity : (centre.y + (Math.sign(dy) * box.height) / 2 - from.y) / dy;
   return Math.max(0, Math.min(1, exitX, exitY)) * Math.hypot(dx, dy);
+}
+
+/** Where a line from a point in a box towards `to` leaves that box. */
+function edgePoint(from: Point, to: Point, centre: Point, box: Size): Point {
+  const share = insideLength(from, to, centre, box) / (Math.hypot(to.x - from.x, to.y - from.y) || 1);
+  return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
 }
 
 /** Steps from the leading box of each linked cluster; -1 for boxes without links. */
@@ -143,7 +152,7 @@ export function arrangeGroupBoxes(
     const a = indexById.get(link.a);
     const b = indexById.get(link.b);
     if (a === undefined || b === undefined || a === b) return [];
-    return [{ a, b, weight: 1 + Math.log2(Math.max(1, link.count)), aOffsets: link.aOffsets, bOffsets: link.bOffsets }];
+    return [{ a, b, weight: 1 + Math.log2(Math.max(1, link.count)), aOffsets: link.aOffsets, bOffsets: link.bOffsets, aWhole: link.aWhole, bWhole: link.bWhole }];
   });
   const degree = boxes.map((_, index) => new Set(edges.flatMap((edge) => (edge.a === index ? [edge.b] : edge.b === index ? [edge.a] : []))).size);
   const depth = depths(count, edges, boxes.map((box, index) => degree[index] + (box.lead ?? 0)));
@@ -168,12 +177,24 @@ export function arrangeGroupBoxes(
     const ends = edges.map((edge) => {
       const a = edge.aOffsets[shapes[edge.a]] ?? ORIGIN;
       const b = edge.bOffsets[shapes[edge.b]] ?? ORIGIN;
-      return [{ x: at[edge.a].x + a.x, y: at[edge.a].y + a.y }, { x: at[edge.b].x + b.x, y: at[edge.b].y + b.y }];
+      const from = { x: at[edge.a].x + a.x, y: at[edge.a].y + a.y };
+      const to = { x: at[edge.b].x + b.x, y: at[edge.b].y + b.y };
+      return [
+        edge.aWhole ? edgePoint(from, to, at[edge.a], sizes[edge.a]) : from,
+        edge.bWhole ? edgePoint(to, from, at[edge.b], sizes[edge.b]) : to,
+      ];
     });
     edges.forEach((edge, i) => {
       const [from, to] = ends[i];
       const length = Math.hypot(from.x - to.x, from.y - to.y);
-      const buried = insideLength(from, to, at[edge.a], sizes[edge.a]) + insideLength(to, from, at[edge.b], sizes[edge.b]);
+      const insideA = edge.aWhole ? 0 : insideLength(from, to, at[edge.a], sizes[edge.a]);
+      const insideB = edge.bWhole ? 0 : insideLength(to, from, at[edge.b], sizes[edge.b]);
+      const buried = insideA + insideB;
+      const across = Math.abs(to.x - from.x) / (length || 1);
+      if (insideA * across > sizes[edge.a].width * FAR_SIDE) score += 2;
+      if (insideB * across > sizes[edge.b].width * FAR_SIDE) score += 2;
+      const label = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      const covers = (box: number, device: Point) => Math.abs(label.x - at[box].x - device.x) < LABEL_REACH.width && Math.abs(label.y - at[box].y - device.y) < LABEL_REACH.height;
       score += (edge.weight * (3 * length + 6 * buried)) / unit / totalWeight;
       if (depth[edge.a] !== depth[edge.b]) {
         const [upper, lower] = depth[edge.a] < depth[edge.b] ? [edge.a, edge.b] : [edge.b, edge.a];
@@ -193,7 +214,7 @@ export function arrangeGroupBoxes(
         for (const device of boxes[box].shapes[shapes[box]].devices ?? []) {
           const spot = { x: at[box].x + device.x, y: at[box].y + device.y };
           if (touches(from, to, spot, ICON_REACH)) score += 1.5;
-          if (Math.abs((from.x + to.x) / 2 - spot.x) < LABEL_REACH.width && Math.abs((from.y + to.y) / 2 - spot.y) < LABEL_REACH.height) score += 2;
+          if (covers(box, device)) score += 2;
         }
         const start = { x: from.x - at[box].x, y: from.y - at[box].y };
         const end = { x: to.x - at[box].x, y: to.y - at[box].y };
@@ -205,8 +226,9 @@ export function arrangeGroupBoxes(
       }
       for (let k = 0; k < count; k++) {
         if (k === edge.a || k === edge.b || !passesThrough(from, to, at[k], sizes[k])) continue;
-        const middle = { width: sizes[k].width * CORNER_ALLOWANCE, height: sizes[k].height * CORNER_ALLOWANCE };
-        score += passesThrough(from, to, at[k], middle) ? 4 : 1.5;
+        for (const device of boxes[k].shapes[shapes[k]].devices ?? []) if (covers(k, device)) score += 2;
+        const core = { width: sizes[k].width * CORNER_ALLOWANCE, height: sizes[k].height * CORNER_ALLOWANCE };
+        score += passesThrough(from, to, at[k], core) ? 4 : 1.5;
       }
       for (let j = i + 1; j < edges.length; j++) {
         const [otherFrom, otherTo] = ends[j];
@@ -229,7 +251,7 @@ export function arrangeGroupBoxes(
   const work = count * edges.length + edges.length * edges.length + (count * count) / 4
     + edges.reduce((sum, edge) => sum + (boxes[edge.a].shapes[0].devices?.length ?? 0) + (boxes[edge.b].shapes[0].devices?.length ?? 0)
       + (boxes[edge.a].shapes[0].lines?.length ?? 0) + (boxes[edge.b].shapes[0].lines?.length ?? 0), 0);
-  const steps = Math.round(Math.max(120, Math.min(15000, 1e7 / Math.max(1, work))));
+  const steps = Math.round(Math.max(120, Math.min(15000, 6e6 / Math.max(1, work))));
   const starts: Rows[] = [];
   for (let perRow = 1; perRow <= count; perRow++) {
     const rows: Rows = [];
@@ -414,7 +436,7 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
   for (const { a, b } of outside) {
     const pair = JSON.stringify([a.group, b.group]);
     const key = outside.length > MAX_LINKS_IN_DETAIL && pairCounts.get(pair)! > MAX_SEPARATE_LINKS ? pair : JSON.stringify([pair, a.node, b.node]);
-    const link = links.get(key) ?? { a: a.group, b: b.group, count: 0, aOffsets: [], bOffsets: [] };
+    const link = links.get(key) ?? { a: a.group, b: b.group, count: 0, aOffsets: [], bOffsets: [], aWhole: a.node === "", bWhole: b.node === "" };
     link.count += 1;
     addOffsets(link.aOffsets, a.group, a.node);
     addOffsets(link.bOffsets, b.group, b.node);

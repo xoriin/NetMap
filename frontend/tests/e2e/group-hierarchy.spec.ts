@@ -226,3 +226,36 @@ for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`one-device groups stay bes
   aspect = 1.75;
   expect(far).toEqual([]);
 });
+
+for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`a link from a whole group reaches its device without crossing another on a ${shape} wide screen`, () => {
+  aspect = shape;
+  cache.delete(groupLinkMap);
+  const box = members(groupLinkMap, "VLAN 20 - Server").map((d) => at(groupLinkMap, d.display_name!));
+  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+  const from = { x: middle(box.map((p) => p.x)), y: middle(box.map((p) => p.y)) };
+  const to = at(groupLinkMap, "test3");
+  const crossed = members(groupLinkMap, "VLAN 40 - IoT").filter((d) => d.display_name !== "test3").filter((d) => {
+    const spot = at(groupLinkMap, d.display_name!);
+    return Array.from({ length: 300 }, (_, i) => i / 299).some((t) => Math.hypot(from.x + (to.x - from.x) * t - spot.x, from.y + (to.y - from.y) * t - spot.y) < 26);
+  }).map((d) => d.display_name);
+  const row = members(groupLinkMap, "VLAN 40 - IoT").map((d) => at(groupLinkMap, d.display_name!)).filter((p) => p.y === to.y).map((p) => Math.abs(p.x - from.x));
+  cache.delete(groupLinkMap);
+  aspect = 1.75;
+  expect(crossed).toEqual([]);
+  expect(Math.abs(to.x - from.x)).toBe(Math.min(...row));
+});
+
+test("a device linked to another group sits at the end of its row, on either side", () => {
+  const base = members(busyMap, "VLAN 40 - IoT");
+  const list = ["10.30.40.1", "test2", "test3", "test4", "Phone", "test1"].map((name, i) => ({ ...base.find((d) => d.display_name === name)!, ip_address: `10.30.40.${i + 1}` }));
+  const linked = list[2];
+  const links = [{ ...busyMap.relationships[0], source_device_id: 9999, target_device_id: linked.id, notes: null }];
+  const sides = [false, true].map((mirrored) => {
+    const places = layoutGroupDevices({ devices: list, relationships: links, perRow: 3, spacingScale: 1.2, gateway: null, mirrored });
+    const own = places.get(`device-${linked.id}`)!;
+    const row = [...places.values()].filter((p) => p.y === own.y).map((p) => p.x);
+    expect(row.length).toBeGreaterThan(1);
+    return own.x === Math.max(...row) ? "right" : own.x === Math.min(...row) ? "left" : "inside";
+  });
+  expect(sides.sort()).toEqual(["left", "right"]);
+});

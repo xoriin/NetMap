@@ -58,7 +58,9 @@ export const directMap = build([
 
 /** The busy map with mixed device types, and links drawn from a whole group rather than one device. */
 export const groupLinkMap = (() => {
+  const iot: Record<string, string> = { Phone: "10.30.40.2", test3: "10.30.40.3", test4: "10.30.40.4", test1: "10.30.40.5", test2: "10.30.40.6" };
   const devices = busyMap.devices.map((d) => {
+    if (iot[d.display_name!]) return { ...d, ip_address: iot[d.display_name!] };
     const last = Number(d.ip_address.split(".")[3]);
     if (d.topology_group !== "VLAN 20 - Server" || last < 120) return d;
     const type = last % 11 === 0 ? "server" : last % 9 === 0 ? "workstation" : "laptop";
