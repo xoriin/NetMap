@@ -1408,7 +1408,7 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
    input it shares a `.nm-form-row` with. */
 .modal .nm-pick-trigger {
   height: auto;
-  min-height: calc(var(--nm-control-md) + var(--nm-space-2));
+  min-height: var(--nm-control-lg);
 }
 
 /* The picker's menu lives inside the modal form, so `.modal .modal-form label`

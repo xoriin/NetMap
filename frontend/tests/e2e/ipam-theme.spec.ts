@@ -761,7 +761,7 @@ test("the Location picker's trigger is a real control surface in dark mode", asy
 
 test("the Location picker is the same height as the inputs beside it", async ({ page }) => {
   // Regression guard. `.nm-pick-trigger` used to fix `height: var(--nm-control-md)`
-  // (32px) while modal form inputs take a 40px min-height, so the Location control
+  // (32px) while modal form inputs were taller, so the Location control
   // sat 8px shorter than the Address field it shares a `.nm-form-row` with.
   await setupIpam(page, "dark", async () => { await mockExternal(page); });
   await openExternalIps(page);

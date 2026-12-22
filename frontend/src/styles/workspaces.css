@@ -1977,7 +1977,7 @@ body:not(.theme-dark) .inventory-row.active:hover {
 
 .notif-modal-type-section select {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--nm-control-lg);
   border: 1px solid var(--nm-border);
   border-radius: 6px;
   padding: 8px 10px;
@@ -2310,7 +2310,7 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 .tool-form select,
 .tool-form textarea {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--nm-control-lg);
   border: 1px solid var(--nm-border-strong);
   border-radius: var(--nm-radius-md);
   padding: 8px 10px;
@@ -3344,7 +3344,7 @@ textarea.details-inline-input {
 .modal-form select,
 .modal-form textarea {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--nm-control-lg);
   border: 1px solid #c8d3dd;
   border-radius: 6px;
   padding: 8px 10px;
@@ -3379,7 +3379,7 @@ textarea.details-inline-input {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--nm-control-lg);
   padding: 7px 10px;
   border: 1px solid var(--nm-border);
   border-radius: 6px;

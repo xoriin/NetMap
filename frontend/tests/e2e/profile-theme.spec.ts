@@ -291,7 +291,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.screenshot({ path: `/tmp/netmap-profile-key-${theme}.png` });
     const shell = await dialog.locator(".modal").evaluate((el) => getComputedStyle(el).backgroundColor);
     const input = dialog.getByLabel("Authentication code");
-    await expect(input).toHaveCSS("min-height", "40px");
+    await expect(input).toHaveCSS("min-height", "36px");
     const inputBg = await input.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(inputBg).not.toBe(shell);
     const info = dialog.locator(".auth-reset-info");
