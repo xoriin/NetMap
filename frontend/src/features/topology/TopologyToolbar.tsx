@@ -17,6 +17,9 @@ export type GroupDisplayPref = {
   maxRings?: number;
 };
 
+/** The Display menu's Group choice that applies to every visible group. */
+export const ALL_GROUPS = "";
+
 export const MIN_NODE_SCALE_PERCENT = 75;
 export const MAX_NODE_SCALE_PERCENT = 180;
 export const DEFAULT_NODE_SCALE_PERCENT = 125;
@@ -187,6 +190,7 @@ export function TopologyToolbar({
   hiddenGroupNames,
   selectedGroupForDisplay,
   activeGroupDisplay,
+  mixedGroupDisplay,
   displaySlidersAtDefault,
   groupZoneOpacityPercent,
   nodeLabelFontSize,
@@ -235,6 +239,7 @@ export function TopologyToolbar({
   hiddenGroupNames: Set<string>;
   selectedGroupForDisplay: string;
   activeGroupDisplay: GroupDisplayPref;
+  mixedGroupDisplay: Set<keyof GroupDisplayPref>;
   displaySlidersAtDefault: boolean;
   groupZoneOpacityPercent: number;
   nodeLabelFontSize: number;
@@ -270,6 +275,10 @@ export function TopologyToolbar({
   const phoneLayout = useMediaQuery("(max-width: 760px)");
   const chevron = <ChevronDown size={12} aria-hidden="true" />;
   const canLink = totalDeviceCount >= 2;
+  const allGroupsSelected = selectedGroupForDisplay === ALL_GROUPS;
+  const canLayOut = allGroupsSelected ? visibleGroupNames.length > 0 : visibleGroupNames.includes(selectedGroupForDisplay);
+  const layoutShape = mixedGroupDisplay.has("layoutShape") ? "mixed" : activeGroupDisplay.layoutShape ?? "grid";
+  const reading = (key: keyof GroupDisplayPref, value: string | number) => (mixedGroupDisplay.has(key) ? "Mixed" : value);
 
   return (
     <div className="topology-toolbar topology-toolbar--ribbon">
@@ -370,6 +379,7 @@ export function TopologyToolbar({
           <label>
             Group
             <select value={selectedGroupForDisplay} onChange={(e) => onSelectGroupForDisplay(e.target.value)}>
+              {visibleGroupNames.length > 1 && <option value={ALL_GROUPS}>All groups</option>}
               {visibleGroupNames.map((groupName) => (
                 <option key={`display-${groupName}`} value={groupName}>{groupName}</option>
               ))}
@@ -380,7 +390,7 @@ export function TopologyToolbar({
               <button
                 key={shape}
                 type="button"
-                className={`nm-btn nm-btn--sm${(activeGroupDisplay.layoutShape ?? "grid") === shape ? " nm-btn--active" : ""}`}
+                className={`nm-btn nm-btn--sm${layoutShape === shape ? " nm-btn--active" : ""}`}
                 onClick={() => onLayoutShapeChange(shape)}
               >
                 {shape === "grid" ? "Grid" : "Radial"}
@@ -391,35 +401,35 @@ export function TopologyToolbar({
             <button
               type="button"
               className="nm-btn nm-btn--sm"
-              disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}
-              title="Lay out this group by its links, with its gateway at the top"
+              disabled={!canLayOut}
+              title={allGroupsSelected ? "Lay out each group by its links, with its gateway at the top" : "Lay out this group by its links, with its gateway at the top"}
               onClick={onAutoArrange}
             >
               Auto-arrange
             </button>
-            <button type="button" className="nm-btn nm-btn--sm" onClick={onResetGroup} disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}>
-              Reset group
+            <button type="button" className="nm-btn nm-btn--sm" onClick={onResetGroup} disabled={!canLayOut}>
+              {allGroupsSelected ? "Reset groups" : "Reset group"}
             </button>
           </div>
           <label>
-            Node size <span>{activeGroupDisplay.nodeScalePercent}%</span>
+            Node size <span>{reading("nodeScalePercent", `${activeGroupDisplay.nodeScalePercent}%`)}</span>
             <input type="range" min={MIN_NODE_SCALE_PERCENT} max={MAX_NODE_SCALE_PERCENT} step={5} value={activeGroupDisplay.nodeScalePercent}
               onChange={(e) => onSetGroupPref({ nodeScalePercent: Number(e.target.value) })} />
           </label>
           <label>
-            Spacing <span>{activeGroupDisplay.spacingScalePercent}%</span>
+            Spacing <span>{reading("spacingScalePercent", `${activeGroupDisplay.spacingScalePercent}%`)}</span>
             <input type="range" min={80} max={220} step={10} value={activeGroupDisplay.spacingScalePercent}
               onChange={(e) => onSpacingChange(Number(e.target.value))} />
           </label>
-          {(activeGroupDisplay.layoutShape ?? "grid") === "radial" && (
+          {layoutShape === "radial" && (
             <label>
-              Rings <span>{activeGroupDisplay.maxRings ?? 1}</span>
+              Rings <span>{reading("maxRings", activeGroupDisplay.maxRings ?? 1)}</span>
               <input type="range" min={1} max={5} step={1} value={activeGroupDisplay.maxRings ?? 1}
                 onChange={(e) => onSetGroupPref({ maxRings: Number(e.target.value) })} />
             </label>
           )}
-          {(activeGroupDisplay.layoutShape ?? "grid") !== "radial" && <label>
-            Per row <span>{activeGroupDisplay.maxDevicesPerRow}</span>
+          {layoutShape !== "radial" && <label>
+            Per row <span>{reading("maxDevicesPerRow", activeGroupDisplay.maxDevicesPerRow)}</span>
             <input type="range" min={MIN_DEVICES_PER_ROW} max={MAX_DEVICES_PER_ROW} step={1} value={activeGroupDisplay.maxDevicesPerRow}
               onChange={(e) => onMaxPerRowChange(Number(e.target.value))} />
           </label>}
@@ -429,7 +439,7 @@ export function TopologyToolbar({
               onChange={(e) => onZoneOpacityChange(Number(e.target.value))} />
           </label>
           <label>
-            Device labels <span>{activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}px</span>
+            Device labels <span>{reading("labelFontSize", `${activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}px`)}</span>
             <input type="range" min={MIN_NODE_LABEL_FONT_SIZE} max={MAX_NODE_LABEL_FONT_SIZE} step={1} value={activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}
               onChange={(e) => onSetGroupPref({ labelFontSize: Number(e.target.value) })} />
           </label>

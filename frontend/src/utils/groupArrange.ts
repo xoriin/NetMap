@@ -493,3 +493,57 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
   }
   return { positions: next, devicesPerRow };
 }
+
+/**
+ * Moves groups that have changed size so they keep the order and gaps they had before.
+ * Groups that overlapped are separated.
+ */
+export function keepGroupsApart({ devices, before, after, hitSize }: {
+  devices: Device[];
+  before: Record<string, Point>;
+  after: Record<string, Point>;
+  hitSize: (device: Device) => number | undefined;
+}): Record<string, Point> {
+  const members = new Map<string, Device[]>();
+  for (const device of devices) {
+    const id = groupId(device.topology_group ?? "Ungrouped");
+    members.set(id, [...(members.get(id) ?? []), device]);
+  }
+  const boxes = [...members].flatMap(([id, own]) => {
+    const placed = own.filter((device) => device.status !== "disabled" && before[`device-${device.id}`] && after[`device-${device.id}`]);
+    if (placed.length === 0) return [];
+    const reach = Math.max(...placed.map((device) => hitSize(device) ?? DEFAULT_HIT_SIZE)) / 2 + GROUP_PADDING;
+    const boxIn = (positions: Record<string, Point>) => measure(new Map(placed.map((device) => [`device-${device.id}`, positions[`device-${device.id}`]])), reach, null);
+    return [{ id, own, was: boxIn(before), now: boxIn(after) }];
+  });
+  const gap = (a: number, b: number, axis: "x" | "y") => {
+    const size = axis === "x" ? "width" : "height";
+    return Math.abs(boxes[a].was.centre[axis] - boxes[b].was.centre[axis]) - (boxes[a].was[size] + boxes[b].was[size]) / 2;
+  };
+  const place = (axis: "x" | "y", backwards: boolean) => {
+    const size = axis === "x" ? "width" : "height";
+    const sign = backwards ? -1 : 1;
+    const order = boxes.map((_, i) => i).sort((a, b) => sign * (boxes[a].was.centre[axis] - boxes[b].was.centre[axis] || a - b));
+    const starts: number[] = [];
+    order.forEach((b, index) => {
+      const needed = order.slice(0, index).flatMap((a) => {
+        const own = gap(a, b, axis);
+        const other = gap(a, b, axis === "x" ? "y" : "x");
+        const overlapping = own < 0 && other < 0 && (own > other || (own === other && axis === "x"));
+        return own >= 0 || overlapping ? [starts[a] + boxes[a].now[size] + (overlapping ? GROUP_GAP : own)] : [];
+      });
+      starts[b] = needed.length > 0 ? Math.max(...needed) : sign * boxes[b].now.centre[axis] - boxes[b].now[size] / 2;
+    });
+    return boxes.map((box, i) => sign * (starts[i] + box.now[size] / 2));
+  };
+  const [fromLeft, fromRight, down] = [place("x", false), place("x", true), place("y", false)];
+  const next = { ...after };
+  boxes.forEach(({ id, own, now }, i) => {
+    const dx = Math.round((fromLeft[i] + fromRight[i]) / 2 - now.centre.x);
+    const dy = Math.round(down[i] - now.centre.y);
+    for (const key of [id, ...own.map((device) => `device-${device.id}`)]) {
+      if (after[key]) next[key] = { x: after[key].x + dx, y: after[key].y + dy };
+    }
+  });
+  return next;
+}
