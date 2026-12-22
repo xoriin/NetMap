@@ -1,47 +1,93 @@
 import type { Device, Relationship } from "../api/client";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "./relationship";
-import { compareGroupLabels, devicesByHierarchy } from "./sort";
-import { buildGroupVisualRows, centeredOffset, groupId } from "./topology";
+import { compareGroupLabels, deviceHierarchyLevel } from "./sort";
+import { layoutGroupDevices } from "./groupTree";
+import { centeredOffset, groupId } from "./topology";
 
 export type Point = { x: number; y: number };
 type Size = { width: number; height: number };
-/** Each shape is one way the box may be laid out; the search picks one. */
-export type ArrangeBox = { id: string; shapes: Size[] };
+/** Each shape is one way the box may be laid out; the search picks one. A higher `lead` puts the box nearer the top. */
+export type ArrangeBox = { id: string; shapes: (Size & { mirrored?: boolean; devices?: Point[]; lines?: [Point, Point][] })[]; lead?: number };
 /** Offsets are where the link meets each box, measured from its centre, one per shape of that box. */
 export type ArrangeLink = { a: string; b: string; count: number; aOffsets: Point[]; bOffsets: Point[] };
 
 const RUNS = 4;
 
-type Rows = number[][];
-type Layout = { rows: Rows; shapes: number[]; sideways: boolean; score: number };
+/** Rows of columns of stacked boxes. */
+type Rows = number[][][];
+type Layout = { rows: Rows; shapes: number[]; score: number };
 type Edge = { a: number; b: number; weight: number; aOffsets: Point[]; bOffsets: Point[] };
 
+/** A line that only clips the outer edge of a box is far less of a problem than one through its middle. */
+const CORNER_ALLOWANCE = 0.75;
 const ORIGIN: Point = { x: 0, y: 0 };
 
-function placeRows(rows: Rows, boxes: Size[], gap: number, sideways: boolean, out: Point[]) {
-  let along = 0;
-  let longest = 0;
+function placeRows(rows: Rows, boxes: Size[], gap: Size, out: Point[]): Size {
+  let y = 0;
+  let widest = 0;
   for (const row of rows) {
-    const thickness = Math.max(...row.map((i) => (sideways ? boxes[i].width : boxes[i].height)));
-    const length = row.reduce((sum, i) => sum + (sideways ? boxes[i].height : boxes[i].width), gap * (row.length - 1));
-    let cursor = -length / 2;
-    for (const i of row) {
-      const size = sideways ? boxes[i].height : boxes[i].width;
-      const across = cursor + size / 2;
-      const depth = along + thickness / 2;
-      out[i] = sideways ? { x: depth, y: across } : { x: across, y: depth };
-      cursor += size + gap;
-    }
-    along += thickness + gap;
-    longest = Math.max(longest, length);
+    const widths = row.map((stack) => Math.max(...stack.map((i) => boxes[i].width)));
+    const length = widths.reduce((sum, width) => sum + width, gap.width * (row.length - 1));
+    let x = -length / 2;
+    let deepest = 0;
+    row.forEach((stack, slot) => {
+      let top = y;
+      for (const i of stack) {
+        out[i] = { x: x + widths[slot] / 2, y: top + boxes[i].height / 2 };
+        top += boxes[i].height + gap.height;
+      }
+      deepest = Math.max(deepest, top - y);
+      x += widths[slot] + gap.width;
+    });
+    y += deepest;
+    widest = Math.max(widest, length);
   }
-  const total = along - gap;
-  return sideways ? { width: total, height: longest } : { width: longest, height: total };
+  return { width: widest, height: y - gap.height };
+}
+
+/** How much of the line from a point in a box towards `to` runs inside that box. */
+function insideLength(from: Point, to: Point, centre: Point, box: Size) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const exitX = dx === 0 ? Infinity : (centre.x + (Math.sign(dx) * box.width) / 2 - from.x) / dx;
+  const exitY = dy === 0 ? Infinity : (centre.y + (Math.sign(dy) * box.height) / 2 - from.y) / dy;
+  return Math.max(0, Math.min(1, exitX, exitY)) * Math.hypot(dx, dy);
+}
+
+/** Steps from the leading box of each linked cluster; -1 for boxes without links. */
+function depths(count: number, edges: Edge[], lead: number[]) {
+  const depth: number[] = new Array(count).fill(-1);
+  const linked = [...new Set(edges.flatMap((edge) => [edge.a, edge.b]))].sort((a, b) => lead[b] - lead[a] || a - b);
+  for (const root of linked) {
+    if (depth[root] >= 0) continue;
+    depth[root] = 0;
+    const queue = [root];
+    for (const box of queue) {
+      for (const edge of edges) {
+        const other = edge.a === box ? edge.b : edge.b === box ? edge.a : -1;
+        if (other < 0 || depth[other] >= 0) continue;
+        depth[other] = depth[box] + 1;
+        queue.push(other);
+      }
+    }
+  }
+  return depth;
 }
 
 function crosses(p1: Point, p2: Point, p3: Point, p4: Point) {
   const side = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   return side(p1, p2, p3) * side(p1, p2, p4) < 0 && side(p3, p4, p1) * side(p3, p4, p2) < 0;
+}
+
+/** Whether a line runs across a device that is not at either of its ends. */
+function touches(from: Point, to: Point, device: Point) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const along = ((device.x - from.x) * dx + (device.y - from.y) * dy) / (dx * dx + dy * dy || 1);
+  if (along <= 0 || along >= 1) return false;
+  const away = Math.abs((device.x - from.x) * dy - (device.y - from.y) * dx) / (Math.hypot(dx, dy) || 1);
+  if (away > 36) return false;
+  return Math.min(Math.hypot(device.x - from.x, device.y - from.y), Math.hypot(device.x - to.x, device.y - to.y)) > 40;
 }
 
 function passesThrough(from: Point, to: Point, centre: Point, box: Size) {
@@ -73,19 +119,20 @@ function seededRandom(seed: number) {
 }
 
 /**
- * Lays boxes out in centred rows or columns, so they can never overlap, and
- * searches for the order and box shapes with short links, few links behind
- * other boxes, few crossings, and an overall shape close to `aspect`. Box order
- * breaks ties, earlier first. The same input always gives the same result.
- * Returns box centres and the index of the shape chosen for each.
+ * Lays boxes out in centred rows, so they can never overlap; small boxes may
+ * share a column. Searches for the order and box shapes that put boxes below the
+ * one they hang off, with short links, few links behind other boxes, few
+ * crossings, and an overall shape close to `aspect`. The same input always gives
+ * the same result. Returns box centres and the shape chosen for each.
  */
 export function arrangeGroupBoxes(
   boxes: ArrangeBox[],
   links: ArrangeLink[],
-  { aspect, gap }: { aspect: number; gap: number },
+  { aspect, gap }: { aspect: number; gap: number | Size },
 ): Record<string, Point & { shape: number }> {
   const count = boxes.length;
   if (count === 0) return {};
+  const space = typeof gap === "number" ? { width: gap, height: gap } : gap;
   const indexById = new Map(boxes.map((box, index) => [box.id, index]));
   const edges: Edge[] = links.flatMap((link) => {
     const a = indexById.get(link.a);
@@ -93,22 +140,24 @@ export function arrangeGroupBoxes(
     if (a === undefined || b === undefined || a === b) return [];
     return [{ a, b, weight: 1 + Math.log2(Math.max(1, link.count)), aOffsets: link.aOffsets, bOffsets: link.bOffsets }];
   });
+  const degree = boxes.map((_, index) => new Set(edges.flatMap((edge) => (edge.a === index ? [edge.b] : edge.b === index ? [edge.a] : []))).size);
+  const depth = depths(count, edges, boxes.map((box, index) => degree[index] + (box.lead ?? 0)));
   const totalWeight = edges.reduce((sum, edge) => sum + edge.weight, 0) || 1;
-  const unit = Math.sqrt(boxes.reduce((sum, box) => sum + Math.min(...box.shapes.map((shape) => (shape.width + gap) * (shape.height + gap))), 0) / count);
+  const unit = Math.sqrt(boxes.reduce((sum, box) => sum + Math.min(...box.shapes.map((shape) => (shape.width + space.width) * (shape.height + space.height))), 0) / count);
   const pairs = Math.max(1, (count * (count - 1)) / 2);
   const at: Point[] = new Array(count);
   const sizes: Size[] = new Array(count);
-  const awkwardness = boxes.map((box) => box.shapes.map((shape) => Math.abs(Math.log(shape.width / shape.height / 1.3))));
+  const awkwardness = boxes.map((box) => box.shapes.map((shape) => Math.abs(Math.log(shape.width / shape.height / 1.3)) + (shape.mirrored ? 0.3 : 0)));
   const reshapable = boxes.flatMap((box, index) => (box.shapes.length > 1 ? [index] : []));
   const neatest = awkwardness.map((values) => values.indexOf(Math.min(...values)));
 
-  const place = (rows: Rows, shapes: number[], sideways: boolean) => {
+  const place = (rows: Rows, shapes: number[]) => {
     for (let i = 0; i < count; i++) sizes[i] = boxes[i].shapes[shapes[i]];
-    return placeRows(rows, sizes, gap, sideways, at);
+    return placeRows(rows, sizes, space, at);
   };
 
-  const cost = (rows: Rows, shapes: number[], sideways: boolean) => {
-    const size = place(rows, shapes, sideways);
+  const cost = (rows: Rows, shapes: number[]) => {
+    const size = place(rows, shapes);
     let score = (4 * Math.max(size.width / Math.sqrt(aspect), size.height * Math.sqrt(aspect))) / unit;
     for (const i of reshapable) score += (0.8 * awkwardness[i][shapes[i]]) / count;
     const ends = edges.map((edge) => {
@@ -118,16 +167,44 @@ export function arrangeGroupBoxes(
     });
     edges.forEach((edge, i) => {
       const [from, to] = ends[i];
-      score += (4 * edge.weight * Math.hypot(at[edge.a].x - at[edge.b].x, at[edge.a].y - at[edge.b].y)) / unit / totalWeight;
+      const length = Math.hypot(from.x - to.x, from.y - to.y);
+      const buried = insideLength(from, to, at[edge.a], sizes[edge.a]) + insideLength(to, from, at[edge.b], sizes[edge.b]);
+      score += (edge.weight * (3 * length + 6 * buried)) / unit / totalWeight;
+      if (depth[edge.a] !== depth[edge.b]) {
+        const [upper, lower] = depth[edge.a] < depth[edge.b] ? [edge.a, edge.b] : [edge.b, edge.a];
+        const upperTop = at[upper].y - sizes[upper].height / 2;
+        const lowerTop = at[lower].y - sizes[lower].height / 2;
+        const rise = (upper === edge.a ? from.y - to.y : to.y - from.y);
+        if (rise > 20) score += 3;
+        if (lowerTop < upperTop - 1) score += 2.5;
+        else if (lowerTop < upperTop + sizes[upper].height) score += sizes[lower].width * sizes[lower].height > sizes[upper].width * sizes[upper].height ? 1.4 : 0.4;
+      }
+      for (const box of [edge.a, edge.b]) {
+        for (const device of boxes[box].shapes[shapes[box]].devices ?? []) {
+          if (touches(from, to, { x: at[box].x + device.x, y: at[box].y + device.y })) score += 1.5;
+        }
+        const start = { x: from.x - at[box].x, y: from.y - at[box].y };
+        const end = { x: to.x - at[box].x, y: to.y - at[box].y };
+        const own = box === edge.a ? start : end;
+        for (const [a, b] of boxes[box].shapes[shapes[box]].lines ?? []) {
+          const joined = Math.abs(a.x - own.x) + Math.abs(a.y - own.y) < 1 || Math.abs(b.x - own.x) + Math.abs(b.y - own.y) < 1;
+          if (!joined && crosses(start, end, a, b)) score += 2;
+        }
+      }
       for (let k = 0; k < count; k++) {
-        if (k !== edge.a && k !== edge.b && passesThrough(from, to, at[k], sizes[k])) score += 3;
+        if (k === edge.a || k === edge.b || !passesThrough(from, to, at[k], sizes[k])) continue;
+        const middle = { width: sizes[k].width * CORNER_ALLOWANCE, height: sizes[k].height * CORNER_ALLOWANCE };
+        score += passesThrough(from, to, at[k], middle) ? 4 : 1;
       }
       for (let j = i + 1; j < edges.length; j++) {
-        if (crosses(from, to, ends[j][0], ends[j][1])) score += 0.5;
+        const [otherFrom, otherTo] = ends[j];
+        if (crosses(from, to, otherFrom, otherTo)) score += 0.7;
+        if (touches(from, to, otherFrom) || touches(from, to, otherTo) || touches(otherFrom, otherTo, from) || touches(otherFrom, otherTo, to)) score += 2;
       }
     });
     let outOfOrder = 0;
     for (let i = 0; i < count; i++) {
+      if (depth[i] < 0 && edges.length > 0) score += 0.6 * (1 - (at[i].y + sizes[i].height / 2) / size.height);
       for (let j = i + 1; j < count; j++) {
         const drop = at[i].y - at[j].y;
         if (drop > 1) outOfOrder += 1;
@@ -137,103 +214,126 @@ export function arrangeGroupBoxes(
     return score + (0.4 * outOfOrder) / pairs;
   };
 
-  const work = count * edges.length + (edges.length * edges.length) / 2 + (count * count) / 4;
-  const steps = Math.round(Math.max(120, Math.min(15000, 1.4e7 / Math.max(1, work))));
-  let best: Layout | null = null;
+  const work = count * edges.length + edges.length * edges.length + (count * count) / 4
+    + edges.reduce((sum, edge) => sum + (boxes[edge.a].shapes[0].devices?.length ?? 0) + (boxes[edge.b].shapes[0].devices?.length ?? 0)
+      + (boxes[edge.a].shapes[0].lines?.length ?? 0) + (boxes[edge.b].shapes[0].lines?.length ?? 0), 0);
+  const steps = Math.round(Math.max(120, Math.min(15000, 1e7 / Math.max(1, work))));
+  const starts: Rows[] = [];
+  for (let perRow = 1; perRow <= count; perRow++) {
+    const rows: Rows = [];
+    for (let i = 0; i < count; i += perRow) rows.push(boxes.slice(i, i + perRow).map((_, k) => [i + k]));
+    starts.push(rows);
+  }
+  const tiers = new Map<number, number[][]>();
+  depth.forEach((value, index) => {
+    const tier = value < 0 ? count : value;
+    tiers.set(tier, [...(tiers.get(tier) ?? []), [index]]);
+  });
+  starts.push([...tiers.entries()].sort(([a], [b]) => a - b).map(([, row]) => row));
 
+  const scored = starts.map((rows) => ({ rows, shapes: neatest, score: cost(rows, neatest) }));
+  const tiered = scored[scored.length - 1];
+  const leading = scored.reduce((least, start) => (start.score < least.score ? start : least));
+  let best: Layout = leading;
   for (let run = 0; run < RUNS; run++) {
-    const sideways = run % 2 === 1;
     const random = seededRandom(count * 7919 + run);
     const pick = (limit: number) => Math.floor(random() * limit);
-    let current: Rows = [];
-    let shapes = neatest;
-    let score = Infinity;
-    for (let perRow = 1; perRow <= count; perRow++) {
-      const rows: Rows = [];
-      for (let i = 0; i < count; i += perRow) rows.push(boxes.slice(i, i + perRow).map((_, k) => i + k));
-      const value = cost(rows, shapes, sideways);
-      if (value < score) [current, score] = [rows, value];
-    }
-    if (!best || score < best.score) best = { rows: current, shapes, sideways, score };
+    let { rows: current, shapes, score } = run % 2 === 0 ? leading : tiered;
     for (let step = 0; step < steps; step++) {
       let rows = current;
       let nextShapes = shapes;
-      if (reshapable.length > 0 && random() < 0.3) {
+      const move = random();
+      if (reshapable.length > 0 && move < 0.3) {
         const box = reshapable[pick(reshapable.length)];
         nextShapes = [...shapes];
         nextShapes[box] = pick(boxes[box].shapes.length);
       } else {
-        const next = current.map((row) => [...row]);
-        const from = pick(next.length);
-        const fromSlot = pick(next[from].length);
-        if (random() < 0.5) {
-          const to = pick(next.length);
-          const toSlot = pick(next[to].length);
-          [next[from][fromSlot], next[to][toSlot]] = [next[to][toSlot], next[from][fromSlot]];
+        const next = current.map((row) => row.map((stack) => [...stack]));
+        const spot = () => {
+          const row = next[pick(next.length)];
+          const stack = row[pick(row.length)];
+          return { stack, slot: pick(stack.length) };
+        };
+        const from = spot();
+        if (move < 0.6) {
+          const to = spot();
+          [from.stack[from.slot], to.stack[to.slot]] = [to.stack[to.slot], from.stack[from.slot]];
         } else {
-          const [moved] = next[from].splice(fromSlot, 1);
-          const to = pick(next.length + 1);
-          if (to === next.length) next.splice(pick(next.length + 1), 0, [moved]);
-          else next[to].splice(pick(next[to].length + 1), 0, moved);
+          const [moved] = from.stack.splice(from.slot, 1);
+          const row = next[pick(next.length)];
+          if (move < 0.68) next.splice(pick(next.length + 1), 0, [[moved]]);
+          else if (move < 0.86) row.splice(pick(row.length + 1), 0, [moved]);
+          else {
+            const stack = row[pick(row.length)];
+            stack.splice(pick(stack.length + 1), 0, moved);
+          }
         }
-        rows = next.filter((row) => row.length > 0);
+        rows = next.map((row) => row.filter((stack) => stack.length > 0)).filter((row) => row.length > 0);
       }
-      const value = cost(rows, nextShapes, sideways);
+      const value = cost(rows, nextShapes);
       const heat = 1.2 * (1 - step / steps) ** 2 + 0.001;
       if (value <= score || random() < Math.exp((score - value) / heat)) [current, shapes, score] = [rows, nextShapes, value];
-      if (score < best.score) best = { rows: current, shapes, sideways, score };
+      if (score < best.score) best = { rows: current, shapes, score };
     }
   }
 
-  const chosen = best!;
-  place(chosen.rows, chosen.shapes, chosen.sideways);
-  return Object.fromEntries(boxes.map((box, index) => [box.id, { x: Math.round(at[index].x), y: Math.round(at[index].y), shape: chosen.shapes[index] }]));
+  place(best.rows, best.shapes);
+  return Object.fromEntries(boxes.map((box, index) => [box.id, { x: Math.round(at[index].x), y: Math.round(at[index].y), shape: best.shapes[index] }]));
 }
 
 const GROUP_GAP = 100;
+const GROUP_GAPS: Size = { width: 100, height: 130 };
 const GROUP_PADDING = 52;
+const MAX_SEPARATE_LINKS = 4;
+const MAX_LINKS_IN_DETAIL = 40;
 const DEFAULT_HIT_SIZE = 60;
-const DEVICE_GAP_X = 126;
-const DEVICE_GAP_Y = 112;
-export const MIN_DEVICES_PER_ROW = 3;
+export const MIN_DEVICES_PER_ROW = 2;
 export const MAX_DEVICES_PER_ROW = 12;
 
-type GroupStyle = { spacingScale: number; radial: boolean };
+type GroupStyle = { spacingScale: number; radial: boolean; gateway: string | null };
 /** One way to lay out a group: device positions around the box centre. */
-type Variant = Size & { perRow: number | null; places: Map<string, Point> };
+type Variant = Size & { mirrored?: boolean; devices: Point[]; lines?: [Point, Point][]; perRow: number | null; places: Map<string, Point> };
 type Block = { id: string; names: Set<string>; devices: Device[]; style: GroupStyle };
 
 function measure(points: Map<string, Point>, reach: number, perRow: number | null): Variant & { centre: Point } {
   const xs = [...points.values()].map((point) => point.x);
   const ys = [...points.values()].map((point) => point.y);
   const centre = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  const places = new Map([...points].map(([id, point]) => [id, { x: point.x - centre.x, y: point.y - centre.y }]));
   return {
     perRow,
     centre,
+    places,
+    devices: [...places.values()],
     width: Math.max(...xs) - Math.min(...xs) + reach * 2,
     height: Math.max(...ys) - Math.min(...ys) + reach * 2,
-    places: new Map([...points].map(([id, point]) => [id, { x: point.x - centre.x, y: point.y - centre.y }])),
   };
 }
 
-function rowVariants(devices: Device[], style: GroupStyle, reach: number): Variant[] {
-  const lanes = devicesByHierarchy(devices);
+function groupVariants(devices: Device[], relationships: Relationship[], style: GroupStyle, reach: number): Variant[] {
   const variants = new Map<string, Variant>();
+  const add = (points: Map<string, Point>, perRow: number, mirrored: boolean) => {
+    const key = [...points].map(([id, point]) => `${id}:${Math.round(point.x)}:${Math.round(point.y)}`).sort().join();
+    if (variants.has(key)) return;
+    const variant = measure(points, reach, perRow);
+    const lines = relationships.flatMap((link): [Point, Point][] => {
+      const from = variant.places.get(`device-${link.source_device_id}`);
+      const to = variant.places.get(`device-${link.target_device_id}`);
+      return from && to ? [[from, to]] : [];
+    });
+    variants.set(key, { ...variant, mirrored, lines });
+  };
   for (let perRow = MIN_DEVICES_PER_ROW; perRow <= MAX_DEVICES_PER_ROW; perRow++) {
-    const points = new Map<string, Point>();
-    const rows = buildGroupVisualRows(lanes, perRow);
-    rows.forEach((row, y) => row.forEach((device, x) => points.set(`device-${device.id}`, {
-      x: centeredOffset(x, row.length, DEVICE_GAP_X * style.spacingScale),
-      y: y * DEVICE_GAP_Y * style.spacingScale,
-    })));
-    const shape = rows.map((row) => row.length).join();
-    if (!variants.has(shape)) variants.set(shape, measure(points, reach, perRow));
+    for (const mirrored of [false, true]) {
+      add(layoutGroupDevices({ devices, relationships, perRow, spacingScale: style.spacingScale, gateway: style.gateway, mirrored }), perRow, mirrored);
+    }
   }
   return [...variants.values()];
 }
 
 /**
- * Moves every visible group and lines its devices up in however many per row suits the whole map.
+ * Lays out every visible group as a hierarchy of its links, then places the groups the same way,
+ * choosing how wide each one is so the whole map fits together.
  * Radial groups keep their rings. Hidden groups stay as they are, or move aside together if they would be covered.
  */
 export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships, positions, hitSize, groupStyle, aspect }: {
@@ -270,7 +370,7 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
   if (visible.length < 2) return { positions, devicesPerRow: {} };
   const variants = new Map(visible.map((block) => [block.id, block.style.radial
     ? [measure(asPlaced(block), reachOf(block), null)]
-    : rowVariants(enabled(block), block.style, reachOf(block))]));
+    : groupVariants(enabled(block), relationships, block.style, reachOf(block))]));
 
   const links = new Map<string, ArrangeLink>();
   const addOffsets = (totals: Point[], group: string, nodeId: string) => variants.get(group)!.forEach((variant, index) => {
@@ -279,7 +379,7 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
     totals[index].x += place?.x ?? 0;
     totals[index].y += place?.y ?? 0;
   });
-  for (const relationship of relationships) {
+  const outside = relationships.flatMap((relationship) => {
     const ends = [
       [relationshipVisualSourceNodeId(relationship), `device-${relationship.source_device_id}`],
       [relationshipVisualTargetNodeId(relationship), `device-${relationship.target_device_id}`],
@@ -288,8 +388,16 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
       : { node: fallback, group: groupByNode.get(fallback) ?? "" }));
     ends.sort((a, b) => a.group.localeCompare(b.group));
     const [a, b] = ends;
-    if (a.group === b.group || !shown.has(a.group) || !shown.has(b.group)) continue;
-    const key = JSON.stringify([a.group, b.group]);
+    return a.group === b.group || !shown.has(a.group) || !shown.has(b.group) ? [] : [{ a, b }];
+  });
+  const pairCounts = new Map<string, number>();
+  for (const { a, b } of outside) {
+    const pair = JSON.stringify([a.group, b.group]);
+    pairCounts.set(pair, (pairCounts.get(pair) ?? 0) + 1);
+  }
+  for (const { a, b } of outside) {
+    const pair = JSON.stringify([a.group, b.group]);
+    const key = outside.length > MAX_LINKS_IN_DETAIL && pairCounts.get(pair)! > MAX_SEPARATE_LINKS ? pair : JSON.stringify([pair, a.node, b.node]);
     const link = links.get(key) ?? { a: a.group, b: b.group, count: 0, aOffsets: [], bOffsets: [] };
     link.count += 1;
     addOffsets(link.aOffsets, a.group, a.node);
@@ -303,10 +411,11 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
     }
   }
 
+  const leadOf = (block: Block) => (block.devices.some((device) => deviceHierarchyLevel(device) <= 1) ? 1.5 : 0);
   const arranged = arrangeGroupBoxes(
-    visible.map((block) => ({ id: block.id, shapes: variants.get(block.id)! })),
+    visible.map((block) => ({ id: block.id, shapes: variants.get(block.id)!, lead: leadOf(block) })),
     [...links.values()],
-    { aspect, gap: GROUP_GAP },
+    { aspect, gap: GROUP_GAPS },
   );
   const next = { ...positions };
   const devicesPerRow: Record<string, number> = {};
@@ -319,8 +428,8 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
     for (const [id, place] of places) next[id] = { x: Math.round(x + place.x), y: Math.round(y + place.y) };
     block.devices.filter((device) => device.status === "disabled").forEach((device, index, all) => {
       next[`device-${device.id}`] = {
-        x: Math.round(x + centeredOffset(index, all.length, DEVICE_GAP_X * block.style.spacingScale)),
-        y: Math.round(y + height / 2 - reachOf(block) + DEVICE_GAP_Y * block.style.spacingScale),
+        x: Math.round(x + centeredOffset(index, all.length, 126 * block.style.spacingScale)),
+        y: Math.round(y + height / 2 - reachOf(block) + 112 * block.style.spacingScale),
       };
     });
     if (perRow !== null) for (const name of block.names) devicesPerRow[name] = perRow;

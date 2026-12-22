@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import "./topology.css";
 import cytoscape, { type Core, type EdgeSingular, type EventObject } from "cytoscape";
 import { Cloud, Network } from "lucide-react";
@@ -12,18 +13,19 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
 import { useIconPacks } from "../../providers/IconPackProvider";
 import {
-  groupId, buildDiagramLayout, buildGroupVisualRows, centeredOffset,
+  groupId, buildDiagramLayout, centeredOffset,
   savedTopologyLayoutKey, readTopologyDisplayPrefs, writeTopologyDisplayPrefs,
   readSavedTopologyLayout, clearSavedTopologyLayout,
   writeSavedTopologyLayoutMeta,
   persistCurrentTopologyLayout, sanitizeTopologyLayoutPositions,
   type GroupLayoutShape,
 } from "../../utils/topology";
-import { compareGroupLabels, devicesByHierarchy } from "../../utils/sort";
+import { compareGroupLabels } from "../../utils/sort";
 import { deviceLabel, statusColor } from "../../utils/format";
 import { isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceIconUrl, deviceIconPath, resolveDeviceIcon } from "../../icons";
 import { arrangeTopologyGroups } from "../../utils/groupArrange";
+import { layoutGroupDevices } from "../../utils/groupTree";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
 import { DeviceForm } from "../devices/DeviceForm";
 import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
@@ -1781,6 +1783,10 @@ export function TopologyWorkspace({
     refreshOverlayNodes();
   }
 
+  function groupGateway(name: string) {
+    return groups.find((group) => group.name === name || group.display_name === name)?.gateway ?? null;
+  }
+
   function arrangeGroups() {
     const cy = cyRef.current;
     if (!cy || visibleGroupNames.length < 2) return;
@@ -1789,12 +1795,12 @@ export function TopologyWorkspace({
     const { positions, devicesPerRow } = arrangeTopologyGroups({
       devices: liveGraph.devices,
       visibleDeviceIds: new Set(filteredGraph.devices.map((device) => device.id)),
-      relationships: filteredGraph.relationships,
+      relationships: liveGraph.relationships,
       positions: before,
       hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
       groupStyle: (name) => {
         const pref = groupDisplayPrefs[name] ?? DEFAULT_GROUP_DISPLAY;
-        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: groupDisplayPrefs[name]?.layoutShape === "radial" };
+        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: groupDisplayPrefs[name]?.layoutShape === "radial", gateway: groupGateway(name) };
       },
       aspect: mapArea(cy).width / mapArea(cy).height,
     });
@@ -1806,8 +1812,8 @@ export function TopologyWorkspace({
         .filter(([name, perRow]) => (current[name] ?? DEFAULT_GROUP_DISPLAY).maxDevicesPerRow !== perRow)
         .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], maxDevicesPerRow: perRow }])),
     }));
+    flushSync(() => setArrangeUndo(undo));
     fitClearOfControls(cy);
-    setArrangeUndo(undo);
   }
 
   function undoArrangeGroups() {
@@ -1915,52 +1921,32 @@ export function TopologyWorkspace({
   }
 
   function autoArrangeSelectedGroup() {
+    layoutSelectedGroup(activeGroupDisplay);
+  }
+
+  /** Lays the selected group out by its links, keeping the top centre of the group where it is. */
+  function layoutSelectedGroup(pref: GroupDisplayPref) {
     const cy = cyRef.current;
     if (!cy || !selectedGroupForDisplay) return;
-
-    const groupDevices = filteredGraph.devices.filter(
-      (device) => device.topology_group === selectedGroupForDisplay,
-    );
+    const groupDevices = filteredGraph.devices.filter((device) => device.topology_group === selectedGroupForDisplay);
     if (groupDevices.length === 0) return;
-
-    const spacingScale = Math.max(0.8, Math.min(2.2, activeGroupDisplay.spacingScalePercent / 100));
-    const maxPerRow = Math.max(1, activeGroupDisplay.maxDevicesPerRow);
-    const gridX = Math.round(126 * spacingScale);
-    const gridY = Math.round(112 * spacingScale);
-    const currentPositions = groupDevices.map((device) => {
-      const id = `device-${device.id}`;
-      const node = cy.$id(id);
-      return node.length > 0 ? node.position() : (layoutPositionsRef.current[id] ?? { x: 0, y: 0 });
+    persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
+    const current = groupDevices.map((device) => layoutPositionsRef.current[`device-${device.id}`] ?? { x: 0, y: 0 });
+    const centreX = (Math.min(...current.map((p) => p.x)) + Math.max(...current.map((p) => p.x))) / 2;
+    const top = Math.min(...current.map((p) => p.y));
+    const places = layoutGroupDevices({
+      devices: groupDevices,
+      relationships: liveGraph.relationships,
+      perRow: pref.maxDevicesPerRow,
+      spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)),
+      gateway: groupGateway(selectedGroupForDisplay),
     });
-    const centerX = currentPositions.reduce((sum, position) => sum + position.x, 0) / currentPositions.length;
-    const centerY = currentPositions.reduce((sum, position) => sum + position.y, 0) / currentPositions.length;
-    const visualRows = buildGroupVisualRows(devicesByHierarchy(groupDevices), maxPerRow);
-    const firstRowY = centerY - ((visualRows.length - 1) * gridY) / 2;
-    const finalPositions: Array<{ id: string; x: number; y: number }> = [];
-    visualRows.forEach((rowDevices, rowIndex) => {
-      rowDevices.forEach((device, columnIndex) => {
-        finalPositions.push({
-          id: `device-${device.id}`,
-          x: Math.round(centerX + centeredOffset(columnIndex, rowDevices.length, gridX)),
-          y: Math.round(firstRowY + rowIndex * gridY),
-        });
-      });
+    const xs = [...places.values()].map((place) => place.x);
+    const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+    applyPositions({
+      ...layoutPositionsRef.current,
+      ...Object.fromEntries([...places].map(([id, place]) => [id, { x: Math.round(centreX + place.x - middle), y: Math.round(top + place.y) }])),
     });
-
-    // Apply a true grid around the group's existing centre, then persist it.
-    const nextPositions = { ...layoutPositionsRef.current };
-    for (const { id, x, y } of finalPositions) {
-      const node = cy.$id(id);
-      if (node.length > 0) node.position({ x, y });
-      nextPositions[id] = { x, y };
-    }
-    const sanitizedPositions = sanitizeTopologyLayoutPositions(nextPositions);
-    layoutPositionsRef.current = sanitizedPositions;
-    const now = Date.now();
-    window.localStorage.setItem(savedTopologyLayoutKey(userId), JSON.stringify(sanitizedPositions));
-    writeSavedTopologyLayoutMeta(userId, { savedAt: now });
-    serverSaveLayoutRef.current(sanitizedPositions, true);
-    refreshOverlayNodes();
   }
 
   function changeLayoutShape(shape: GroupLayoutShape) {
@@ -2061,7 +2047,7 @@ export function TopologyWorkspace({
       || (radial && (activeGroupDisplay.maxRings ?? 1) !== 1);
     if (spacingChanged) {
       if (radial) reflowRadialGroup(defaults.spacingScalePercent, 1);
-      else reflowGridGroup();
+      else layoutSelectedGroup(defaults);
     }
     setGroupDisplayPrefs((c) => ({ ...c, [selectedGroupForDisplay]: defaults }));
     setGroupZoneOpacityPercent(DEFAULT_GROUP_ZONE_OPACITY_PERCENT);
@@ -2096,39 +2082,14 @@ export function TopologyWorkspace({
     refreshOverlayNodes();
   }
 
-  function reflowGridGroup() {
-    setArrangeUndo(null);
-    const cy = cyRef.current;
-    const gId = groupId(selectedGroupForDisplay);
-    const nextPositions = { ...layoutPositionsRef.current };
-    if (cy) {
-      const groupNode = cy.$id(gId);
-      if (groupNode.length > 0) {
-        const bb = groupNode.boundingBox({});
-        const devYs = filteredGraph.devices
-          .filter((d) => d.topology_group === selectedGroupForDisplay)
-          .map((d) => cy.$id(`device-${d.id}`))
-          .filter((n) => n.length > 0)
-          .map((n) => n.position().y);
-        const topY = devYs.length > 0 ? Math.min(...devYs) : (bb.y1 + bb.y2) / 2;
-        nextPositions[gId] = { x: (bb.x1 + bb.x2) / 2, y: topY };
-      }
-    }
-    filteredGraph.devices
-      .filter((d) => d.topology_group === selectedGroupForDisplay)
-      .forEach((d) => { delete nextPositions[`device-${d.id}`]; });
-    layoutPositionsRef.current = sanitizeTopologyLayoutPositions(nextPositions);
-    skipPersistOnNextRenderRef.current = true;
-  }
-
   function applySpacingChange(newSpacingPercent: number) {
     if ((activeGroupDisplay.layoutShape ?? "grid") === "radial") reflowRadialGroup(newSpacingPercent, activeGroupDisplay.maxRings ?? 1);
-    else reflowGridGroup();
+    else layoutSelectedGroup({ ...activeGroupDisplay, spacingScalePercent: newSpacingPercent });
     setGroupDisplayPrefs((c) => ({ ...c, [selectedGroupForDisplay]: { ...activeGroupDisplay, spacingScalePercent: newSpacingPercent } }));
   }
 
   function applyMaxPerRowChange(value: number) {
-    reflowGridGroup();
+    layoutSelectedGroup({ ...activeGroupDisplay, maxDevicesPerRow: value });
     setGroupDisplayPrefs((c) => ({ ...c, [selectedGroupForDisplay]: { ...activeGroupDisplay, maxDevicesPerRow: value } }));
   }
 
@@ -2496,7 +2457,7 @@ const MAP_MARGIN = 36;
 function mapArea(cy: Core) {
   const surface = cy.container()?.parentElement;
   const surfaceTop = surface?.getBoundingClientRect().top ?? 0;
-  const bottoms = [...(surface?.querySelectorAll(".topology-canvas-controls, .topo-entity-actions") ?? [])]
+  const bottoms = [...(surface?.querySelectorAll(".topology-canvas-controls, .topo-entity-actions, .topo-pathbar") ?? [])]
     .map((element) => element.getBoundingClientRect().bottom - surfaceTop);
   const top = Math.max(0, ...bottoms) + 14;
   return {
@@ -2509,15 +2470,34 @@ function mapArea(cy: Core) {
 function fitClearOfControls(cy: Core) {
   const bounds = cy.elements().boundingBox();
   if (cy.elements().empty() || !(bounds.w > 0) || !(bounds.h > 0) || cy.width() === 0) return;
-  const area = mapArea(cy);
-  const zoom = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), area.width / bounds.w, area.height / bounds.h));
-  cy.viewport({
-    zoom,
-    pan: {
-      x: MAP_MARGIN + area.width / 2 - ((bounds.x1 + bounds.x2) / 2) * zoom,
-      y: area.top + area.height / 2 - ((bounds.y1 + bounds.y2) / 2) * zoom,
-    },
-  });
+  const full = mapArea(cy);
+  const viewFor = (area: ReturnType<typeof mapArea>) => {
+    const zoom = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), area.width / bounds.w, area.height / bounds.h));
+    return {
+      zoom,
+      pan: {
+        x: MAP_MARGIN + area.width / 2 - ((bounds.x1 + bounds.x2) / 2) * zoom,
+        y: area.top + area.height / 2 - ((bounds.y1 + bounds.y2) / 2) * zoom,
+      },
+    };
+  };
+  const best = viewFor(full);
+  const miniMap = cy.container()?.parentElement?.querySelector<HTMLElement>(".topo-minimap");
+  if (miniMap) {
+    const covers = ({ zoom, pan }: typeof best) => cy.nodes().some((node) => {
+      const box = node.boundingBox();
+      return box.x2 * zoom + pan.x > miniMap.offsetLeft && box.y2 * zoom + pan.y > miniMap.offsetTop;
+    });
+    const clear = [
+      viewFor({ ...full, width: Math.max(120, miniMap.offsetLeft - MAP_MARGIN - 12) }),
+      viewFor({ ...full, height: Math.max(120, miniMap.offsetTop - full.top - 12) }),
+    ].sort((a, b) => b.zoom - a.zoom)[0];
+    if (covers(best) && clear.zoom >= best.zoom * 0.8) {
+      cy.viewport(clear);
+      return;
+    }
+  }
+  cy.viewport(best);
 }
 
 /** Shallow row comparison so unchanged overlay geometry does not re-render the overlay layer. */

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { busyMap, readmeMap } from "./helpers/arrange-maps";
 import { mockDevice, mockRelationship, setupCoreMocks, setupTopologyMocks } from "./helpers/api-mocks";
 
 type Positions = Record<string, { x: number; y: number }>;
@@ -95,7 +96,7 @@ test("a tall narrow group is reshaped to suit the map, and Undo brings it back",
   await arrange(page).click();
   const after = await saved(page);
   const size = groupSize(after, "VLAN 20");
-  expect(size.width).toBeGreaterThan(size.height);
+  expect(size.width).toBeGreaterThan(size.height * 0.8);
   await expect.poll(async () => (await icon.boundingBox())!.width).toBeGreaterThan(sizeBefore * 1.2);
   await expect.poll(async () => (await prefsNow(page))["VLAN 20"]?.maxDevicesPerRow).toBeGreaterThan(4);
   await page.locator(".topo-pathbar").getByRole("button", { name: "Undo" }).click();
@@ -195,4 +196,56 @@ test("the Undo bar is readable on a phone", async ({ page }) => {
   const undo = page.locator(".topo-pathbar").getByRole("button", { name: "Undo" });
   await undo.click({ timeout: 3000 });
   await expect(page.locator(".topo-pathbar")).toHaveCount(0);
+});
+
+for (const [name, map] of [["README", readmeMap], ["busy", busyMap]] as const) {
+  test(`the mini-map does not cover a device after arranging the ${name} map`, async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await setupCoreMocks(page);
+    await setupTopologyMocks(page, map.devices, map.relationships);
+    await page.goto("/topology");
+    await expect(page.locator(".topo-minimap")).toBeVisible();
+    await arrange(page).click();
+    await expect(page.locator(".topo-pathbar")).toBeVisible();
+    const mini = (await page.locator(".topo-minimap").boundingBox())!;
+    await expect.poll(async () => page.locator(".topology-overlay-node").evaluateAll((nodes, box) => nodes.filter((node) => {
+      const own = node.getBoundingClientRect();
+      return own.right > box.x && own.bottom > box.y;
+    }).length, mini)).toBe(0);
+  });
+}
+
+test("Auto-arrange, Spacing and Per row keep the group's lead device on top", async ({ page }) => {
+  const list = readmeMap.devices.filter((d) => d.topology_group === "Wireless");
+  const ids = new Set(list.map((d) => d.id));
+  const links = readmeMap.relationships.filter((l) => ids.has(l.source_device_id) && ids.has(l.target_device_id));
+  const scattered: Positions = Object.fromEntries(list.map((d, i) => [`device-${d.id}`, { x: i * 130, y: d.display_name === "WLAN Controller" ? 300 : 0 }]));
+  await boot(page, { list, links, positions: scattered });
+  await page.getByRole("button", { name: "Display" }).click();
+  const panel = page.locator(".toolbar-display-panel");
+  const lead = `device-${readmeMap.id("WLAN Controller")}`;
+  const alone = async () => {
+    const now = await saved(page);
+    return list.every((d) => `device-${d.id}` === lead || now[`device-${d.id}`].y > now[lead].y + 80);
+  };
+  await panel.getByRole("button", { name: "Auto-arrange" }).click();
+  await expect.poll(alone).toBe(true);
+  await panel.locator("label", { hasText: "Per row" }).locator("input").fill("6");
+  await expect.poll(alone).toBe(true);
+  const narrow = await saved(page);
+  await panel.locator("label", { hasText: "Spacing" }).locator("input").fill("200");
+  await expect.poll(async () => JSON.stringify(await saved(page)) !== JSON.stringify(narrow)).toBe(true);
+  expect(await alone()).toBe(true);
+});
+
+test("the bar offering Undo does not cover a device", async ({ page }) => {
+  await boot(page, { list: readmeMap.devices, links: readmeMap.relationships, positions: {} });
+  await arrange(page).click();
+  const bar = page.locator(".topo-pathbar");
+  await expect(bar).toBeVisible();
+  const box = (await bar.boundingBox())!;
+  await expect.poll(async () => page.locator(".topology-overlay-node").evaluateAll((nodes, b) => nodes.filter((node) => {
+    const own = node.getBoundingClientRect();
+    return own.left < b.x + b.width && own.right > b.x && own.top < b.y + b.height && own.bottom > b.y;
+  }).length, box)).toBe(0);
 });

@@ -26,11 +26,12 @@ test("groups of mixed sizes never overlap and keep the gap", () => {
   expect(overlaps(boxes, at, options.gap)).toEqual([]);
 });
 
-test("a hub sits in the middle of the groups it links to", () => {
+test("a hub leads the groups it links to, from the top", () => {
   const boxes = ["a", "b", "c", "d", "hub", "e", "f", "g", "h"].map((id) => box(id));
   const at = arrangeGroupBoxes(boxes, boxes.filter((b) => b.id !== "hub").map((b) => link("hub", b.id)), options);
-  const centre = boxes.reduce((sum, b) => ({ x: sum.x + at[b.id].x / 9, y: sum.y + at[b.id].y / 9 }), { x: 0, y: 0 });
-  expect(Math.hypot(at.hub.x - centre.x, at.hub.y - centre.y)).toBeLessThan(200);
+  const tops = boxes.map((b) => at[b.id].y);
+  expect(at.hub.y).toBe(Math.min(...tops));
+  expect(tops.filter((y) => y > at.hub.y).length).toBeGreaterThan(4);
 });
 
 test("linked groups end up side by side, not at opposite ends", () => {

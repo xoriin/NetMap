@@ -392,7 +392,7 @@ export function TopologyToolbar({
               type="button"
               className="nm-btn nm-btn--sm"
               disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}
-              title="Line up the devices inside this group"
+              title="Lay out this group by its links, with its gateway at the top"
               onClick={onAutoArrange}
             >
               Auto-arrange

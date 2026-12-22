@@ -189,8 +189,8 @@ test("Topology device marks follow canvas zoom and use the expanded size range",
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     }));
     return boxes.length === 2
-      && Math.abs(boxes[0].y - boxes[1].y) <= 2
-      && Math.abs(boxes[0].x - boxes[1].x) >= 50;
+      && Math.abs(boxes[0].x - boxes[1].x) <= 2
+      && Math.abs(boxes[0].y - boxes[1].y) >= 50;
   }).toBe(true);
 
   await displayButton.click();
