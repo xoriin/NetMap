@@ -215,6 +215,7 @@ export function TopologyToolbar({
   onResetDisplaySliders,
   onSpacingChange,
   onMaxPerRowChange,
+  onMaxRingsChange,
   onZoneOpacityChange,
   onEdgeLabelSizeChange,
   onAddDevice,
@@ -264,6 +265,7 @@ export function TopologyToolbar({
   onResetDisplaySliders: () => void;
   onSpacingChange: (spacingScalePercent: number) => void;
   onMaxPerRowChange: (maxDevicesPerRow: number) => void;
+  onMaxRingsChange: (maxRings: number) => void;
   onZoneOpacityChange: (percent: number) => void;
   onEdgeLabelSizeChange: (size: number) => void;
   onAddDevice: () => void;
@@ -425,7 +427,7 @@ export function TopologyToolbar({
             <label>
               Rings <span>{reading("maxRings", activeGroupDisplay.maxRings ?? 1)}</span>
               <input type="range" min={1} max={5} step={1} value={activeGroupDisplay.maxRings ?? 1}
-                onChange={(e) => onSetGroupPref({ maxRings: Number(e.target.value) })} />
+                onChange={(e) => onMaxRingsChange(Number(e.target.value))} />
             </label>
           )}
           {layoutShape !== "radial" && <label>

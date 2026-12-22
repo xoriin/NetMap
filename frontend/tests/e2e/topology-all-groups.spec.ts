@@ -108,6 +108,19 @@ test("one Undo takes back a whole slider drag", async ({ page }) => {
   await expect.poll(() => saved(page).then((p) => p["device-24"])).toEqual(start["device-24"]);
 });
 
+test("Rings moves the devices straight away and Undo puts them back", async ({ page }) => {
+  await boot(page);
+  await chooseAll(page);
+  await panel(page).getByRole("button", { name: "Radial" }).click();
+  await expect.poll(async () => (await prefs(page)).Cameras?.layoutShape).toBe("radial");
+  const oneRing = await saved(page);
+  await slider(page, "Rings").fill("2");
+  await expect.poll(async () => { const now = await saved(page); return names.every((group) => devices.some((d) => d.topology_group === group && JSON.stringify(now[`device-${d.id}`]) !== JSON.stringify(oneRing[`device-${d.id}`]))); }).toBe(true);
+  expect(overlaps(await saved(page))).toEqual([]);
+  await page.locator(".graph-surface").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => saved(page).then((p) => p["device-5"])).toEqual(oneRing["device-5"]);
+});
+
 test("Auto-arrange and Reset groups work on every group", async ({ page }) => {
   await boot(page);
   await chooseAll(page);

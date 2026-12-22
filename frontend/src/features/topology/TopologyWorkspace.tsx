@@ -2088,6 +2088,14 @@ export function TopologyWorkspace({
     });
   }
 
+  function applyMaxRingsChange(value: number) {
+    const displayOf = (name: string) => ({ ...groupDisplay(name), maxRings: value });
+    changeDisplay("rings", () => {
+      layoutGroups(displayGroups.filter((name) => groupDisplay(name).layoutShape === "radial"), displayOf);
+      saveGroupDisplay(displayOf);
+    });
+  }
+
   function handleEdgeLabelSizeChange(size: number) {
     setEdgeLabelFontSize(size);
     try { localStorage.setItem(`netmap.edge-label-size.${userId}`, String(size)); } catch {}
@@ -2139,6 +2147,7 @@ export function TopologyWorkspace({
         onResetDisplaySliders={resetDisplaySliders}
         onSpacingChange={applySpacingChange}
         onMaxPerRowChange={applyMaxPerRowChange}
+        onMaxRingsChange={applyMaxRingsChange}
         onZoneOpacityChange={setGroupZoneOpacityPercent}
         onEdgeLabelSizeChange={handleEdgeLabelSizeChange}
         onAddDevice={() => setShowDeviceForm(true)}
