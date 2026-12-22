@@ -16,10 +16,11 @@
 
 .external-ip-workspace .ipam-stats { margin: 0; }
 .external-ip-panel { overflow: hidden; }
-.external-ip-panel-header { flex-wrap: wrap; display: flex; min-height: 44px; align-items: center; gap: 16px; padding: 6px 14px; }
+.external-ip-panel-header { display: flex; min-height: 44px; align-items: center; gap: 16px; padding: 6px 14px; }
+.external-ip-panel-header > .ipam-panel-identity { flex: 0 0 auto; }
 .external-ip-panel-header .ipam-panel-meta { overflow: hidden; text-overflow: ellipsis; }
-.external-ip-panel-actions { flex-wrap: wrap; display: flex; min-width: 0; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--nm-space-2); }
-.external-ip-header-controls { display: flex; flex-wrap: wrap; min-width: 0; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--nm-space-2); }
+.external-ip-panel-actions { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--nm-space-2); }
+.external-ip-header-controls { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--nm-space-2); }
 /* Shared table primitives own structure and interaction; the workspace owns the
    surrounding panel surface and column layout. */
 .external-ip-table-wrap { overflow-y: hidden; border: 0; border-radius: 0; background: var(--nm-modal-section); }
@@ -31,9 +32,9 @@
 /* Reserve the full action set, then divide the remaining width equally between
    every data column, including Location when the grouping lens shows it. */
 .external-ip-table .external-ip-col-actions { width: 310px; }
-.external-ip-search { min-width: 220px; max-width: 520px; flex: 0 1 420px; }
-.external-ip-status-filter { display: flex; flex-shrink: 0; align-items: center; gap: var(--nm-space-2); color: var(--nm-text-muted); font-size: var(--nm-text-xs); font-weight: 700; }
-.external-ip-status-filter .nm-select { width: 130px; }
+.external-ip-search { min-width: 120px; max-width: 420px; flex: 1 1 200px; }
+.external-ip-panel-actions .nm-btn { flex: 0 0 auto; white-space: nowrap; }
+.external-ip-filter { width: 150px; flex: 0 0 auto; }
 
 .external-ip-tree-toggle { position: relative; z-index: 1; display: inline-flex; width: 18px; height: 24px; flex: 0 0 auto; align-items: center; justify-content: center; border: 0; padding: 0; background: transparent; color: var(--nm-accent-strong); cursor: pointer; }
 .external-ip-tree-toggle:focus-visible { border-radius: var(--nm-radius-sm); outline: 2px solid var(--nm-accent); outline-offset: 1px; }
@@ -199,9 +200,17 @@
 .external-ip-details-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .external-ip-details-section { gap: var(--nm-space-3); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .external-ip-panel-header { flex-wrap: wrap; }
   .external-ip-panel-actions { flex-basis: 100%; }
+}
+
+@media (max-width: 900px) {
+  .external-ip-panel-actions,
+  .external-ip-header-controls { flex-wrap: wrap; }
+  .external-ip-header-controls { flex-basis: 100%; }
+  .external-ip-search { max-width: none; flex-basis: 100%; }
+  .external-ip-filter { flex: 1 1 150px; }
 }
 
 @media (max-width: 720px) {
@@ -209,7 +218,7 @@
   .external-ip-panel-actions,
   .external-ip-header-controls { align-items: stretch; flex-direction: column; }
   .external-ip-search { width: 100%; max-width: none; flex-basis: auto; }
-  .external-ip-status-filter { justify-content: space-between; }
+  .external-ip-filter { width: 100%; }
 }
 
 .ipam-workspace .ipam-panel.nm-app-panel {

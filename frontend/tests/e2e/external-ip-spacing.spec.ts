@@ -23,10 +23,19 @@ for (const theme of ["light", "dark"] as const) {
       });
 
       const header = await page.locator(".external-ip-panel-header").boundingBox();
-      for (const control of await page.locator(".external-ip-search, .external-ip-status-filter, .external-ip-header-controls > button, .external-ip-panel-actions > button").all()) {
+      for (const control of await page.locator(".external-ip-search, .external-ip-filter, .external-ip-header-controls > button, .external-ip-panel-actions > button").all()) {
         const bounds = await control.boundingBox();
         expect(bounds!.x).toBeGreaterThanOrEqual(header!.x);
         expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(header!.x + header!.width);
+      }
+
+      if (width > 1200) {
+        await page.getByLabel("Status", { exact: true }).selectOption("available");
+        const controls = page.locator(".external-ip-panel-header .ipam-panel-identity, .external-ip-search, .external-ip-filter, .external-ip-panel-actions .nm-btn");
+        await expect(controls).toHaveCount(6);
+        const middles = await controls.evaluateAll((nodes) => nodes.map((node) => { const r = node.getBoundingClientRect(); return r.y + r.height / 2; }));
+        expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
+        await page.getByRole("button", { name: "Clear filters" }).click();
       }
 
       // Location omits a column; the other grouping lenses include it.

@@ -586,8 +586,10 @@ test("External IPs is one flat register of addresses, not a tree", async ({ page
   await expect(page.getByRole("button", { name: "Add external IP" })).toHaveCount(1);
   const header = page.locator(".external-ip-panel-header");
   await expect(header.getByRole("searchbox", { name: "Search external IPs" })).toBeVisible();
-  await expect(header.locator(".external-ip-status-filter > span")).toHaveText(["Status", "Group by"]);
+  await expect(header.getByLabel("Status")).toHaveValue("all");
   await expect(header.getByLabel("Group by")).toHaveValue("location");
+  await expect(header.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+  await header.getByLabel("Status").selectOption("reserved");
   await expect(header.getByRole("button", { name: "Clear filters" })).toBeVisible();
 });
 

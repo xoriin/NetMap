@@ -716,23 +716,19 @@ export function ExternalIpPanel({
                 <Search size={14} className="nm-search-icon" aria-hidden="true" />
                 <input className="nm-input" type="search" aria-label="Search external IPs" placeholder="Search addresses, purpose, device, owner or tags…" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
               </div>
-              <label className="external-ip-status-filter"><span>Status</span>
-                <select className="nm-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
-                  <option value="all">All</option>
+              <select className="nm-select external-ip-filter" aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
+                  <option value="all">All statuses</option>
                   <option value="in_use">In use</option>
                   <option value="reserved">Reserved</option>
                   <option value="available">Available</option>
                 </select>
-              </label>
-              <label className="external-ip-status-filter"><span>Group by</span>
-                <select className="nm-select" value={groupBy} onChange={(event) => setGroupBy(event.target.value as GroupBy)}>
-                  <option value="location">Location</option>
-                  <option value="provider">Provider</option>
-                  <option value="status">Status</option>
-                  <option value="none">Nothing</option>
+              <select className="nm-select external-ip-filter" aria-label="Group by" value={groupBy} onChange={(event) => setGroupBy(event.target.value as GroupBy)}>
+                  <option value="location">Group by location</option>
+                  <option value="provider">Group by provider</option>
+                  <option value="status">Group by status</option>
+                  <option value="none">No grouping</option>
                 </select>
-              </label>
-              <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={!filtersActive} onClick={() => { setSearchTerm(""); setStatusFilter("all"); }}>Clear filters</button>
+              {filtersActive && <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" onClick={() => { setSearchTerm(""); setStatusFilter("all"); }}>Clear filters</button>}
             </div>
             {canWrite && <button className="nm-btn nm-btn--sm nm-btn--primary" type="button" onClick={openAdd}><Plus size={14} /> Add external IP</button>}
           </div>
