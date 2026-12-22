@@ -68,6 +68,7 @@ body.theme-dark .exports-panel.nm-app-panel {
   overflow: hidden;
   color: var(--nm-modal-label);
   font-size: var(--nm-text-lg);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

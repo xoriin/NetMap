@@ -44,7 +44,7 @@
   gap: 8px;
   color: var(--nm-modal-label);
   font-size: var(--nm-text-lg);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 

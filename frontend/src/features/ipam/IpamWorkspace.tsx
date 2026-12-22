@@ -686,7 +686,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
             <span className="ipam-panel-identity">
               <span className="ipam-panel-icon" aria-hidden="true"><Network size={18} /></span>
               <span className="ipam-panel-title-wrap">
-                <span className="ipam-panel-title">Internal networks</span>
+                <span className="ipam-panel-title">Internal Networks</span>
                 <span className="ipam-panel-meta">{subnets.length} subnet{subnets.length === 1 ? "" : "s"}</span>
               </span>
             </span>

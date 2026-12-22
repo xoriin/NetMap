@@ -53,7 +53,8 @@
   gap: 8px;
   margin-right: 8px;
   color: var(--nm-modal-label);
-  font-size: 14px;
+  font-size: var(--nm-text-lg);
+  font-weight: 600;
 }
 
 .inventory-layout .inv-panel-title-icon {

@@ -164,7 +164,7 @@ export function CloudAssetsPanel({ accessToken, devices, onNavigate, favouriteId
     {mutationError && <div className="form-error" role="alert">{mutationError}</div>}
     <div className={activeOverview ? "topology-content details-open" : "topology-content"}>
       <InventoryTableFrame toolbar={<>
-        <span className="inv-panel-title"><span className="inv-panel-title-icon" aria-hidden="true"><Cloud size={17} /></span><span>Cloud assets</span><span className="inv-panel-count">{filtered.length === records.length ? records.length : `${filtered.length} of ${records.length}`}</span></span>
+        <span className="inv-panel-title"><span className="inv-panel-title-icon" aria-hidden="true"><Cloud size={17} /></span><span>Cloud Assets</span><span className="inv-panel-count">{filtered.length === records.length ? records.length : `${filtered.length} of ${records.length}`}</span></span>
         <SwatchSelect ariaLabel="Filter by provider" value={providerFilter} options={options("provider","All providers")} onChange={setProviderFilter} />
         <SwatchSelect ariaLabel="Filter by cloud location" value={locationFilter} options={options("location","All locations")} onChange={setLocationFilter} />
         <SwatchSelect ariaLabel="Filter by asset type" value={kindFilter} options={options("kind","All types")} onChange={setKindFilter} />

@@ -48,7 +48,7 @@ body.route-overview .overview-workspace .overview-panel.nm-app-panel {
   gap: 8px;
   color: var(--nm-modal-label);
   font-size: var(--nm-text-lg);
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .overview-panel-icon {

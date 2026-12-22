@@ -254,8 +254,8 @@ body.theme-dark .tools-workspace .tool-target-strip strong {
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
   color: var(--nm-modal-label);
-  font-size: var(--nm-text-md);
-  font-weight: 700;
+  font-size: var(--nm-text-lg);
+  font-weight: 600;
 }
 
 .tools-side-title {
@@ -462,7 +462,7 @@ body.theme-dark .tools-workspace .tools-main .tool-card.nm-app-panel {
 .tool-panel-title {
   color: var(--nm-modal-label);
   font-size: var(--nm-text-lg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .tools-workspace .tool-card > :not(.tool-card-header) {

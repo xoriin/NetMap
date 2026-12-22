@@ -301,6 +301,7 @@ body.route-profile .profile-panel-title strong {
   overflow: hidden;
   color: var(--nm-modal-label);
   font-size: var(--nm-text-lg);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

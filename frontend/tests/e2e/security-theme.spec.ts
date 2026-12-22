@@ -70,7 +70,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator(".security-filters")).toHaveCSS("background-image", "none");
     await expect(page.locator(".security-results")).toHaveCSS("background-image", "none");
     await expect(page.locator(".security-filters .security-panel-header")).toContainText("Event Filters");
-    await expect(page.locator(".security-results-meta")).toContainText("Firewall events");
+    await expect(page.locator(".security-results-meta")).toContainText("Firewall Events");
     await expect(page.locator(".security-results-meta")).toContainText("1 results");
     await expect(page.locator(".security-row")).toContainText("10.0.0.1");
     await expect(page.locator(".security-search input")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
