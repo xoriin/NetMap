@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ChevronDown, ChevronRight, Globe2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronRight, CircleCheck, Globe2, Link2, MapPin, Pencil, Plus, Search, Trash2, Wifi } from "lucide-react";
 import {
   api,
   type CloudProviderOption,
@@ -10,7 +10,9 @@ import {
   type ExternalLocation,
   type ExternalProviderAccount,
 } from "../../api/client";
+import { CountUp, DonutChart } from "../../components/Charts";
 import { DashStat } from "../../components/DashStat";
+import { InsightPanel } from "../../components/InsightPanel";
 import { Modal, ModalFooterActions } from "../../components/Modal";
 import { PickOrCreate, type PickOrCreateOption } from "../../components/PickOrCreate";
 import { WorkspaceSkeleton } from "../../components/Skeleton";
@@ -368,6 +370,8 @@ export function ExternalIpPanel({
 
   const inUseCount = addresses.filter((address) => address.status === "in_use").length;
   const availableCount = addresses.filter((address) => address.status === "available").length;
+  const reservedCount = addresses.filter((address) => address.status === "reserved").length;
+  const linkedCount = addresses.filter((address) => address.device_id !== null).length;
   const migration = migrationDismissed ? null : query.data?.migration ?? null;
   const filtersActive = Boolean(searchTerm) || statusFilter !== "all";
 
@@ -667,11 +671,24 @@ export function ExternalIpPanel({
 
   return (
     <div className="external-ip-workspace">
-      <div className="dash-stats dash-stats--fill ipam-stats nm-summary-band">
-        <DashStat label="Addresses" value={addresses.length} icon={<Globe2 size={20} />} accent="teal" />
-        <DashStat label="In use" value={inUseCount} icon={<Globe2 size={20} />} accent="blue" />
-        <DashStat label="Available" value={availableCount} icon={<Globe2 size={20} />} accent="green" />
-        <DashStat label="Locations" value={locations.length} icon={<Globe2 size={20} />} accent="purple" />
+      <div className="nm-bento">
+        <InsightPanel hero title="Address Status" icon={<Globe2 size={16} />}>
+          {addresses.length > 0
+            ? <DonutChart viewId="ipam.external-status" viewNoun="addresses" label="External IPs by status" centre={<CountUp value={addresses.length} />} sub="Addresses" items={[
+                { label: "In use", value: inUseCount, color: "--dash-green" },
+                { label: "Available", value: availableCount, color: "--dash-blue" },
+                { label: "Reserved", value: reservedCount, color: "--dash-purple" },
+              ]} />
+            : <p className="tool-note nm-chart-empty">No external IPs tracked yet.</p>}
+        </InsightPanel>
+        <div className="dash-stats nm-bento-stats nm-summary-band">
+          <DashStat label="Addresses" value={<CountUp value={addresses.length} />} icon={<Globe2 size={20} />} accent="teal" />
+          <DashStat label="In use" value={<CountUp value={inUseCount} />} icon={<Wifi size={20} />} accent="green" />
+          <DashStat label="Available" value={<CountUp value={availableCount} />} icon={<CircleCheck size={20} />} accent="blue" />
+          <DashStat label="Reserved" value={<CountUp value={reservedCount} />} icon={<Bookmark size={20} />} accent="purple" />
+          <DashStat label="Locations" value={<CountUp value={locations.length} />} icon={<MapPin size={20} />} accent="indigo" />
+          <DashStat label="Linked devices" value={<CountUp value={linkedCount} />} icon={<Link2 size={20} />} accent="teal" />
+        </div>
       </div>
 
       {migration && (migration.declined.length > 0 || (migration.skipped?.length ?? 0) > 0) && (

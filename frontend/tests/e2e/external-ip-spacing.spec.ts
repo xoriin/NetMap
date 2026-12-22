@@ -98,3 +98,12 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("external IPs summary pairs a status chart with six numbers", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await setupExternalIps(page, { theme: "light", addresses: [mockAddress({ label: "Public service" }), mockAddress({ id: 2, ip_address: "203.0.113.11", device_id: 7 })] });
+  const summary = page.locator(".external-ip-workspace > .nm-bento");
+  await expect(summary.getByRole("region", { name: "Address Status" })).toBeVisible();
+  await expect(summary.locator(".dash-stat")).toHaveCount(6);
+  await expect(summary.locator(".dash-stat", { hasText: "Linked devices" }).locator(".dash-stat-value")).toHaveText("1");
+});

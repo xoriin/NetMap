@@ -14,7 +14,7 @@
   gap: var(--nm-workspace-section-gap);
 }
 
-.external-ip-workspace .ipam-stats { margin: 0; }
+.external-ip-workspace > .nm-bento { margin: 0; }
 .external-ip-panel { overflow: hidden; }
 .external-ip-panel-header { display: flex; min-height: 44px; align-items: center; gap: 16px; padding: 6px 14px; }
 .external-ip-panel-header > .ipam-panel-identity { flex: 0 0 auto; }

@@ -245,7 +245,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.locator(".external-ip-workspace")).toBeVisible();
       await expectAlignedEdges(page, ".ipam-workspace", ".external-ip-workspace", `External IPAM shell at ${width}px`);
-      await expectAlignedEdges(page, ".external-ip-workspace", ".external-ip-workspace .ipam-stats", `External IPAM cards at ${width}px`);
+      await expectAlignedEdges(page, ".external-ip-workspace", ".external-ip-workspace > .nm-bento", `External IPAM cards at ${width}px`);
       await expectAlignedEdges(page, ".external-ip-workspace", ".external-ip-panel", `External IPAM panel at ${width}px`);
 
       const topOffset = await page.evaluate(() => {
