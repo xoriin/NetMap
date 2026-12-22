@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { arrangeTopologyGroups } from "../../src/utils/groupArrange";
 import { layoutGroupDevices } from "../../src/utils/groupTree";
-import { busyMap, directMap, readmeMap } from "./helpers/arrange-maps";
+import { busyMap, directMap, groupLinkMap, readmeMap } from "./helpers/arrange-maps";
 
 type Map = typeof readmeMap;
 type Point = { x: number; y: number };
@@ -168,4 +168,61 @@ for (const shape of [1.4, 1.5, 1.6, 1.75, 1.9]) test(`a group wired straight to 
   cache.delete(map);
   aspect = 1.75;
   expect(hits).toEqual([]);
+});
+
+for (const shape of [1.5, 1.75, 1.9, 2.1]) test(`a large group is a compact block in address order on a ${shape} wide screen`, () => {
+  aspect = shape;
+  cache.delete(groupLinkMap);
+  const spots = members(groupLinkMap, "VLAN 20 - Server").map((d) => ({ ip: Number(d.ip_address.split(".")[3]), type: d.device_type, ...at(groupLinkMap, d.display_name!) }));
+  cache.delete(groupLinkMap);
+  aspect = 1.75;
+  const width = Math.max(...spots.map((s) => s.x)) - Math.min(...spots.map((s) => s.x)) + 166;
+  const height = Math.max(...spots.map((s) => s.y)) - Math.min(...spots.map((s) => s.y)) + 166;
+  expect(width / height).toBeLessThan(1.45);
+  expect(width / height).toBeGreaterThan(0.8);
+  const rows = [...new Set(spots.map((s) => s.y))].sort((a, b) => a - b).map((y) => spots.filter((s) => s.y === y).sort((a, b) => a.x - b.x));
+  expect(rows.slice(0, 2).map((row) => row.length)).toEqual([1, 5]);
+  const block = rows.slice(2);
+  expect(block.flat().map((s) => s.ip)).toEqual(block.flat().map((s) => s.ip).sort((a, b) => a - b));
+  const columns = new Set(block[0].map((s) => s.x));
+  expect(block.flat().filter((s) => !columns.has(s.x))).toEqual([]);
+  expect(block.slice(0, -1).every((row) => row.length === block[0].length)).toBe(true);
+});
+
+for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`labels on links between groups do not cover a device on a ${shape} wide screen`, () => {
+  aspect = shape;
+  const hits = [readmeMap, groupLinkMap].flatMap((map) => {
+    cache.delete(map);
+    const found = map.relationships.filter((link) => !link.notes).flatMap((link) => {
+      const [a, b] = [link.source_device_id, link.target_device_id].map((id) => map.devices.find((d) => d.id === id)!);
+      if (a.topology_group === b.topology_group) return [];
+      const [p, q] = [at(map, a.display_name!), at(map, b.display_name!)];
+      return map.devices.filter((d) => {
+        const spot = at(map, d.display_name!);
+        return Math.abs(spot.x - (p.x + q.x) / 2) < 43 + 24 && Math.abs(spot.y - (p.y + q.y) / 2) < 26 + 24;
+      }).map((d) => `${a.display_name} to ${b.display_name} over ${d.display_name}`);
+    });
+    cache.delete(map);
+    return found;
+  });
+  aspect = 1.75;
+  expect(hits).toEqual([]);
+});
+
+test("the last row of a small block is centred", () => {
+  const list = members(busyMap, "10.30.30.0/24");
+  const spots = [...layoutGroupDevices({ devices: list, relationships: [], perRow: 2, spacingScale: 1.2, gateway: null }).values()];
+  const last = spots.filter((p) => p.y === Math.max(...spots.map((q) => q.y)));
+  expect(last).toHaveLength(1);
+  expect(last[0].x).toBe((Math.min(...spots.map((p) => p.x)) + Math.max(...spots.map((p) => p.x))) / 2);
+});
+
+for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`one-device groups stay beside the router they hang off on a ${shape} wide screen`, () => {
+  aspect = shape;
+  cache.delete(groupLinkMap);
+  const router = at(groupLinkMap, "OPNsense");
+  const far = ["Home Assistant", "proxmox host", "Google", "Oracle VM"].filter((name) => Math.hypot(at(groupLinkMap, name).x - router.x, at(groupLinkMap, name).y - router.y) > 480);
+  cache.delete(groupLinkMap);
+  aspect = 1.75;
+  expect(far).toEqual([]);
 });

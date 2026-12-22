@@ -1,4 +1,5 @@
 import type { Device, Relationship } from "../../../src/api/client";
+import { composeRelationshipNotes } from "../../../src/utils/relationship";
 import { mockDevice, mockRelationship } from "./api-mocks";
 
 type Row = [name: string, group: string, type: string, ip: string];
@@ -54,3 +55,20 @@ export const directMap = build([
 ], [
   ["Firewall", "Core Router"], ["Core Router", "Core Switch A"], ["Core Router", "Core Switch B"], ["Core Switch A", "Core Switch B"], ["Core Switch A", "Hypervisor 01"], ["Core Switch B", "Hypervisor 02"], ["Core Switch A", "NAS-01"], ["Core Switch A", "App Server"], ["Core Switch B", "Database"], ["Core Switch B", "DNS / DHCP"], ["Core Switch B", "Backup Server"], ["Core Switch A", "WLAN Controller"], ["WLAN Controller", "AP Reception"], ["WLAN Controller", "AP Level 4"], ["WLAN Controller", "AP Boardroom"], ["Core Switch B", "Office Printer"], ["Core Switch B", "Reception PC"], ["Core Switch B", "VoIP Gateway"], ["Core Switch A", "NVR"], ["NVR", "Camera Entry"], ["NVR", "Camera Car Park"], ["Firewall", "Reverse Proxy"], ["Firewall", "Mail Relay"], ["Firewall", "Branch Router"], ["Branch Router", "Branch Switch"], ["Branch Switch", "Branch AP"],
 ]);
+
+/** The busy map with mixed device types, and links drawn from a whole group rather than one device. */
+export const groupLinkMap = (() => {
+  const devices = busyMap.devices.map((d) => {
+    const last = Number(d.ip_address.split(".")[3]);
+    if (d.topology_group !== "VLAN 20 - Server" || last < 120) return d;
+    const type = last % 11 === 0 ? "server" : last % 9 === 0 ? "workstation" : "laptop";
+    return { ...d, device_type: type, icon: type as never, display_name: last % 13 === 0 ? `host-${last}` : d.display_name };
+  });
+  const id = (name: string) => devices.find((d) => d.display_name === name)!.id;
+  const groupLink = mockRelationship({ id: 900, source_device_id: id("Side Firewall"), target_device_id: id("test3"), relationship_type: "link", link_speed_mbps: 40000,
+    notes: composeRelationshipNotes("group:VLAN 20 - Server", `device:${id("test3")}`, null) }) as Relationship;
+  return { devices, relationships: [
+    ...busyMap.relationships.map((r) => (r.target_device_id === id("10.30.40.1") ? { ...r, notes: composeRelationshipNotes(`device:${id("Main Switch")}`, "group:VLAN 40 - IoT", null) } : r)),
+    groupLink,
+  ], id };
+})();

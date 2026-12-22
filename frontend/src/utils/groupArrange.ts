@@ -20,6 +20,11 @@ type Edge = { a: number; b: number; weight: number; aOffsets: Point[]; bOffsets:
 
 /** A line that only clips the outer edge of a box is far less of a problem than one through its middle. */
 const CORNER_ALLOWANCE = 0.75;
+/** How near a link's midpoint may come to a device before its label covers it. */
+const LABEL_REACH: Size = { width: 67, height: 50 };
+const ICON_REACH = 27;
+/** A box this small next to the one it hangs off sits beside it rather than below. */
+const SATELLITE_SHARE = 0.4;
 const ORIGIN: Point = { x: 0, y: 0 };
 
 function placeRows(rows: Rows, boxes: Size[], gap: Size, out: Point[]): Size {
@@ -80,13 +85,13 @@ function crosses(p1: Point, p2: Point, p3: Point, p4: Point) {
 }
 
 /** Whether a line runs across a device that is not at either of its ends. */
-function touches(from: Point, to: Point, device: Point) {
+function touches(from: Point, to: Point, device: Point, reach = 36) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const along = ((device.x - from.x) * dx + (device.y - from.y) * dy) / (dx * dx + dy * dy || 1);
   if (along <= 0 || along >= 1) return false;
   const away = Math.abs((device.x - from.x) * dy - (device.y - from.y) * dx) / (Math.hypot(dx, dy) || 1);
-  if (away > 36) return false;
+  if (away > reach) return false;
   return Math.min(Math.hypot(device.x - from.x, device.y - from.y), Math.hypot(device.x - to.x, device.y - to.y)) > 40;
 }
 
@@ -177,11 +182,18 @@ export function arrangeGroupBoxes(
         const rise = (upper === edge.a ? from.y - to.y : to.y - from.y);
         if (rise > 20) score += 3;
         if (lowerTop < upperTop - 1) score += 2.5;
-        else if (lowerTop < upperTop + sizes[upper].height) score += sizes[lower].width * sizes[lower].height > sizes[upper].width * sizes[upper].height ? 1.4 : 0.4;
+        else {
+          const share = (sizes[lower].width * sizes[lower].height) / (sizes[upper].width * sizes[upper].height);
+          const beside = lowerTop < upperTop + sizes[upper].height;
+          if (share <= SATELLITE_SHARE) score += beside ? 0 : 1;
+          else if (beside) score += share > 1 ? 1.4 : 0.4;
+        }
       }
       for (const box of [edge.a, edge.b]) {
         for (const device of boxes[box].shapes[shapes[box]].devices ?? []) {
-          if (touches(from, to, { x: at[box].x + device.x, y: at[box].y + device.y })) score += 1.5;
+          const spot = { x: at[box].x + device.x, y: at[box].y + device.y };
+          if (touches(from, to, spot, ICON_REACH)) score += 1.5;
+          if (Math.abs((from.x + to.x) / 2 - spot.x) < LABEL_REACH.width && Math.abs((from.y + to.y) / 2 - spot.y) < LABEL_REACH.height) score += 2;
         }
         const start = { x: from.x - at[box].x, y: from.y - at[box].y };
         const end = { x: to.x - at[box].x, y: to.y - at[box].y };
@@ -194,7 +206,7 @@ export function arrangeGroupBoxes(
       for (let k = 0; k < count; k++) {
         if (k === edge.a || k === edge.b || !passesThrough(from, to, at[k], sizes[k])) continue;
         const middle = { width: sizes[k].width * CORNER_ALLOWANCE, height: sizes[k].height * CORNER_ALLOWANCE };
-        score += passesThrough(from, to, at[k], middle) ? 4 : 1;
+        score += passesThrough(from, to, at[k], middle) ? 4 : 1.5;
       }
       for (let j = i + 1; j < edges.length; j++) {
         const [otherFrom, otherTo] = ends[j];
@@ -204,7 +216,7 @@ export function arrangeGroupBoxes(
     });
     let outOfOrder = 0;
     for (let i = 0; i < count; i++) {
-      if (depth[i] < 0 && edges.length > 0) score += 0.6 * (1 - (at[i].y + sizes[i].height / 2) / size.height);
+      if (depth[i] < 0 && edges.length > 0) score += 1.2 * (1 - (at[i].y + sizes[i].height / 2) / size.height);
       for (let j = i + 1; j < count; j++) {
         const drop = at[i].y - at[j].y;
         if (drop > 1) outOfOrder += 1;
@@ -292,6 +304,8 @@ export const MAX_DEVICES_PER_ROW = 12;
 
 type GroupStyle = { spacingScale: number; radial: boolean; gateway: string | null };
 /** One way to lay out a group: device positions around the box centre. */
+/** From this many devices a group is only offered shapes near a square, never a slab or a tower. */
+const LARGE_GROUP = 12;
 type Variant = Size & { mirrored?: boolean; devices: Point[]; lines?: [Point, Point][]; perRow: number | null; places: Map<string, Point> };
 type Block = { id: string; names: Set<string>; devices: Device[]; style: GroupStyle };
 
@@ -328,7 +342,9 @@ function groupVariants(devices: Device[], relationships: Relationship[], style: 
       add(layoutGroupDevices({ devices, relationships, perRow, spacingScale: style.spacingScale, gateway: style.gateway, mirrored }), perRow, mirrored);
     }
   }
-  return [...variants.values()];
+  const all = [...variants.values()];
+  const compact = all.filter((variant) => Math.abs(Math.log(variant.width / variant.height / 1.15)) <= Math.log(1.3));
+  return devices.length >= LARGE_GROUP && compact.length > 0 ? compact : all;
 }
 
 /**

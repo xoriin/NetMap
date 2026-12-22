@@ -1,4 +1,6 @@
 import type { Device, Relationship } from "../api/client";
+import { ipSortKey } from "./ip";
+import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "./relationship";
 import { compareDevices, deviceHierarchyLevel } from "./sort";
 
 type Point = { x: number; y: number };
@@ -12,6 +14,8 @@ const MIN_LABEL_WIDTH = 86;
 const MAX_LABEL_WIDTH = 170;
 const LABEL_CHAR_WIDTH = 8;
 const MANY_LEAVES = 10;
+/** From this many devices a block keeps to its columns; a smaller one centres its last row. */
+const SEQUENCE_BLOCK = 12;
 
 const LABEL_CLEARANCE = 75;
 
@@ -56,7 +60,8 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
       near.get(to)!.set(from, Math.max(label, near.get(to)!.get(from) ?? 0));
       fedBy.get(to)!.add(from);
     } else {
-      for (const id of [from, to]) if (byId.has(id)) reachesOut.set(id, Math.max(label, reachesOut.get(id) ?? 0));
+      const drawnFrom = [relationshipVisualSourceNodeId(link), relationshipVisualTargetNodeId(link)];
+      for (const id of [from, to]) if (byId.has(id) && drawnFrom.includes(nodeId(id))) reachesOut.set(id, Math.max(label, reachesOut.get(id) ?? 0));
     }
   }
 
@@ -94,13 +99,13 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   const width = Math.max(1, perRow - 1) * cellX;
   const stepFor = (labels: number[]) => Math.max(cellX, (2 * (Math.max(MIN_LABEL_WIDTH, ...labels) + 10) * spacingScale) / 1.2);
 
-  const inRows = (list: Device[], step: number, rowY: number, limit: number): Branch => {
+  const inRows = (list: Device[], step: number, rowY: number, limit: number, onColumns = false): Branch => {
     const places = new Map<string, Point>();
     const rowCount = Math.ceil(list.length / Math.max(1, limit));
     const each = Math.ceil(list.length / rowCount);
     list.forEach((device, index) => {
       const row = Math.floor(index / each);
-      const inRow = Math.min(each, list.length - row * each);
+      const inRow = onColumns ? each : Math.min(each, list.length - row * each);
       places.set(nodeId(device.id), { x: ((index % each) - (inRow - 1) / 2) * step, y: row * rowY });
     });
     const half = ((Math.min(each, list.length) - 1) / 2) * step;
@@ -160,11 +165,10 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   const gatewayFirst = [...trees].sort((a, b) => Number(b.some((d) => isGateway(d, gateway))) - Number(a.some((d) => isGateway(d, gateway))) || b.length - a.length);
   const headTree = gatewayFirst[0]?.some((device) => isGateway(device, gateway)) ? gatewayFirst.shift()! : null;
   const headDevice = headTree ? null : loose.find((device) => isGateway(device, gateway)) ?? null;
-  const label = (device: Device) => device.display_name || device.hostname || device.ip_address;
-  const rest = loose.filter((device) => device !== headDevice).sort((a, b) => deviceHierarchyLevel(a) - deviceHierarchyLevel(b)
-    || label(a).localeCompare(label(b), undefined, { numeric: true }));
+  const rest = loose.filter((device) => device !== headDevice)
+    .sort((a, b) => ipSortKey(a.ip_address).localeCompare(ipSortKey(b.ip_address)) || a.id - b.id);
   const entries = rest.filter((device) => reachesOut.has(device.id));
-  const spreadEntries = entries.length > 0 && entries.length <= MANY_LEAVES;
+  const spreadEntries = entries.length > 1 && entries.length <= MANY_LEAVES;
   const block = rest.filter((device) => !spreadEntries || !reachesOut.has(device.id));
 
   const result = new Map<string, Point>();
@@ -195,6 +199,6 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
     const step = stepFor(entries.map((device) => reachesOut.get(device.id)!));
     add(inRows(inOrder(entries), step, cellY, Math.max(1, Math.floor(width / step) + 1)), cellY);
   }
-  if (block.length > 0) add(inRows(block, cellX, cellY, perRow), cellY);
+  if (block.length > 0) add(inRows(block, cellX, cellY, perRow, block.length >= SEQUENCE_BLOCK), cellY);
   return result;
 }
