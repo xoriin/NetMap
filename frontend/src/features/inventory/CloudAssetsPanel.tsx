@@ -28,12 +28,12 @@ const headings = ["Asset", "IP", "Type", "Monitoring", "Latency", "State", "Prov
 
 /** Current addresses and retained resources remain independent records; linking never enables probes. */
 export function CloudAssetsPanel({ accessToken, devices, onNavigate, favouriteIds, onToggleFavourite,
-  onOpenDevice, selectedDeviceId, deviceDetails, healthFor, livePingEnabled, mutationError, canWriteIpam,
+  onOpenDevice, selectedDeviceId, deviceDetails, healthFor, mutationError, canWriteIpam,
   canCreateDevice, deviceFormOptions, latencyFor, onDeviceCreated, onShowInDevices }: {
   accessToken: string; devices: Device[]; onNavigate?: (route: AppRoute) => void;
   favouriteIds: Set<number>; onToggleFavourite: (id: number) => void;
   onOpenDevice: (id: number | null) => void; selectedDeviceId: number | null;
-  deviceDetails: ReactNode; canWriteIpam: boolean; healthFor: (device: Device) => DeviceHealth; livePingEnabled: boolean; mutationError: string | null;
+  deviceDetails: ReactNode; canWriteIpam: boolean; healthFor: (device: Device) => DeviceHealth; mutationError: string | null;
   canCreateDevice: boolean; deviceFormOptions: CloudDeviceFormOptions; latencyFor: (id: number) => number | null;
   onDeviceCreated: (device: Device) => void; onShowInDevices: (id: number) => void;
 }) {
@@ -70,7 +70,7 @@ export function CloudAssetsPanel({ accessToken, devices, onNavigate, favouriteId
       const health = device ? healthFor(device) : "unknown";
       const rtt = device ? latencyFor(device.id) : null;
       return { device, deviceId, health, latency: rtt != null ? `${rtt.toFixed(1)} ms` : "", monitoring: device
-        ? deviceHealthLabel(device, { observed: device.monitor_status ?? device.status, paused: health === "paused" || !livePingEnabled })
+        ? deviceHealthLabel(device, { observed: device.monitor_status ?? device.status, paused: health === "paused" })
         : deviceId !== null ? "Unknown" : "Not monitored" };
     }
     return [
@@ -101,7 +101,7 @@ export function CloudAssetsPanel({ accessToken, devices, onNavigate, favouriteId
         };
       }),
     ];
-  }, [query.data, devices, healthFor, livePingEnabled, latencyFor]);
+  }, [query.data, devices, healthFor, latencyFor]);
   const values = (row: CloudRow) => [row.name, row.ip, row.kind, row.monitoring, row.latency, row.lifecycle, row.provider, row.location];
   const filtered = records.filter(row =>
     (providerFilter === "all" || row.provider === providerFilter) &&

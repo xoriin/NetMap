@@ -322,7 +322,7 @@ export function InventoryWorkspace({
   const liveStatusByDeviceId = useMemo<Map<number, DeviceLiveStatus>>(() => new Map(graph.devices.map((device) => {
     const status = device.status === "disabled"
       ? "disabled"
-      : isDeviceMonitoringPaused(device) || !livePingEnabled
+      : isDeviceMonitoringPaused(device)
       ? "paused"
       : (device.monitor_status ?? device.status);
     return [device.id, {
@@ -332,19 +332,16 @@ export function InventoryWorkspace({
       last_checked_at: device.last_monitored_at ?? device.updated_at,
       error: null,
     } satisfies DeviceLiveStatus];
-  })), [graph.devices, livePingEnabled]);
+  })), [graph.devices]);
 
   /**
    * Inventory's row state, filter, and stat cards all read from here so they
-   * cannot drift from each other or from Overview/Monitoring. Live ping being
-   * switched off counts as paused — nothing is probing the device.
+   * cannot drift from each other or from Overview/Monitoring. With live ping off
+   * they all show the last known state.
    */
   const healthFor = useCallback((device: Device): DeviceHealth => deviceHealth(device, {
-    observed: livePingEnabled
-      ? (liveStatusByDeviceId.get(device.id)?.status ?? device.monitor_status ?? device.status)
-      : undefined,
-    paused: isDeviceMonitoringPaused(device) || !livePingEnabled,
-  }), [liveStatusByDeviceId, livePingEnabled]);
+    observed: liveStatusByDeviceId.get(device.id)?.status ?? device.monitor_status ?? device.status,
+  }), [liveStatusByDeviceId]);
 
   const filteredDevices = useMemo(() => {
     let devs = selectedGroupFilter === 'all' ? graph.devices : graph.devices.filter((d) => d.topology_group === selectedGroupFilter);
@@ -720,7 +717,7 @@ export function InventoryWorkspace({
     selectedDeviceId={selectedDeviceId} deviceDetails={deviceDetails} canWriteIpam={canWriteIpam} healthFor={healthFor}
     canCreateDevice={canWrite} deviceFormOptions={{ deviceTypes: deviceTypeOptions, groups, snmpProfiles, sites }} onDeviceCreated={onDeviceChange}
     latencyFor={latencyFor} onShowInDevices={id => { pendingDeviceRef.current = id; navigateToInventoryView("devices"); }}
-    livePingEnabled={livePingEnabled} mutationError={inventoryError} />;
+    mutationError={inventoryError} />;
 
   return (
     <section className="topology-layout inventory-layout inventory-layout--devices" ref={deviceWorkspaceRef}>
@@ -740,6 +737,7 @@ export function InventoryWorkspace({
         <DashStat className="nm-motion-item"
           label="Online"
           value={invOnlineCount}
+          sub={livePingEnabled ? undefined : "Last known, live ping off"}
           icon={<IconWifi size={20} />}
           accent="green"
           onClick={() => setStatusFilter((current) => current === "online" ? "all" : "online")}
@@ -949,15 +947,12 @@ export function InventoryWorkspace({
               <div className="inventory-empty">No devices match the current filters.</div>
             ) : (
               paginatedDevices.map((device) => {
-                const liveStatus = livePingEnabled ? (liveStatusByDeviceId.get(device.id) ?? null) : null;
+                const liveStatus = liveStatusByDeviceId.get(device.id) ?? null;
                 const monitorSummary = monitorSummaryByDeviceId.get(device.id);
                 const status = healthFor(device);
-                const statusLabel = livePingEnabled
-                  ? deviceHealthLabel(device, {
-                      observed: liveStatus?.status ?? device.monitor_status ?? device.status,
-                      paused: isDeviceMonitoringPaused(device),
-                    })
-                  : status;
+                const statusLabel = deviceHealthLabel(device, {
+                  observed: liveStatus?.status ?? device.monitor_status ?? device.status,
+                });
                 const groupChip = groupChipFor(device, groups);
                 const siteChip = siteChipFor(device, sites);
                 const typeChip = deviceTypeChipFor(device.device_type, deviceTypeOptions);

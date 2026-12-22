@@ -20,7 +20,6 @@ export function EntityList({
   allGroupNames,
   groupDeviceCounts,
   hiddenGroupNames,
-  livePingEnabled,
   liveStatusByDeviceId,
   selectedDeviceId,
   selectedRelationshipId,
@@ -40,7 +39,6 @@ export function EntityList({
   allGroupNames: string[];
   groupDeviceCounts: Map<string, number>;
   hiddenGroupNames: Set<string>;
-  livePingEnabled: boolean;
   liveStatusByDeviceId: Map<number, DeviceLiveStatus>;
   selectedDeviceId: number | null;
   selectedRelationshipId: number | null;
@@ -141,10 +139,10 @@ export function EntityList({
               filteredEntityDevices.length === 0
                 ? <p className="topo-entity-empty">{entitySearch ? "No devices match" : "No devices"}</p>
                 : filteredEntityDevices.map((device) => {
-                    const liveStatus = livePingEnabled ? liveStatusByDeviceId.get(device.id) : null;
+                    const liveStatus = liveStatusByDeviceId.get(device.id);
                     const dotStatus = device.status === "disabled"
                       ? "disabled"
-                      : isDeviceMonitoringPaused(device) || !livePingEnabled
+                      : isDeviceMonitoringPaused(device)
                       ? "paused"
                       : (liveStatus?.status ?? device.monitor_status ?? device.status);
                     return (

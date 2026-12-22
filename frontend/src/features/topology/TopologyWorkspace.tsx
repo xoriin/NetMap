@@ -891,6 +891,7 @@ export function TopologyWorkspace({
   const topoStatusCounts = useMemo(() => {
     let online = 0, offline = 0;
     for (const d of filteredGraph.devices) {
+      if (isDeviceMonitoringPaused(d)) continue;
       const s = liveStatusByDeviceId.get(d.id)?.status ?? d.monitor_status ?? d.status;
       if (s === "online") online++;
       else if (s === "offline") offline++;
@@ -950,7 +951,7 @@ export function TopologyWorkspace({
           MIN_NODE_LABEL_FONT_SIZE,
           Math.min(MAX_NODE_LABEL_FONT_SIZE, groupDisplayPrefs[groupName]?.labelFontSize ?? nodeLabelFontSize),
         );
-        const liveStatus = isDeviceMonitoringPaused(device) || !livePingEnabled
+        const liveStatus = isDeviceMonitoringPaused(device)
           ? "paused"
           : (liveStatusByDeviceId.get(device.id)?.status ?? device.monitor_status ?? device.status);
         const colorStatus = liveStatus === "paused" ? "unknown" : liveStatus;
@@ -976,7 +977,7 @@ export function TopologyWorkspace({
       const bounds = zone.renderedBoundingBox();
       const online = filteredGraph.devices.reduce((count, device) => {
         if ((device.topology_group ?? "Ungrouped") !== label) return count;
-        const liveStatus = isDeviceMonitoringPaused(device) || !livePingEnabled
+        const liveStatus = isDeviceMonitoringPaused(device)
           ? "paused"
           : (liveStatusByDeviceId.get(device.id)?.status ?? device.monitor_status ?? device.status);
         return count + (liveStatus === "online" ? 1 : 0);
@@ -1012,7 +1013,7 @@ export function TopologyWorkspace({
     const extent = cy.extent();
     const nextExtent = { x1: extent.x1, y1: extent.y1, x2: extent.x2, y2: extent.y2 };
     setMinimapExtent((current) => (current && sameOverlayRows([current], [nextExtent]) ? current : nextExtent));
-  }, [activeIconPackId, iconsRevision, filteredGraph.devices, groupDisplayPrefs, groupMetaByName, livePingEnabled, liveStatusByDeviceId, nodeLabelFontSize]);
+  }, [activeIconPackId, iconsRevision, filteredGraph.devices, groupDisplayPrefs, groupMetaByName, liveStatusByDeviceId, nodeLabelFontSize]);
 
   useEffect(() => {
     refreshOverlayNodesRef.current = refreshOverlayNodes;
@@ -1351,7 +1352,7 @@ export function TopologyWorkspace({
           };
         }),
         ...filteredGraph.devices.map((device) => {
-          const liveStatus = isDeviceMonitoringPaused(device) || !livePingEnabled
+          const liveStatus = isDeviceMonitoringPaused(device)
             ? "paused"
             : (liveStatusByDeviceId.get(device.id)?.status ?? device.monitor_status ?? "unknown");
           const colorStatus = liveStatus === "paused" ? "unknown" : liveStatus;
@@ -2151,7 +2152,6 @@ export function TopologyWorkspace({
             allGroupNames={allGroupNames}
             groupDeviceCounts={groupDeviceCounts}
             hiddenGroupNames={hiddenGroupNames}
-            livePingEnabled={livePingEnabled}
             liveStatusByDeviceId={liveStatusByDeviceId}
             selectedDeviceId={selectedDeviceId}
             selectedRelationshipId={selectedRelationshipId}

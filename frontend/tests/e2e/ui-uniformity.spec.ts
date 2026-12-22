@@ -3,7 +3,7 @@ import { mockDevice, mockMonitoringDevice, mockUser, setupCoreMocks, setupInvent
 
 const themes = ["light", "dark"] as const;
 
-async function start(page: Page, theme: string, path: string) {
+async function start(page: Page, theme: string, path: string, settings?: Record<string, unknown>, extra: Record<string, unknown> = {}) {
   await setupCoreMocks(page);
   await setupTopologyMocks(page, [mockDevice({ id: 1 })]);
   await setupInventoryMocks(page, [mockDevice({ id: 1 })]);
@@ -13,10 +13,16 @@ async function start(page: Page, theme: string, path: string) {
     "ipam/subnets": [], "ipam/conflicts": [], "ipam/dhcp-leases": [], "ipam/reservations": [],
     "admin/snmp-profiles": [], "auth/users": [mockUser], "admin/groups": [], "admin/permissions": [], "admin/role-permissions": {}, "syslog/searches": [],
     "syslog/events": { retention_days: 7, total: 0, offset: 0, limit: 100, events: [] },
+    ...extra,
     "syslog/status": { enabled: true, udp_enabled: true, tcp_enabled: true, tls_enabled: false, udp_port: 1514, tcp_port: 1514, tls_port: 6514, retention_days: 7, allowlist_enabled: false, total_events: 0, received_packets: 0, stored_events: 0, dropped_unparsed: 0, denied_senders: 0 },
   };
   for (const [name, body] of Object.entries(json)) {
     await page.route((url) => url.pathname === `/api/v1/${name}`, (route) => route.fulfill({ json: body }));
+  }
+  if (settings) {
+    for (const name of ["public", "app"]) {
+      await page.route(`**/api/v1/admin/settings/${name}`, (route) => route.fulfill({ json: { app_name: "NetMap", idle_timeout_minutes: 15, announcement: null, ...settings } }));
+    }
   }
   await page.addInitScript((value) => window.localStorage.setItem("netmap.theme", value), theme);
   await page.goto(path);
@@ -91,4 +97,10 @@ test("admin chart options stay beside the title on a phone", async ({ page }) =>
   const title = await header.locator(".admin-section-title").boundingBox();
   const options = await header.getByRole("button", { name: /^Visual options/ }).boundingBox();
   expect(Math.abs((title!.y + title!.height / 2) - (options!.y + options!.height / 2))).toBeLessThanOrEqual(2);
+});
+
+test("inventory keeps the last known status when live ping is off", async ({ page }) => {
+  await start(page, "light", "/inventory#devices", { live_ping_enabled: false });
+  await expect(page.locator(".inventory-row .status-pill").first()).toHaveText(/online/i);
+  await expect(page.locator(".inventory-stats .dash-stat--green").first()).toContainText("Last known, live ping off");
 });

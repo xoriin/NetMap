@@ -31,10 +31,7 @@ export type DeviceHealthOptions = {
    * `monitor_status ?? status`.
    */
   observed?: string | null;
-  /**
-   * Force the paused state — Inventory also treats "live ping switched off" as
-   * paused, since nothing is probing the device.
-   */
+  /** Force the paused state. */
   paused?: boolean;
 };
 
