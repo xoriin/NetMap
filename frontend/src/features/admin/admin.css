@@ -1178,3 +1178,68 @@ body.theme-dark .admin-layout .admin-task-panel--nested > .admin-task-title {
 
 /* Side-column bar lists start at the same inset as the console forms beside them. */
 .admin-layout .nm-console-side > .admin-system-card > .nm-chart-body { padding-top: var(--nm-space-4); }
+
+/* Users and SNMP Profiles: list panel with its toolbar in the header */
+.admin-layout .admin-toolbar-header { gap: var(--nm-space-3); }
+.admin-layout .admin-toolbar-header .admin-section-title { flex: 0 0 auto; }
+.admin-layout .admin-toolbar-header .admin-task-count { color: inherit; font-weight: 500; opacity: 0.75; }
+.admin-toolbar { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--nm-space-2); min-width: 0; }
+.admin-toolbar .nm-search { min-width: 110px; max-width: 280px; flex: 1 1 160px; }
+.admin-toolbar .nm-select { width: auto; flex: 0 0 auto; }
+.admin-toolbar .nm-btn { flex: 0 0 auto; white-space: nowrap; }
+.admin-layout .admin-accounts-table td,
+.admin-layout .admin-snmp-table td { background: var(--nm-table-row-bg); }
+.admin-layout .admin-accounts-table tbody tr:hover td,
+.admin-layout .admin-snmp-table tbody tr:hover td { background: var(--nm-row-hover); }
+.admin-layout .admin-accounts-table tr.is-selected td { background: var(--nm-row-selected); }
+.admin-layout .admin-accounts-table tr.is-selected td:first-child { box-shadow: inset 3px 0 0 var(--nm-accent); }
+.admin-layout .nm-table .admin-table-empty td { padding: 28px 10px; color: var(--nm-text-muted); text-align: center; cursor: default; }
+.admin-accounts-table .admin-accounts-open { width: 36px; color: var(--nm-text-faint); text-align: right; }
+.admin-accounts-table .admin-accounts-open svg { display: inline-block; vertical-align: middle; }
+.admin-user-open { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.admin-user-open:focus-visible { border-radius: var(--nm-radius-sm); outline: 2px solid var(--nm-focus-border); outline-offset: 2px; }
+.admin-user-info { display: grid; min-width: 0; }
+.admin-user-info > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-user-info strong { color: var(--nm-text); font-weight: 600; }
+.admin-user-info small,
+.admin-user-action small { color: var(--nm-text-muted); font-size: var(--nm-text-sm); }
+.admin-user-signin { display: inline-flex; align-items: center; gap: var(--nm-space-2); }
+.admin-layout .admin-toolbar-header + .nm-table-wrap { scrollbar-gutter: auto; }
+.admin-layout .admin-panel.admin-user-details { gap: 0; }
+.admin-user-summary { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--nm-border); }
+.admin-user-summary .admin-user-info { flex: 1 1 auto; }
+.admin-layout .tool-form.admin-user-form { margin: 0; padding: 14px 0; border-bottom: 1px solid var(--nm-border); }
+.admin-user-form-actions { display: flex; justify-content: flex-end; gap: var(--nm-space-2); }
+.admin-user-subheading { margin: 14px 0 2px; color: var(--nm-text); font-size: var(--nm-text-md); font-weight: 600; }
+.admin-user-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--nm-border); font-size: var(--nm-text-md); }
+.admin-user-action:last-child { padding-bottom: 0; border-bottom: 0; }
+.admin-user-action > span:first-child { display: grid; min-width: 0; }
+.admin-user-action strong { color: var(--nm-text); font-weight: 600; }
+.admin-user-action .nm-btn { min-width: 76px; justify-content: center; white-space: nowrap; }
+.admin-user-photo { display: inline-flex; gap: 6px; }
+.admin-user-photo label { position: relative; cursor: pointer; }
+.admin-user-photo label.is-disabled { opacity: 0.5; pointer-events: none; }
+.admin-user-photo label:focus-within { outline: 2px solid var(--nm-focus-border); outline-offset: 2px; }
+.admin-user-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.admin-layout .admin-snmp-table strong { color: var(--nm-text); font-weight: 600; }
+.admin-layout .admin-snmp-table .admin-snmp-actions { width: 160px; text-align: right; }
+.admin-snmp-actions > span { display: inline-flex; gap: 6px; }
+@media (max-width: 1199px) {
+  .admin-users-console > .nm-console-side { scroll-margin-top: calc(var(--nm-topbar-height, 56px) + var(--nm-space-3)); }
+}
+@media (min-width: 1200px) {
+  .admin-users-console > .nm-console-side { position: sticky; top: var(--nm-space-4); }
+}
+@media (max-width: 760px) {
+  .admin-layout .admin-toolbar-header:has(> .admin-toolbar) { flex-direction: column; align-items: stretch; }
+  .admin-toolbar { flex-wrap: wrap; justify-content: flex-start; }
+  .admin-toolbar .nm-search { max-width: none; flex: 1 1 100%; }
+  .admin-toolbar .nm-select { min-width: 0; flex: 1 1 0; }
+  .admin-toolbar .nm-btn--primary { flex: 1 1 0; justify-content: center; }
+  .admin-toolbar .nm-select ~ .nm-btn--primary { flex-basis: 100%; }
+  .admin-layout.nm-admin-workspace .admin-user-details.admin-panel.nm-app-panel:not(.admin-system-card) > .nm-app-panel-header { flex-flow: row nowrap; align-items: center; }
+  .admin-layout .admin-user-details > .nm-app-panel-header > .nm-btn:last-child { width: 32px; flex: 0 0 32px; }
+  .admin-accounts-signin,
+  .admin-snmp-extra,
+  .admin-accounts-table .admin-accounts-open { display: none; }
+}

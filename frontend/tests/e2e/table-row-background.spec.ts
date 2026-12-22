@@ -130,7 +130,7 @@ for (const theme of ["light", "dark"] as const) {
     });
 
     for (const [section, selector] of [
-      ["Users", ".admin-users-table--accounts .admin-users-row"],
+      ["Users", ".admin-accounts-table tbody td"],
       ["Cloud providers", ".cloud-provider-row"],
       ["Notifications", ".notif-method-row"],
       ["Alerts", ".admin-data-table tbody td"],

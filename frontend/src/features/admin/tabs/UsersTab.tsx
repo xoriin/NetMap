@@ -1,18 +1,19 @@
-import { AdminTaskPanel } from "../AdminTaskPanel";
-import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { Check, X, Pencil, KeyRound, Lock, Search, ShieldCheck, Users as UsersIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { ChevronRight, KeyRound, Lock, Plus, RefreshCw, Search, ShieldCheck, Users as UsersIcon } from "lucide-react";
 import { IconUsers } from "@tabler/icons-react";
 import { api, type User } from "../../../api/client";
 import { useApiQuery } from "../../../hooks/useApiQuery";
-import { userInitials } from "../../../utils/format";
 import { TableSkeleton } from "../../../components/Skeleton";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useToast } from "../../../components/Toast";
 import { DashStat } from "../../../components/DashStat";
 import { BarList, CountUp, DonutChart } from "../../../components/Charts";
+import { Modal, ModalFooterActions } from "../../../components/Modal";
 import { AdminCard } from "../AdminCard";
+import { UserAvatar, UserDetailsPanel, UserStatusPill, type UserPatch } from "./UserDetailsPanel";
 
 const BUILT_IN_ROLES = ["SuperAdmin", "NetworkAdmin", "SecurityAnalyst", "Viewer"];
+const EMPTY_USER = { username: "", password: "", email: "", role: "Viewer", is_active: true };
 
 export function UsersTab({
   accessToken,
@@ -38,27 +39,59 @@ export function UsersTab({
   canViewAudit?: boolean;
 }) {
   const [userSearch, setUserSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [busyUserId, setBusyUserId] = useState<number | null>(null);
   const [resetPasswordForm, setResetPasswordForm] = useState<{ userId: number | null; password: string }>({ userId: null, password: "" });
-  const [editingEmailId, setEditingEmailId] = useState<number | null>(null);
-  const [editingEmailValue, setEditingEmailValue] = useState("");
-  const [createForm, setCreateForm] = useState({ username: "", password: "", email: "", role: "Viewer", is_active: true });
+  const [createForm, setCreateForm] = useState(EMPTY_USER);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
 
   const confirmAction = useConfirm();
   const toast = useToast();
   const rolesQuery = useApiQuery(() => api.getRolePermissions(accessToken), [accessToken]);
   const customRoles = Object.keys(rolesQuery.data?.roles ?? {}).filter((r) => !BUILT_IN_ROLES.includes(r)).sort();
 
-  async function updateUser(userId: number, payload: { role?: string; is_active?: boolean; email?: string | null; avatar_data?: string | null }) {
+  const assignableRoles = [...(canManageSuperAdmins ? BUILT_IN_ROLES : BUILT_IN_ROLES.filter((r) => r !== "SuperAdmin")), ...customRoles];
+  const selected = users.find((u) => u.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (selectedId !== null && window.matchMedia("(max-width: 1199px)").matches) sideRef.current?.scrollIntoView({ block: "start" });
+  }, [selectedId]);
+
+  function closeDetails() {
+    tableRef.current?.querySelector<HTMLElement>(`[data-user-id="${selectedId}"]`)?.focus();
+    setSelectedId(null);
+  }
+
+  async function updateUser(userId: number, payload: UserPatch) {
     setBusyUserId(userId);
     onError(null); onSuccess(null);
     try {
       const updated = await api.updateUser(accessToken, userId, payload);
       setUsers((current) => (current ?? []).map((u) => (u.id === updated.id ? updated : u)));
       onSuccess(`Updated ${updated.username}`);
+      return updated;
     } catch (err) {
       onError(err instanceof Error ? err.message : "Unable to update user");
+      return null;
     } finally { setBusyUserId(null); }
+  }
+
+  async function saveUser(user: User, patch: UserPatch) {
+    if (patch.is_active === false) {
+      const confirmed = await confirmAction({
+        title: "Disable account",
+        message: `Disable ${user.username}? They will not be able to sign in until you enable the account again.`,
+        confirmLabel: "Disable account",
+      });
+      if (!confirmed) return null;
+    }
+    return updateUser(user.id, patch);
   }
 
   function handleAdminAvatarUpload(userId: number, file: File) {
@@ -67,14 +100,6 @@ export function UsersTab({
     const reader = new FileReader();
     reader.onload = (e) => { void updateUser(userId, { avatar_data: e.target?.result as string }); };
     reader.readAsDataURL(file);
-  }
-
-  async function saveEmail(userId: number, email: string) {
-    setEditingEmailId(null);
-    const value = email.trim() || null;
-    const user = users.find((u) => u.id === userId);
-    if (value === (user?.email ?? null)) return;
-    await updateUser(userId, { email: value });
   }
 
   async function resetPassword(event: FormEvent) {
@@ -146,23 +171,35 @@ export function UsersTab({
     } finally { setBusyUserId(null); }
   }
 
+  function closeCreate() {
+    setCreateOpen(false);
+    setCreateForm(EMPTY_USER);
+    setCreateError(null);
+  }
+
   async function createUser(event: FormEvent) {
     event.preventDefault();
+    if (createBusy) return;
     onError(null); onSuccess(null);
+    setCreateError(null);
+    setCreateBusy(true);
     try {
       const created = await api.createUser(accessToken, createForm);
       setUsers((current) => [...(current ?? []), created].sort((a, b) => a.username.localeCompare(b.username)));
-      setCreateForm({ username: "", password: "", email: "", role: "Viewer", is_active: true });
+      closeCreate();
       onSuccess(`Created ${created.username}`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Unable to create user");
-    }
+      setCreateError(err instanceof Error ? err.message : "Unable to create user");
+    } finally { setCreateBusy(false); }
   }
 
-  const filteredUsers = useMemo(
-    () => users.filter((u) => !userSearch || u.username.toLowerCase().includes(userSearch.toLowerCase())),
-    [users, userSearch],
-  );
+  const filteredUsers = useMemo(() => {
+    const term = userSearch.trim().toLowerCase();
+    return users.filter((u) =>
+      (!term || u.username.toLowerCase().includes(term) || (u.email ?? "").toLowerCase().includes(term))
+      && (!roleFilter || u.role === roleFilter)
+      && (!statusFilter || (statusFilter === "active") === u.is_active));
+  }, [users, userSearch, roleFilter, statusFilter]);
 
   const twoFactor = users.filter((u) => u.totp_enabled).length;
   const ssoOnly = users.filter((u) => !u.totp_enabled && u.auth_source === "oidc").length;
@@ -192,172 +229,118 @@ export function UsersTab({
           <DashStat accent="amber" className="nm-motion-item" icon={<Lock size={20} />} label="Password only" value={<CountUp value={passwordOnly} />} sub="No 2FA or SSO" />
         </div>
       </div>
-      <div className="nm-console nm-console--even">
+      <div className="nm-console admin-users-console">
         <div className="nm-console-main">
-      <AdminTaskPanel title="Add User" icon={<IconUsers size={18} />} className="nm-fill">
-            <form className="tool-form admin-create-form" onSubmit={createUser}>
-              <div className="tool-form-grid">
-                <label>Username <input required minLength={3} maxLength={80} value={createForm.username} onChange={(e) => setCreateForm((c) => ({ ...c, username: e.target.value }))} /></label>
-                <label>Password <input required minLength={12} type="password" value={createForm.password} onChange={(e) => setCreateForm((c) => ({ ...c, password: e.target.value }))} /></label>
+          <section className="panel admin-panel nm-app-panel nm-motion-item" aria-label="Users">
+            <div className="admin-panel-header nm-app-panel-header admin-toolbar-header">
+              <h2 className="admin-section-title"><IconUsers size={16} />Users
+                <span className="admin-task-count">{filteredUsers.length === users.length ? users.length : `${filteredUsers.length} of ${users.length}`}</span>
+              </h2>
+              <div className="admin-toolbar">
+                <div className="nm-search nm-search--toolbar">
+                  <Search size={14} className="nm-search-icon" aria-hidden="true" />
+                  <input className="nm-input" type="search" aria-label="Search users" placeholder="Search users…" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
+                </div>
+                <select className="nm-select" aria-label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                  <option value="">All roles</option>
+                  {[...new Set([...BUILT_IN_ROLES, ...customRoles, ...roleCounts.keys()])].map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <select className="nm-select" aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  <option value="">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="disabled">Disabled</option>
+                </select>
+                <button type="button" className="nm-btn nm-btn--icon" aria-label="Refresh users" title="Refresh" onClick={onReloadUsers}><RefreshCw size={14} /></button>
+                <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" onClick={() => setCreateOpen(true)}><Plus size={14} aria-hidden="true" />Add user</button>
               </div>
-              <div className="tool-form-grid">
-                <label>Email <input type="email" maxLength={254} placeholder="Optional — for password reset emails" value={createForm.email} onChange={(e) => setCreateForm((c) => ({ ...c, email: e.target.value }))} /></label>
-                <label>Role
-                  <select value={createForm.role} onChange={(e) => setCreateForm((c) => ({ ...c, role: e.target.value }))}>
-                    <option value="Viewer">Viewer</option>
-                    <option value="SecurityAnalyst">SecurityAnalyst</option>
-                    <option value="NetworkAdmin">NetworkAdmin</option>
-                    {canManageSuperAdmins && <option value="SuperAdmin">SuperAdmin</option>}
-                    {customRoles.map(r => (
-                      <option key={r} value={r}>{r}</option>
+            </div>
+            {usersLoading ? <TableSkeleton rows={7} columns={4} /> : (
+              <div className="nm-table-wrap">
+                <table className="nm-table nm-table--selectable admin-accounts-table" ref={tableRef}>
+                  <thead><tr><th>User</th><th>Role</th><th className="admin-accounts-signin">Sign-in</th><th>Status</th><th className="admin-accounts-open" aria-hidden="true" /></tr></thead>
+                  <tbody>
+                    {filteredUsers.map((row) => (
+                      <tr key={row.id} className={row.id === selectedId ? "is-selected" : undefined} onClick={() => setSelectedId(row.id)}>
+                        <td>
+                          <button type="button" className="admin-user-open" data-user-id={row.id} aria-pressed={row.id === selectedId}>
+                            <UserAvatar user={row} />
+                            <span className="admin-user-info"><strong>{row.username}</strong><small>{row.email || "No email"}</small></span>
+                          </button>
+                        </td>
+                        <td>{row.role}</td>
+                        <td className="admin-accounts-signin">
+                          <span className="admin-user-signin">
+                            {row.auth_source === "oidc" ? <span title={row.sso_issuer ?? undefined}>SSO</span> : "Password"}
+                            {row.totp_enabled && <span className="nm-pill nm-pill--online" title="Two-factor authentication is on">2FA</span>}
+                          </span>
+                        </td>
+                        <td><UserStatusPill user={row} /></td>
+                        <td className="admin-accounts-open"><ChevronRight size={16} aria-hidden="true" /></td>
+                      </tr>
                     ))}
-                  </select>
-                </label>
+                    {filteredUsers.length === 0 && <tr className="admin-table-empty"><td colSpan={5}>{users.length ? "No users match these filters." : "No users yet."}</td></tr>}
+                  </tbody>
+                </table>
               </div>
-              <label className="tool-form-inline-check"><input checked={createForm.is_active} type="checkbox" onChange={(e) => setCreateForm((c) => ({ ...c, is_active: e.target.checked }))} />Active on create</label>
-              <button type="submit" className="nm-btn nm-btn--primary">Create user</button>
-            </form>
-          </AdminTaskPanel>
+            )}
+          </section>
         </div>
-        <aside className="nm-console-side">
-          <AdminCard title="Users by Role" icon={<UsersIcon size={16} />} className="nm-fill">
-            <BarList viewId="admin.users.roles" label="Users per role" items={roleItems} empty="No users yet." />
-          </AdminCard>
+        <aside className="nm-console-side" ref={sideRef}>
+          {selected ? (
+            <UserDetailsPanel
+              key={selected.id}
+              user={selected}
+              roles={assignableRoles}
+              busy={busyUserId === selected.id}
+              readOnly={!canManageSuperAdmins && selected.role === "SuperAdmin"}
+              canResetTotp={canManageSuperAdmins}
+              canViewAudit={canViewAudit}
+              onSave={(patch) => saveUser(selected, patch)}
+              onPhoto={(file) => handleAdminAvatarUpload(selected.id, file)}
+              onResetPassword={() => setResetPasswordForm({ userId: selected.id, password: "" })}
+              onResetTotp={() => void resetTotp(selected.id)}
+              onUnlock={() => void unlockLogin(selected.id)}
+              onSignOut={() => void forceLogout(selected.id)}
+              onAudit={() => onShowUserAudit(selected.id)}
+              onClose={closeDetails}
+            />
+          ) : (
+            <AdminCard title="Users by Role" icon={<UsersIcon size={16} />}>
+              <BarList viewId="admin.users.roles" label="Users per role" items={roleItems} empty="No users yet." />
+            </AdminCard>
+          )}
         </aside>
       </div>
-      <section className="panel admin-panel nm-app-panel nm-motion-item" aria-label="Users">
-        <div className="admin-panel-header nm-app-panel-header">
-          <h2 className="admin-section-title"><IconUsers size={16} />Users</h2>
-          <button type="button" className="nm-btn" onClick={onReloadUsers}>Refresh</button>
-        </div>
-        <div className="admin-search nm-search">
-          <Search size={14} className="nm-search-icon" aria-hidden="true" />
-          <input className="nm-input" type="search" aria-label="Search users" placeholder="Search users…" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
-        </div>
-        {usersLoading ? <TableSkeleton rows={7} columns={4} /> : (
-          <div className={`admin-users-table admin-users-table--accounts${canManageSuperAdmins && users.some((u) => u.totp_enabled) ? " admin-users-table--wide-actions" : ""}`}>
-            <div className="admin-users-header">
-              <span>User</span>
-              <span className="admin-col-center">Role</span>
-              <span className="admin-col-center">Status</span>
-              <span className="admin-users-actions-heading">Actions</span>
+      {createOpen && (
+        <Modal title="Add user" titleIcon={<IconUsers size={18} />} onCancel={closeCreate}
+          footer={<ModalFooterActions onCancel={closeCreate} formId="add-user-form" primaryLabel="Add user" primaryDisabled={createBusy} />}>
+          <form id="add-user-form" className="modal-form" onSubmit={(event) => void createUser(event)}>
+            {createError && <div className="form-error" role="alert">{createError}</div>}
+            <div className="modal-form-row">
+              <label>Username<input required minLength={3} maxLength={80} autoComplete="off" value={createForm.username} onChange={(e) => setCreateForm((c) => ({ ...c, username: e.target.value }))} /></label>
+              <label>Password<input required minLength={12} type="password" autoComplete="new-password" placeholder="At least 12 characters" value={createForm.password} onChange={(e) => setCreateForm((c) => ({ ...c, password: e.target.value }))} /></label>
             </div>
-            {filteredUsers.map((row) => (
-              <div className={`admin-users-row${editingEmailId === row.id || resetPasswordForm.userId === row.id ? " admin-users-row--editing" : ""}`} key={row.id}>
-                <div className="admin-user-identity">
-                  <div className="admin-user-avatar-wrap">
-                    <label className={`admin-user-avatar admin-user-avatar--${row.role.toLowerCase()}`} title="Upload photo">
-                      {row.avatar_data
-                        ? <img src={row.avatar_data} alt={row.username} className="admin-avatar-img" />
-                        : <span className="admin-avatar-initials">{userInitials(row.username)}</span>
-                      }
-                      <span className="admin-avatar-overlay" aria-hidden="true">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                      </span>
-                      <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAdminAvatarUpload(row.id, f); e.target.value = ""; }} />
-                    </label>
-                    {row.avatar_data && (
-                      <button type="button" className="admin-avatar-clear" title="Remove photo" onClick={() => void updateUser(row.id, { avatar_data: null })}>×</button>
-                    )}
-                  </div>
-                  <div className="admin-user-info">
-                    <span className="admin-user-name">
-                      {row.username}
-                      {row.auth_source === "oidc" && (
-                        <span
-                          className="nm-pill nm-pill--sso"
-                          title={`Signs in with single sign-on${row.sso_issuer ? ` — ${row.sso_issuer}` : ""}${row.sso_last_login_at ? ` (last SSO login ${new Date(row.sso_last_login_at).toLocaleString()})` : ""}`}
-                        >
-                          SSO
-                        </span>
-                      )}
-                      {row.totp_enabled && <span className="nm-pill nm-pill--online" title="Two-factor authentication is on">2FA</span>}
-                    </span>
-                    {editingEmailId === row.id ? (
-                      <div className="admin-email-edit-row">
-                        <input
-                          className="admin-email-input"
-                          type="email"
-                          autoFocus
-                          maxLength={254}
-                          placeholder="Email address"
-                          value={editingEmailValue}
-                          onChange={(e) => setEditingEmailValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") { e.preventDefault(); void saveEmail(row.id, editingEmailValue); }
-                            if (e.key === "Escape") setEditingEmailId(null);
-                          }}
-                          onBlur={() => void saveEmail(row.id, editingEmailValue)}
-                        />
-                        <button type="button" className="admin-email-btn admin-email-btn--save" onMouseDown={(e) => { e.preventDefault(); void saveEmail(row.id, editingEmailValue); }}><Check size={11} /></button>
-                        <button type="button" className="admin-email-btn" onMouseDown={(e) => { e.preventDefault(); setEditingEmailId(null); }}><X size={11} /></button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="admin-email-display"
-                        onClick={() => { setEditingEmailId(row.id); setEditingEmailValue(row.email ?? ""); }}
-                      >
-                        {row.email
-                          ? <span className="admin-user-email">{row.email}</span>
-                          : <span className="admin-email-placeholder">Add email…</span>
-                        }
-                        <Pencil size={10} className="admin-email-pencil" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <select
-                    className={`admin-role-select admin-role-select--${row.role.toLowerCase()}`}
-                    value={row.role}
-                    disabled={busyUserId === row.id || (!canManageSuperAdmins && row.role === "SuperAdmin")}
-                    onChange={(e) => void updateUser(row.id, { role: e.target.value })}
-                  >
-                    {canManageSuperAdmins && <option value="SuperAdmin">SuperAdmin</option>}
-                    <option value="NetworkAdmin">NetworkAdmin</option>
-                    <option value="SecurityAnalyst">SecurityAnalyst</option>
-                    <option value="Viewer">Viewer</option>
-                    {customRoles.map(r => (
-                      <option key={r} value={r}>{r}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="admin-col-center">
-                  <label className="admin-status-toggle">
-                    <input type="checkbox" checked={row.is_active} disabled={busyUserId === row.id || (!canManageSuperAdmins && row.role === "SuperAdmin")} onChange={(e) => void updateUser(row.id, { is_active: e.target.checked })} />
-                    <span className={`nm-pill nm-pill--${row.is_active ? "online" : "offline"}`}>
-                      {row.is_active ? "Active" : "Disabled"}
-                    </span>
-                  </label>
-                </div>
-                <div className="admin-row-actions admin-user-row-actions">
-                  <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busyUserId === row.id || (!canManageSuperAdmins && row.role === "SuperAdmin")} onClick={() => setResetPasswordForm({ userId: row.id, password: "" })}>Reset PW</button>
-                  <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busyUserId === row.id || (!canManageSuperAdmins && row.role === "SuperAdmin")} onClick={() => void unlockLogin(row.id)}>Unlock</button>
-                  {canManageSuperAdmins && row.totp_enabled && <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busyUserId === row.id} onClick={() => void resetTotp(row.id)}>Reset 2FA</button>}
-                  <button type="button" className="nm-btn nm-btn--sm nm-btn--danger" disabled={busyUserId === row.id || (!canManageSuperAdmins && row.role === "SuperAdmin")} onClick={() => void forceLogout(row.id)}>Logout</button>
-                  {canViewAudit && <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" onClick={() => onShowUserAudit(row.id)}>Audit</button>}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {resetPasswordForm.userId !== null && (
-          <form className="tool-form admin-reset-form" onSubmit={resetPassword}>
-            <h3>Reset password — {users.find((u) => u.id === resetPasswordForm.userId)?.username}</h3>
-            <label>
-              New password (min 12 chars)
-              <input required minLength={12} type="password" value={resetPasswordForm.password} onChange={(e) => setResetPasswordForm((c) => ({ ...c, password: e.target.value }))} />
-            </label>
-            <div className="admin-reset-actions">
-              <button type="submit" className="nm-btn nm-btn--primary" disabled={busyUserId === resetPasswordForm.userId}>Save</button>
-              <button type="button" className="nm-btn" onClick={() => setResetPasswordForm({ userId: null, password: "" })}>Cancel</button>
+            <div className="modal-form-row">
+              <label>Email<input type="email" maxLength={254} placeholder="Optional, for password resets" value={createForm.email} onChange={(e) => setCreateForm((c) => ({ ...c, email: e.target.value }))} /></label>
+              <label>Role
+                <select value={createForm.role} onChange={(e) => setCreateForm((c) => ({ ...c, role: e.target.value }))}>
+                  {assignableRoles.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </label>
             </div>
+            <label className="checkbox-label"><input checked={createForm.is_active} type="checkbox" onChange={(e) => setCreateForm((c) => ({ ...c, is_active: e.target.checked }))} />Active straight away</label>
           </form>
-        )}
-
-      </section>
-
+        </Modal>
+      )}
+      {resetPasswordForm.userId !== null && (
+        <Modal size="sm" title={`Reset password for ${users.find((u) => u.id === resetPasswordForm.userId)?.username ?? "user"}`} titleIcon={<KeyRound size={18} />}
+          onCancel={() => setResetPasswordForm({ userId: null, password: "" })}
+          footer={<ModalFooterActions onCancel={() => setResetPasswordForm({ userId: null, password: "" })} formId="reset-password-form" primaryLabel="Reset password" />}>
+          <form id="reset-password-form" className="modal-form" onSubmit={(event) => void resetPassword(event)}>
+            <label>New password<input required minLength={12} type="password" autoComplete="new-password" placeholder="At least 12 characters" value={resetPasswordForm.password} onChange={(e) => setResetPasswordForm((c) => ({ ...c, password: e.target.value }))} /></label>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

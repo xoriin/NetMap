@@ -358,7 +358,7 @@ test("light Admin users table uses the shared column header and schedules the na
   await page.route("**/api/v1/audit/logs*", (route) => route.fulfill({ json: { total: 0, limit: 50, offset: 0, records: [] } }));
   await page.addInitScript(() => window.localStorage.setItem("netmap.theme", "light"));
   await page.goto("/admin#users");
-  const usersHeader = page.locator(".admin-users-header").first();
+  const usersHeader = page.getByRole("region", { name: "Users", exact: true }).locator("th").first();
   await expect(usersHeader).toHaveCSS("background-color", "rgb(238, 241, 244)");
   await expect(usersHeader).toHaveCSS("color", "rgb(59, 77, 96)");
   await page.goto("/admin#automation");
@@ -375,7 +375,8 @@ test("light buttons: danger is neutral with a red border and label, and readable
   await page.route("**/api/v1/auth/users", (route) => route.fulfill({ json: [{ ...mockUser, display_name: "Admin", avatar_data: null, auth_source: "local", entity_colors_enabled: true }] }));
   await page.addInitScript(() => window.localStorage.setItem("netmap.theme", "light"));
   await page.goto("/admin#users");
-  const danger = page.getByRole("button", { name: "Logout" }).first();
+  await page.getByRole("region", { name: "Users", exact: true }).locator("tbody tr").first().click();
+  const danger = page.getByRole("button", { name: "Disable account" });
   const palette = await danger.evaluate(el => {
     const context = document.createElement("canvas").getContext("2d")!;
     const rgb = (value: string) => { context.clearRect(0, 0, 1, 1); context.fillStyle = value; context.fillRect(0, 0, 1, 1); return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3); };
@@ -391,7 +392,7 @@ test("light buttons: danger is neutral with a red border and label, and readable
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   });
   expect(ratio).toBeGreaterThanOrEqual(4.5);
-  const secondary = page.getByRole("button", { name: "Reset PW" }).first();
+  const secondary = page.getByRole("button", { name: "Reset password" });
   await expect(secondary).toHaveCSS("background-color", "rgb(236, 238, 241)");
   await expect(secondary).toHaveCSS("border-top-color", "rgb(170, 179, 189)");
 });

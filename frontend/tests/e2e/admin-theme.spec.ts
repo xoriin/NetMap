@@ -173,8 +173,8 @@ for (const style of ["light", "slate", "zinc"] as const) {
       localStorage.setItem("netmap.dark_style", value === "zinc" ? "zinc" : "slate");
     }, style);
     const sections = [
-      ["system", 4], ["devices-icons", 4], ["cloud-providers", 2], ["users", 1],
-      ["groups", 4], ["credentials", 2], ["notifications", 2], ["alerts", 1],
+      ["system", 4], ["devices-icons", 4], ["cloud-providers", 2], ["users", 0],
+      ["groups", 4], ["credentials", 0], ["notifications", 2], ["alerts", 1],
       ["automation", 1], ["security", 4],
     ] as const;
     for (const [section, minimum] of sections) {
@@ -204,18 +204,6 @@ for (const style of ["light", "slate", "zinc"] as const) {
         const columns = await grid.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
         expect(columns).toBe(2);
       }
-      if (section === "users") {
-        const geometry = await page.locator(".admin-users-table--accounts").evaluate(node => {
-          const table = node.getBoundingClientRect();
-          const panel = node.closest("section")!.getBoundingClientRect();
-          const refresh = node.closest("section")!.querySelector("button")!.getBoundingClientRect();
-          const actions = node.querySelector(".admin-user-row-actions")!.getBoundingClientRect();
-          return { tableRight: table.right, panelRight: panel.right, refreshRight: refresh.right, actionsRight: actions.right };
-        });
-        expect(geometry.tableRight).toBeLessThanOrEqual(geometry.panelRight);
-        expect(geometry.refreshRight).toBeLessThanOrEqual(geometry.panelRight);
-        expect(geometry.actionsRight).toBeLessThanOrEqual(geometry.panelRight);
-      }
       if (section === "notifications") await expect(page.locator("iframe[title='Email branding preview']")).toBeVisible();
       await page.screenshot({ path: test.info().outputPath(`admin-${section}-${style}-desktop.png`), fullPage: true });
       await page.setViewportSize({ width: 620, height: 950 });
@@ -229,19 +217,6 @@ for (const style of ["light", "slate", "zinc"] as const) {
         expect(action.bottom).toBeLessThanOrEqual(action.headerBottom);
       }
       expect(await page.locator(".admin-purpose-content").evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-      if (section === "users") {
-        const table = page.locator(".admin-users-table--accounts");
-        const geometry = await table.evaluate(node => {
-          node.scrollLeft = node.scrollWidth;
-          const viewport = node.getBoundingClientRect();
-          const buttons = node.querySelectorAll(".admin-user-row-actions button");
-          const last = buttons[buttons.length - 1].getBoundingClientRect();
-          return { right: viewport.right, buttonRight: last.right, contentRight: node.closest(".admin-purpose-content")!.getBoundingClientRect().right, scrollable: node.scrollWidth > node.clientWidth };
-        });
-        expect(geometry.right).toBeLessThanOrEqual(geometry.contentRight);
-        expect(geometry.scrollable).toBe(true);
-        expect(geometry.buttonRight).toBeLessThanOrEqual(geometry.right);
-      }
       const widths = await panels.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
       expect(widths.every(width => width > 200)).toBe(true);
       await page.screenshot({ path: test.info().outputPath(`admin-${section}-${style}-narrow.png`), fullPage: true });
@@ -755,40 +730,6 @@ test("encrypted backup modal fits a narrow dark viewport", async ({ page }) => {
   await expect(dialog.getByLabel("Passphrase", { exact: true })).toBeFocused();
 });
 
-test("keeps Users actions evenly spaced on one right-aligned row", async ({ page }) => {
-  await setupAdminMocks(page);
-  await page.goto("/admin");
-  await page.getByLabel("Administration sections", { exact: true }).getByRole("link", { name: "Users", exact: true }).click();
-
-  const row = page.locator(".admin-users-table--accounts .admin-users-row").first();
-  const buttons = row.locator(".admin-user-row-actions").getByRole("button");
-  await expect(buttons).toHaveCount(4);
-
-  const geometry = await row.evaluate((rowNode) => {
-    const headingNode = rowNode.parentElement?.querySelector(".admin-users-actions-heading");
-    const actionNode = rowNode.querySelector(".admin-user-row-actions");
-    const buttonNodes = Array.from(actionNode?.querySelectorAll("button") ?? []);
-    const rowRect = rowNode.getBoundingClientRect();
-    const headingRect = headingNode?.getBoundingClientRect();
-    const actionRect = actionNode?.getBoundingClientRect();
-    const buttonRects = buttonNodes.map((button) => button.getBoundingClientRect());
-    return {
-      rowRight: rowRect.right,
-      headingRight: headingRect?.right ?? 0,
-      actionRight: actionRect?.right ?? 0,
-      buttonTops: buttonRects.map((rect) => rect.top),
-      buttonHeights: buttonRects.map((rect) => rect.height),
-      gaps: buttonRects.slice(1).map((rect, index) => rect.left - buttonRects[index].right),
-    };
-  });
-
-  expect(Math.abs(geometry.rowRight - geometry.actionRight - 12)).toBeLessThanOrEqual(1);
-  expect(Math.abs(geometry.headingRight - geometry.actionRight)).toBeLessThanOrEqual(1);
-  expect(Math.max(...geometry.buttonTops) - Math.min(...geometry.buttonTops)).toBeLessThanOrEqual(1);
-  expect(Math.max(...geometry.buttonHeights) - Math.min(...geometry.buttonHeights)).toBeLessThanOrEqual(1);
-  for (const gap of geometry.gaps) expect(Math.abs(gap - 6)).toBeLessThanOrEqual(1);
-});
-
 for (const theme of ["light", "dark"] as const) {
   test(`focused text fields show a muted indicator, not a coloured glow (${theme})`, async ({ page }) => {
     // Inputs used to take the full accent border plus a 3px --nm-accent-soft halo, which
@@ -909,20 +850,6 @@ for (const theme of ["light", "dark"] as const) {
         expect(iconBox.x - headerBox.x).toBeGreaterThanOrEqual(14);
       }
 
-      if (tabName === "SNMP Profiles") {
-        const form = page.locator(".admin-tab-content .admin-create-form");
-        await expect(form).toBeVisible();
-        const usesCanonicalShell = await form.evaluate((element) => {
-          const probe = document.createElement("span");
-          probe.style.background = document.body.classList.contains("theme-dark") ? "var(--nm-module-body-bg)" : "var(--nm-popup-section-bg)";
-          element.appendChild(probe);
-          const expected = getComputedStyle(probe).backgroundColor;
-          probe.remove();
-          return getComputedStyle(element.closest("[data-admin-task]")!).backgroundColor === expected;
-        });
-        expect(usesCanonicalShell).toBe(true);
-      }
-
       if (tabName === "Automation" || tabName === "Security") {
         const panels = page.locator(".admin-tab-content > :is(.nm-bento, .nm-console, .nm-app-panel)");
         const panelCount = await panels.count();
@@ -1020,7 +947,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.route("**/api/v1/auth/users/7/totp", async (route) => { reset = route.request().method() === "DELETE"; await route.fulfill({ status: 204, body: "" }); });
     await page.goto("/admin");
     await page.getByLabel("Administration sections", { exact: true }).getByRole("link", { name: "Users", exact: true }).click();
-    const row = page.locator(".admin-users-row", { hasText: "bob" });
+    const row = page.getByRole("region", { name: "Users", exact: true }).locator("tbody tr", { hasText: "bob" });
     const pill = row.getByText("2FA", { exact: true });
     await expect(pill).toBeVisible();
     const pillStyle = await pill.evaluate((node, light) => {
@@ -1029,18 +956,19 @@ for (const theme of ["light", "dark"] as const) {
       probe.style.color = light ? "color-mix(in srgb, var(--nm-success) 65%, var(--nm-text))" : "var(--nm-success)";
       const success = getComputedStyle(probe).color;
       probe.remove();
-      return { color: getComputedStyle(node).color, success, display: getComputedStyle(node).display };
+      return { color: getComputedStyle(node).color, success };
     }, theme === "light");
     expect(pillStyle.color).toBe(pillStyle.success);
-    expect(pillStyle.display).toBe("inline-flex");
-    await row.getByRole("button", { name: "Reset 2FA" }).click();
+    await row.click();
+    const details = page.getByRole("region", { name: "User details", exact: true });
+    await details.getByRole("button", { name: "Reset 2FA" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Reset 2FA" }).click();
     await expect.poll(() => reset).toBe(true);
     await expect(row.getByText("2FA", { exact: true })).toHaveCount(0);
-    await expect(row.getByRole("button", { name: "Reset 2FA" })).toHaveCount(0);
+    await expect(details.getByRole("button", { name: "Reset 2FA" })).toHaveCount(0);
   });
 
-  test(`Reset PW closes at once and reports the email result in a toast in ${theme} mode`, async ({ page }) => {
+  test(`Reset password closes at once and reports the email result in a toast in ${theme} mode`, async ({ page }) => {
     await setupAdminMocks(page);
     await page.addInitScript((selectedTheme) => window.localStorage.setItem("netmap.theme", selectedTheme), theme);
     await page.route("**/api/v1/auth/users", (route) => route.fulfill({ json: [{ ...mockUser, id: 7, username: "bob", role: "Viewer", display_name: null, avatar_data: null, auth_source: "local" }] }));
@@ -1052,44 +980,17 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/admin");
     await page.getByLabel("Administration sections", { exact: true }).getByRole("link", { name: "Users", exact: true }).click();
-    await page.locator(".admin-users-row", { hasText: "bob" }).getByRole("button", { name: "Reset PW" }).click();
-    const form = page.locator(".admin-reset-form");
-    await form.locator("input[type=password]").fill("a-long-new-password");
-    await form.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("region", { name: "Users", exact: true }).locator("tbody tr", { hasText: "bob" }).click();
+    await page.getByRole("button", { name: "Reset password" }).click();
+    const form = page.getByRole("dialog", { name: "Reset password for bob" });
+    await form.getByLabel("New password").fill("a-long-new-password");
+    await form.getByRole("button", { name: "Reset password" }).click();
     await expect(form).toHaveCount(0);
     await expect(page.locator(".nm-toast--info", { hasText: "Resetting password for bob" })).toBeVisible();
     release();
     await expect(page.locator(".nm-toast--error", { hasText: "Password reset for bob, but the email failed" })).toBeVisible();
   });
 
-  test(`Reset 2FA fits the Users actions column without covering the status in ${theme} mode`, async ({ page }) => {
-    await setupAdminMocks(page);
-    await page.addInitScript((selectedTheme) => window.localStorage.setItem("netmap.theme", selectedTheme), theme);
-    await page.route("**/api/v1/auth/users", (route) => route.fulfill({ json: [
-      { ...mockUser, id: 7, username: "bob", role: "Viewer", display_name: null, avatar_data: null, auth_source: "oidc", totp_enabled: true },
-      { ...mockUser, id: 8, username: "carol", role: "Viewer", display_name: null, avatar_data: null, auth_source: "local", totp_enabled: false },
-    ] }));
-    await page.goto("/admin");
-    await page.getByLabel("Administration sections", { exact: true }).getByRole("link", { name: "Users", exact: true }).click();
-    for (const name of ["bob", "carol"]) {
-      const row = page.locator(".admin-users-row", { hasText: name });
-      const geometry = await row.evaluate((rowNode) => {
-        const status = rowNode.querySelector(".admin-status-toggle .nm-pill")!.getBoundingClientRect();
-        const actions = rowNode.querySelector(".admin-user-row-actions")!;
-        const first = actions.querySelector("button")!.getBoundingClientRect();
-        const heading = rowNode.parentElement!.querySelector(".admin-users-actions-heading")!.getBoundingClientRect();
-        return { statusRight: status.right, firstLeft: first.left, actionsRight: actions.getBoundingClientRect().right, headingRight: heading.right };
-      });
-      expect(geometry.firstLeft).toBeGreaterThanOrEqual(geometry.statusRight + 6);
-      expect(Math.abs(geometry.actionsRight - geometry.headingRight)).toBeLessThanOrEqual(1);
-    }
-    const bob = page.locator(".admin-users-row", { hasText: "bob" });
-    const pillGap = await bob.evaluate((rowNode) => {
-      const [sso, totp] = Array.from(rowNode.querySelectorAll(".admin-user-name .nm-pill")).map((n) => n.getBoundingClientRect());
-      return totp.left - sso.right;
-    });
-    expect(pillGap).toBeGreaterThanOrEqual(4);
-  });
 }
 
 test("API keys stay masked after creation and clearly warn about one-time display", async ({ page }) => {
