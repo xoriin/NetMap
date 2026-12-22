@@ -15,7 +15,7 @@ import {
 } from "./inventoryNavigation";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
-import { Search, Star, ChevronDown, PieChart, SlidersHorizontal } from "lucide-react";
+import { Search, Star, ChevronDown, PieChart, Plus, SlidersHorizontal } from "lucide-react";
 import { IconServer, IconWifi, IconWifiOff, IconTopologyRing } from "@tabler/icons-react";
 import {
   api,
@@ -906,8 +906,8 @@ export function InventoryWorkspace({
                   </div>
                 </details>
                 <span className="inv-sep" />
-                <button type="button" className="nm-btn nm-btn--primary" onClick={() => setShowDeviceForm(true)}>
-                  + Device
+                <button type="button" className="nm-btn nm-btn--primary" aria-label="Add device" onClick={() => setShowDeviceForm(true)}>
+                  <Plus size={14} aria-hidden="true" />Device
                 </button>
                 <button type="button" className="nm-btn" onClick={() => setShowImportModal(true)}>
                   Import

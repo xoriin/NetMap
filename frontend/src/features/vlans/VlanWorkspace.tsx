@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import "./vlans.css";
-import { BarChart3, ChevronUp, ChevronDown, Cloud, Layers, Maximize2, Network, Search, Server } from "lucide-react";
+import { BarChart3, ChevronUp, ChevronDown, Cloud, Layers, Maximize2, Network, Plus, Search, Server } from "lucide-react";
 import { DashStat } from "../../components/DashStat";
 import { InsightPanel } from "../../components/InsightPanel";
 import { ColumnChart, CountUp } from "../../components/Charts";
@@ -455,7 +455,7 @@ export function VlanWorkspace({
                 <input className="nm-input" type="search" aria-label="Search groups and VLANs" placeholder="Search groups…" value={vlanSearch} onChange={(e) => setVlanSearch(e.target.value)} />
               </div>
             {canWrite && (
-              <button type="button" className="nm-btn nm-btn--primary" disabled={busy} onClick={() => openCreateForm()}>+ New group</button>
+              <button type="button" className="nm-btn nm-btn--primary" disabled={busy} onClick={() => openCreateForm()}><Plus size={14} aria-hidden="true" />New group</button>
             )}
             </div>
           </div>

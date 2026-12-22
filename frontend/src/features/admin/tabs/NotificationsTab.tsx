@@ -2,7 +2,7 @@ import { ChartPanel, ChartOptionsSlot } from "../../../components/ChartPanel";
 import { AdminTaskPanel } from "../AdminTaskPanel";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { IconCloud, IconPalette } from "@tabler/icons-react";
-import { Bell, CircleCheck, CirclePause, Send, Upload } from "lucide-react";
+import { Bell, CircleCheck, CirclePause, Plus, Send, Upload } from "lucide-react";
 import { api, type EmailBrandingSettings, type NotificationDelivery, type NotificationProfile } from "../../../api/client";
 import { useApiQuery } from "../../../hooks/useApiQuery";
 import { Modal } from "../../../components/Modal";
@@ -323,7 +323,7 @@ export function NotificationsTab({
                   className="nm-btn nm-btn--primary"
                   onClick={() => { setEditingProfileId(null); setProfileForm(emptyProfileForm); setShowProfileModal(true); }}
                 >
-                  + Add method
+                  <Plus size={14} aria-hidden="true" />Add method
                 </button>
                 <button type="button" className="nm-btn" disabled={profileBusy} onClick={() => { void profilesQuery.reload(); void deliveriesQuery.reload(); }}>
                   Refresh
@@ -333,7 +333,7 @@ export function NotificationsTab({
             <p className="tool-note">Reusable methods that alerts and reminders send to.</p>
             <div className="notif-methods-table">
               {notificationProfiles.length === 0 ? (
-                <p className="audit-empty">No notification methods configured yet. Click <strong>+ Add method</strong> to get started.</p>
+                <p className="audit-empty">No notification methods configured yet. Click <strong>Add method</strong> to get started.</p>
               ) : notificationProfiles.map((profile) => (
                 <div className="notif-method-row" key={profile.id}>
                   <div className="notif-method-info">

@@ -1,7 +1,7 @@
 import { AdminTaskPanel } from "../AdminTaskPanel";
 import { useMemo, useState } from "react";
 import { IconAlertCircle } from "@tabler/icons-react";
-import { CircleCheck, CirclePause, Clock, Layers, Send } from "lucide-react";
+import { CircleCheck, CirclePause, Clock, Layers, Plus, Send } from "lucide-react";
 import {
   api,
   type AlertRule, type AlertRulePayload, type AlertRuleEventType, type TopologyGraph, type PortTarget, type Monitor, type NotificationDelivery,
@@ -204,7 +204,7 @@ export function AlertsTab({
               setEditingAlertRule(null);
               setAlertForm(newRuleForm());
               setShowAlertForm(true);
-            }}>+ Add rule</button>
+            }}><Plus size={14} aria-hidden="true" />Add rule</button>
           </div>
         </div>
         <p className="tool-note">Rules run on the configured live ping interval in the background. Notifications are sent via the channels configured in the Notifications tab.</p>

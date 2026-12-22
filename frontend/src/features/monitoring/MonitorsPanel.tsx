@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Globe, Search, Star } from "lucide-react";
+import { Globe, Plus, Search, Star } from "lucide-react";
 import { IconGauge, IconPlugConnected, IconWifi, IconWifiOff } from "@tabler/icons-react";
 import { api, type HttpMethod, type Monitor, type MonitorCheckHistoryPoint, type MonitorPayload } from "../../api/client";
 import { DashStat } from "../../components/DashStat";
@@ -389,7 +389,7 @@ export function MonitorsPanel({
               onChange={(event) => setSearchQuery(event.target.value)}
             />
           </div>
-          {canWrite && <button type="button" className="nm-btn nm-btn--primary" onClick={openAddForm}>+ Add endpoint</button>}
+          {canWrite && <button type="button" className="nm-btn nm-btn--primary" onClick={openAddForm}><Plus size={14} aria-hidden="true" />Add endpoint</button>}
         </div>
       </div>
 

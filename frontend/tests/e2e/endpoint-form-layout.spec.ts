@@ -7,7 +7,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.addInitScript(value => { if (window === window.top) localStorage.setItem("netmap.theme", value); }, theme);
     await setupCoreMocks(page); await setupTopologyMocks(page, []); await setupMonitoringMocks(page, []);
     await page.goto("/monitoring#endpoints");
-    await page.getByRole("button", { name: "+ Add endpoint", exact: true }).click();
+    await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
     const modal = page.getByRole("dialog", { name: "Add endpoint" });
     await expect(modal).toBeVisible();
     await expect(modal.locator(".monitor-form-intro")).toHaveCount(0);

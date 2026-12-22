@@ -620,7 +620,7 @@ test("alert rule incident toggle defaults on for device offline and off for rtt"
   });
   await page.goto("/admin");
   await page.getByRole("link", { name: "Alerts", exact: true }).click();
-  await page.getByRole("button", { name: "+ Add rule" }).click();
+  await page.getByRole("button", { name: "Add rule" }).click();
   const incident = page.getByRole("checkbox", { name: /Open an incident on status pages/ });
   const checks = page.getByLabel("Consecutive breaching checks");
   await expect(incident).toBeChecked();

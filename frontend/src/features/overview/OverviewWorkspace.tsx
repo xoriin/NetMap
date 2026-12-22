@@ -2,7 +2,7 @@ import { useEndpointMonitors } from "../../hooks/useEndpointMonitors";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./overview.css";
-import { Plug, Search, Star, Timer } from "lucide-react";
+import { Plug, Plus, Search, Star, Timer } from "lucide-react";
 import {
   IconServer, IconWifi, IconWifiOff, IconMap, IconBolt,
   IconGauge, IconArrowRight, IconChartBar, IconDeviceDesktop, IconShieldCheck,
@@ -692,7 +692,7 @@ export function OverviewWorkspace({
                 <div className="dash-empty-desc">Add your first device to start mapping your network.</div>
                 {(canWrite || canManageDiscovery) ? (
                   <div className="dash-empty-actions">
-                    {canWrite && <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" disabled={busy} onClick={() => setShowDeviceForm(true)}>+ Device</button>}
+                    {canWrite && <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" disabled={busy} aria-label="Add device" onClick={() => setShowDeviceForm(true)}><Plus size={14} aria-hidden="true" />Device</button>}
                     {canManageDiscovery && <button type="button" className="nm-btn nm-btn--sm" disabled={busy} onClick={() => setShowScanModal(true)}>Scan</button>}
                   </div>
                 ) : (

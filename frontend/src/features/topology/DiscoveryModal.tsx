@@ -1,3 +1,4 @@
+import { Plus, X } from "lucide-react";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   ApiError,
@@ -390,10 +391,11 @@ export function DiscoveryModal({
             <button
               type="button"
               className="nm-btn nm-btn--sm"
-              title="Create a new VLAN / group"
+              title={showNewGroup ? "Cancel new group" : "Create a new VLAN / group"}
+              aria-label={showNewGroup ? "Cancel new group" : undefined}
               onClick={() => { setShowNewGroup((v) => !v); setNewGroupName(""); }}
             >
-              {showNewGroup ? "✕" : "+ New"}
+              {showNewGroup ? <X size={14} aria-hidden="true" /> : <><Plus size={14} aria-hidden="true" />New</>}
             </button>
           </div>
           {showNewGroup && (
@@ -422,10 +424,11 @@ export function DiscoveryModal({
             <button
               type="button"
               className="nm-btn nm-btn--sm"
-              title="Create a new location"
+              title={showNewSite ? "Cancel new location" : "Create a new location"}
+              aria-label={showNewSite ? "Cancel new location" : undefined}
               onClick={() => { setShowNewSite((v) => !v); setNewSiteName(""); }}
             >
-              {showNewSite ? "✕" : "+ New"}
+              {showNewSite ? <X size={14} aria-hidden="true" /> : <><Plus size={14} aria-hidden="true" />New</>}
             </button>
           </div>
           {showNewSite && (

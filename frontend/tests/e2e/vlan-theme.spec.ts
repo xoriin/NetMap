@@ -70,7 +70,7 @@ test("VLAN column resizing preserves full-width row surfaces and opens a canonic
   expect(rowWidth).toBeGreaterThanOrEqual(viewportWidth - 1);
   expect(headerWidth).toBeGreaterThanOrEqual(viewportWidth - 1);
 
-  await page.getByRole("button", { name: "+ New group" }).click();
+  await page.getByRole("button", { name: "New group" }).click();
   const dialog = page.getByRole("dialog", { name: "New group" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".vlan-modal-body")).toHaveCSS("background-image", "none");

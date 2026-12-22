@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, EyeOff, Eye, Layers3, Link2, Network, Route, Search } from "lucide-react";
+import { ChevronDown, EyeOff, Eye, Layers3, Link2, Network, Plus, Route, Search } from "lucide-react";
 import { IconWifi, IconWifiOff } from "@tabler/icons-react";
 import type { Device, Site } from "../../api/client";
 import type { GroupLayoutShape } from "../../utils/topology";
@@ -464,9 +464,9 @@ export function TopologyToolbar({
           </div>
           {(canWrite || canManageDiscovery) && (
             <>
-              {canWrite && <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" onClick={onAddDevice}>+ Device</button>}
+              {canWrite && <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" aria-label="Add device" onClick={onAddDevice}><Plus size={14} aria-hidden="true" />Device</button>}
               {canManageDiscovery && <button type="button" className="nm-btn nm-btn--sm" onClick={onScan}>Scan</button>}
-              {canWrite && <button type="button" className="nm-btn nm-btn--sm" disabled={totalDeviceCount < 2} onClick={onAddLink}>+ Link</button>}
+              {canWrite && <button type="button" className="nm-btn nm-btn--sm" disabled={totalDeviceCount < 2} aria-label="Add link" onClick={onAddLink}><Plus size={14} aria-hidden="true" />Link</button>}
               {canWrite && (
                 <button
                   type="button"

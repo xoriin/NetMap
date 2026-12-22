@@ -10,7 +10,7 @@ import {
   readIpamViewFromLocation,
   type IpamViewId,
 } from "./ipamNavigation";
-import { Network, Activity, X, ChevronUp, ChevronDown, Globe2 } from "lucide-react";
+import { Network, Activity, Plus, X, ChevronUp, ChevronDown, Globe2 } from "lucide-react";
 import {
   IconServer, IconWifi, IconWifiOff, IconMapPin, IconAlertCircle, IconArrowRight,
   IconTag, IconFingerprint, IconNote, IconUsers, IconDeviceLaptop, IconClock, IconCalendar,
@@ -696,7 +696,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
                   Import from VLANs
                 </button>
                 <button type="button" className="nm-btn nm-btn--primary" onClick={() => setShowSubnetForm(true)}>
-                  + Add subnet
+                  <Plus size={14} aria-hidden="true" />Add subnet
                 </button>
               </span>
             )}
@@ -834,7 +834,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
                 )}
                 {canWrite && (
                   <button type="button" className="nm-btn nm-btn--secondary" onClick={openNewReservation}>
-                    + Reserve IP
+                    <Plus size={14} aria-hidden="true" />Reserve IP
                   </button>
                 )}
                 <button type="button" className="dash-panel-link" onClick={() => setShowReservations((v) => !v)}>

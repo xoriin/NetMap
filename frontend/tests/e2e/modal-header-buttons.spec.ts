@@ -7,7 +7,7 @@ for (const theme of ["light", "dark"]) {
     await setupCoreMocks(page); await setupTopologyMocks(page); await setupInventoryMocks(page); await setupMonitoringMocks(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/monitoring#endpoints");
-    await page.getByRole("button", { name: "+ Add endpoint" }).click();
+    await page.getByRole("button", { name: "Add endpoint" }).click();
     const actions = page.locator(".modal-header-actions").first();
     const submit = await actions.getByRole("button", { name: "Add endpoint" }).boundingBox();
     const close = await actions.getByRole("button", { name: "Close" }).boundingBox();

@@ -108,7 +108,7 @@ for (const style of ["light", "slate", "zinc"] as const) {
       await page.setViewportSize({ width: 1600, height: 1000 });
       await page.goto(`/admin#${section}`);
       await expect(page.locator(".admin-tab-content .nm-app-panel").first()).toBeVisible();
-      if (section === "alerts") await page.getByRole("button", { name: "+ Add rule", exact: true }).click();
+      if (section === "alerts") await page.getByRole("button", { name: "Add rule", exact: true }).click();
       // Every rendered full-size chart must belong to a personal-view adapter, in every Admin tab.
       const ownership = await page.locator('.admin-layout :is(.nm-donut-chart, .nm-column-chart, .nm-area-chart, .nm-stackbar-chart, .nm-bar-list)').evaluateAll(charts => charts.every(chart => chart.closest('[data-chart-id]')));
       expect(ownership).toBe(true);
@@ -180,7 +180,7 @@ for (const style of ["light", "slate", "zinc"] as const) {
     for (const [section, minimum] of sections) {
       await page.setViewportSize({ width: 1600, height: 1100 });
       await page.goto(`/admin#${section}`);
-      if (section === "alerts") await page.getByRole("button", { name: "+ Add rule", exact: true }).click();
+      if (section === "alerts") await page.getByRole("button", { name: "Add rule", exact: true }).click();
       const panels = page.locator("[data-admin-task]");
       await expect.poll(() => panels.count(), { message: section }).toBeGreaterThanOrEqual(minimum);
       for (const panel of await panels.all()) {
@@ -1331,7 +1331,7 @@ for (const theme of ["light", "dark"] as const) {
     const admin = await read(page.locator(".email-branding-colour input[type='color']"));
 
     await page.goto("/locations");
-    await page.getByRole("button", { name: "+ New location" }).click();
+    await page.getByRole("button", { name: "New location" }).click();
     const locations = await read(page.getByRole("dialog", { name: "New location" }).getByLabel("Location colour"));
 
     await page.goto("/monitoring");
@@ -1477,7 +1477,7 @@ for (const style of ["slate", "zinc"] as const) {
     await page.getByLabel("Source IP").focus();
     await expect(page.getByLabel("Source IP")).toHaveCSS("background-color", inputColour);
     await page.goto("/overview");
-    await page.getByRole("button", { name: "+ Device", exact: true }).first().click();
+    await page.getByRole("button", { name: "Add device", exact: true }).first().click();
     await expect(page.locator(".modal textarea").first()).toHaveCSS("background-color", textareaColour);
     await expect(page.locator('.modal input:not([type="checkbox"]):not([type="color"]):visible').first()).toHaveCSS("background-color", inputColour);
   });

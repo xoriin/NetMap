@@ -1,7 +1,7 @@
 import { AdminTaskPanel } from "../AdminTaskPanel";
 import { useEffect, useState } from "react";
 import { IconShieldCheck } from "@tabler/icons-react";
-import { KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { KeyRound, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { api, type User } from "../../../api/client";
 import { DashStat } from "../../../components/DashStat";
 import { BarList, CountUp } from "../../../components/Charts";
@@ -122,7 +122,7 @@ export function GroupsTab({
           <h2 className="admin-section-title"><IconShieldCheck size={16} />Role Permissions</h2>
           <div className="admin-panel-actions">
             <button type="button" className="nm-btn" onClick={() => { setShowNewGroupForm((v) => !v); setNewGroupName(""); }}>
-              {showNewGroupForm ? "Cancel" : "+ New group"}
+              {showNewGroupForm ? "Cancel" : <><Plus size={14} aria-hidden="true" />New group</>}
             </button>
             <button type="button" className="nm-btn nm-btn--primary" disabled={groupsBusy} onClick={() => void saveRolePermissions()}>
               {groupsBusy ? "Saving…" : "Save changes"}

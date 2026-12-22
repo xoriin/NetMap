@@ -129,7 +129,7 @@ test.describe("Reserved IP allocation", () => {
       await route.fulfill({ json: mockDevice({ id: 50, hostname: "printer", ip_address: "192.168.1.50" }) });
     });
     await page.goto("/inventory");
-    await page.getByRole("button", { name: "+ Device" }).click();
+    await page.getByRole("button", { name: "Add device" }).click();
     const deviceDialog = page.getByRole("dialog", { name: "Add device" });
     await deviceDialog.getByLabel("Hostname").fill("printer");
     await deviceDialog.getByLabel("IP address").fill("192.168.1.50");

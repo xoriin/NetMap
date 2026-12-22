@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, type FormEvent, type KeyboardEvent } from "r
 import "./locations.css";
 import { useApiQuery, useApiMutation } from "../../hooks/useApiQuery";
 import { useSortableData } from "../../hooks/useSortableData";
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { IconMapPin, IconServer, IconDeviceDesktop, IconBolt } from "@tabler/icons-react";
 import { api, type Site, type TopologyGraph } from "../../api/client";
 import { blankToNull } from "../../utils/format";
@@ -289,7 +289,7 @@ export function LocationsWorkspace({
               <input className="nm-input" type="search" aria-label="Search locations" placeholder="Search locations…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             {canWrite && (
-              <button type="button" className="nm-btn nm-btn--primary" disabled={busy} onClick={openCreateForm}>+ New location</button>
+              <button type="button" className="nm-btn nm-btn--primary" disabled={busy} onClick={openCreateForm}><Plus size={14} aria-hidden="true" />New location</button>
             )}
           </div>
         </div>
