@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
+import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, LayoutDashboard, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
 import { IconWifi, IconWifiOff } from "@tabler/icons-react";
 import type { Device, Site } from "../../api/client";
 import type { GroupLayoutShape } from "../../utils/topology";
@@ -110,14 +110,18 @@ function DeviceSearch({ devices, onLocate }: { devices: Device[]; onLocate: (dev
 export function TopologyCanvasControls({
   devices,
   pathMode,
+  canArrangeGroups,
   onFit,
+  onArrangeGroups,
   onLocateDevice,
   onTogglePathMode,
   onOpenLayouts,
 }: {
   devices: Device[];
   pathMode: boolean;
+  canArrangeGroups: boolean;
   onFit: () => void;
+  onArrangeGroups: () => void;
   onLocateDevice: (deviceId: number) => void;
   onTogglePathMode: () => void;
   onOpenLayouts: () => void;
@@ -131,6 +135,17 @@ export function TopologyCanvasControls({
           Fit
         </button>
       )}
+      <button
+        type="button"
+        className="nm-btn nm-btn--sm nm-btn--secondary topology-canvas-control"
+        aria-label="Arrange groups"
+        title="Lay the groups out neatly, with linked groups close together"
+        disabled={!canArrangeGroups}
+        onClick={onArrangeGroups}
+      >
+        <LayoutDashboard size={14} aria-hidden="true" />
+        <span className="topology-canvas-control-label">Arrange groups</span>
+      </button>
       <DeviceSearch devices={devices} onLocate={onLocateDevice} />
       <button
         type="button"
@@ -376,6 +391,7 @@ export function TopologyToolbar({
               type="button"
               className="nm-btn nm-btn--sm"
               disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}
+              title="Line up the devices inside this group"
               onClick={onAutoArrange}
             >
               Auto-arrange

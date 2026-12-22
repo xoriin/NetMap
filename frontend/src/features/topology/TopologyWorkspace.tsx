@@ -23,6 +23,7 @@ import { compareGroupLabels, devicesByHierarchy } from "../../utils/sort";
 import { deviceLabel, statusColor } from "../../utils/format";
 import { isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceIconUrl, deviceIconPath, resolveDeviceIcon } from "../../icons";
+import { arrangeTopologyGroups } from "../../utils/groupArrange";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
 import { DeviceForm } from "../devices/DeviceForm";
 import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
@@ -195,6 +196,7 @@ export function TopologyWorkspace({
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
   const [removedLinks, setRemovedLinks] = useState<Relationship[] | null>(null);
+  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number } } | null>(null);
   const [minimapNodes, setMinimapNodes] = useState<MiniMapNode[]>([]);
   const [minimapExtent, setMinimapExtent] = useState<MiniMapExtent | null>(null);
   const deviceTapRef = useRef<(deviceId: number, point: ScreenPoint | null) => void>(() => {});
@@ -606,6 +608,7 @@ export function TopologyWorkspace({
   };
 
   serverSaveLayoutRef.current = (positions: Record<string, { x: number; y: number }>, immediate = false) => {
+    if (immediate) setArrangeUndo(null);
     if (!accessToken || !layoutInitialLoadDoneRef.current) return;
     if (layoutSaveTimerRef.current) clearTimeout(layoutSaveTimerRef.current);
     const token = accessToken;
@@ -1427,7 +1430,7 @@ export function TopologyWorkspace({
     }
     knownGroupIdsRef.current = currentGroupIds;
     if (fitOnNextRenderRef.current || !hadVisibleElements) {
-      cy.fit(undefined, 36);
+      fitClearOfControls(cy);
       fitOnNextRenderRef.current = false;
     }
   }, [activeIconPackId, iconsRevision, filteredGraph, groupDisplayPrefs, groupMetaByName, layoutRevision, liveStatusByDeviceId, showGroupZones, theme, userId]);
@@ -1761,7 +1764,47 @@ export function TopologyWorkspace({
     if (!cy) {
       return;
     }
-    cy.fit(undefined, 36);
+    fitClearOfControls(cy);
+  }
+
+  function applyPositions(positions: Record<string, { x: number; y: number }>) {
+    layoutPositionsRef.current = sanitizeTopologyLayoutPositions(positions);
+    window.localStorage.setItem(savedTopologyLayoutKey(userId), JSON.stringify(layoutPositionsRef.current));
+    writeSavedTopologyLayoutMeta(userId, { savedAt: Date.now() });
+    cyRef.current?.batch(() => {
+      cyRef.current?.$("node.device").forEach((node) => {
+        const position = layoutPositionsRef.current[node.id()];
+        if (position) node.position({ ...position });
+      });
+    });
+    serverSaveLayoutRef.current(layoutPositionsRef.current, true);
+    refreshOverlayNodes();
+  }
+
+  function arrangeGroups() {
+    const cy = cyRef.current;
+    if (!cy || visibleGroupNames.length < 2) return;
+    persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
+    const before = layoutPositionsRef.current;
+    const moved = arrangeTopologyGroups({
+      devices: liveGraph.devices,
+      visibleDeviceIds: new Set(filteredGraph.devices.map((device) => device.id)),
+      relationships: filteredGraph.relationships,
+      positions: before,
+      hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
+      aspect: mapArea(cy).width / mapArea(cy).height,
+    });
+    const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() } };
+    applyPositions(moved);
+    fitClearOfControls(cy);
+    setArrangeUndo(undo);
+  }
+
+  function undoArrangeGroups() {
+    if (!arrangeUndo) return;
+    applyPositions(arrangeUndo.positions);
+    cyRef.current?.viewport({ zoom: arrangeUndo.zoom, pan: arrangeUndo.pan });
+    setArrangeUndo(null);
   }
 
   function resetLayout() {
@@ -2043,6 +2086,7 @@ export function TopologyWorkspace({
   }
 
   function reflowGridGroup() {
+    setArrangeUndo(null);
     const cy = cyRef.current;
     const gId = groupId(selectedGroupForDisplay);
     const nextPositions = { ...layoutPositionsRef.current };
@@ -2141,7 +2185,9 @@ export function TopologyWorkspace({
           <TopologyCanvasControls
             devices={filteredGraph.devices}
             pathMode={pathMode}
+            canArrangeGroups={visibleGroupNames.length > 1}
             onFit={fitTopology}
+            onArrangeGroups={arrangeGroups}
             onLocateDevice={locateDevice}
             onTogglePathMode={togglePathMode}
             onOpenLayouts={() => setShowLayoutsModal(true)}
@@ -2273,6 +2319,13 @@ export function TopologyWorkspace({
               onMore={openQuickLinkEditor}
               onClose={closeQuickLink}
             />
+          )}
+          {arrangeUndo && !linkMode && !pathMode && !removedLinks && (
+            <div className="topo-pathbar" role="status">
+              <span>Groups arranged</span>
+              <button type="button" className="nm-btn nm-btn--sm" onClick={undoArrangeGroups}>Undo</button>
+              <button type="button" className="nm-btn nm-btn--sm nm-btn--ghost" onClick={() => setArrangeUndo(null)}>Dismiss</button>
+            </div>
           )}
           {removedLinks && bulkSelectedIds.length < 2 && (
             <div className="topo-pathbar" role="status">
@@ -2424,6 +2477,36 @@ export function TopologyWorkspace({
       )}
     </section>
   );
+}
+
+const MAP_MARGIN = 36;
+
+/** The part of the canvas below the floating map controls and counters. */
+function mapArea(cy: Core) {
+  const surface = cy.container()?.parentElement;
+  const surfaceTop = surface?.getBoundingClientRect().top ?? 0;
+  const bottoms = [...(surface?.querySelectorAll(".topology-canvas-controls, .topo-entity-actions") ?? [])]
+    .map((element) => element.getBoundingClientRect().bottom - surfaceTop);
+  const top = Math.max(0, ...bottoms) + 14;
+  return {
+    top,
+    width: Math.max(120, cy.width() - MAP_MARGIN * 2),
+    height: Math.max(120, cy.height() - top - MAP_MARGIN),
+  };
+}
+
+function fitClearOfControls(cy: Core) {
+  const bounds = cy.elements().boundingBox();
+  if (cy.elements().empty() || !(bounds.w > 0) || !(bounds.h > 0) || cy.width() === 0) return;
+  const area = mapArea(cy);
+  const zoom = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), area.width / bounds.w, area.height / bounds.h));
+  cy.viewport({
+    zoom,
+    pan: {
+      x: MAP_MARGIN + area.width / 2 - ((bounds.x1 + bounds.x2) / 2) * zoom,
+      y: area.top + area.height / 2 - ((bounds.y1 + bounds.y2) / 2) * zoom,
+    },
+  });
 }
 
 /** Shallow row comparison so unchanged overlay geometry does not re-render the overlay layer. */

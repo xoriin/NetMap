@@ -852,7 +852,7 @@ body.theme-dark .topology-overlay-label {
   color: var(--nm-text);
   z-index: 30;
 }
-.topo-pathbar { top: 12px; }
+.topo-pathbar { top: 64px; }
 .topo-bulkbar { bottom: 14px; }
 .topo-bulkbar select {
   height: var(--nm-control-sm);

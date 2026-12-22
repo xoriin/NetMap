@@ -576,6 +576,25 @@ body.theme-dark .topology-details-panel dd {
   white-space: nowrap;
 }
 
+@media (max-width: 1500px) {
+  .topology-content.details-open .topology-canvas-control-label { display: none; }
+}
+
+/* Counters drop below the map controls when both no longer fit on one line. */
+@media (max-width: 1160px) {
+  .topology-content .topo-entity-panel { top: 64px; }
+  .topology-content .topo-pathbar { top: 106px; }
+}
+
+@media (max-width: 1240px) {
+  .topology-content.details-open .topo-entity-panel { top: 64px; }
+  .topology-content.details-open .topo-pathbar { top: 106px; }
+}
+
+@media (min-width: 901px) and (max-width: 1240px) {
+  .topology-content.details-open .topology-canvas-control:not(:has(.topology-canvas-control-label)) svg { display: none; }
+}
+
 .topology-canvas-control.nm-btn--active {
   border-color: var(--nm-tab-active-border);
   background: var(--nm-tab-active-bg);
@@ -1096,6 +1115,8 @@ body.theme-dark .topology-overlay-label {
   .topology-toolbar--ribbon .topology-ribbon-label {
     display: inline;
   }
+
+  .topology-canvas-control-label { display: none; }
 
   .topology-toolbar--ribbon > .nm-btn[aria-pressed] {
     order: 1;
