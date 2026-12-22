@@ -384,6 +384,8 @@ export function DeviceDetails({
               <input
                 autoFocus
                 type="color"
+                className="nm-color-input"
+                aria-label="Device colour"
                 value={fieldDraft || "#3276b1"}
                 onChange={(e) => setFieldDraft(e.target.value)}
                 onBlur={() => { if (!committingRef.current) void commitField({ color: fieldDraft || null }); }}

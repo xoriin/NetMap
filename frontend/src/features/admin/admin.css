@@ -41,17 +41,6 @@
   flex: 0 0 auto;
 }
 
-.entity-colors-input {
-  flex: 0 0 auto;
-  width: 34px;
-  height: 26px;
-  padding: 2px;
-  border: 1px solid var(--nm-border);
-  border-radius: var(--nm-radius-sm);
-  background: transparent;
-  cursor: pointer;
-}
-
 .admin-user-name .nm-pill {
   margin-left: 6px;
   vertical-align: middle;

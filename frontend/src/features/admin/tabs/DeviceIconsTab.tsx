@@ -315,7 +315,7 @@ export function DeviceIconsTab({
                     <span className="device-icons-color">
                       <input
                         type="color"
-                        className="entity-colors-input"
+                        className="nm-color-input"
                         aria-label={`Colour for ${type.label || type.value}`}
                         disabled={busy === `color:${type.value}`}
                         value={resolveEntityColor(type.color, type.value)}

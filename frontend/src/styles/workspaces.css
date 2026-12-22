@@ -4165,16 +4165,6 @@ textarea.details-inline-input {
   gap: 6px;
 }
 
-.details-inline-color input[type="color"] {
-  width: 34px;
-  height: 26px;
-  border: 1px solid var(--nm-border-strong);
-  border-radius: 4px;
-  padding: 1px;
-  cursor: pointer;
-  background: none;
-}
-
 .details-inline-auto {
   font-size: 0.8em;
   padding: 3px 8px;

@@ -627,10 +627,6 @@ body.theme-dark .details-inline-input:focus {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--nm-accent) 18%, transparent);
 }
 
-body.theme-dark .details-inline-color input[type="color"] {
-  border-color: var(--nm-border-strong);
-}
-
 body.theme-dark .details-inline-auto {
   background: var(--nm-border);
   color: var(--nm-text-muted);

@@ -111,7 +111,7 @@ export function EntityColorsPanel({
               <span className="entity-colors-note">{automatic ? "automatic" : row.color}</span>
               <input
                 type="color"
-                className="entity-colors-input"
+                className="nm-color-input"
                 aria-label={`Colour for ${row.label}`}
                 disabled={busy === key}
                 value={resolveEntityColor(row.color, row.name)}
