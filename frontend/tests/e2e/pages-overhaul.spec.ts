@@ -73,7 +73,7 @@ test("Admin alerts chart deliveries per day and list recently triggered rules", 
   await expectSideColumn(page, "Alert rules", "Rules by Trigger");
 });
 
-test("Admin SNMP profiles show version tags, separate columns and edit in the side form", async ({ page }) => {
+test("Admin SNMP profiles show version tags, separate columns and edit in a popup", async ({ page }) => {
   await boot(page);
   const saved: unknown[] = [];
   await page.route("**/api/v1/tools/snmp/profiles**", async (route) => {
@@ -87,15 +87,14 @@ test("Admin SNMP profiles show version tags, separate columns and edit in the si
     ] });
   });
   await page.goto("/admin#credentials");
-  const row = page.locator(".admin-snmp-table .admin-users-row", { hasText: "Lab" });
-  await expect(row.locator(".notif-method-tag")).toHaveText("v2c");
-  await expect(row.locator(":scope > span")).toHaveText(["v2c", "1161", "5 s", "3"]);
+  const row = page.getByRole("region", { name: "SNMP Profiles", exact: true }).locator("tbody tr", { hasText: "Lab" });
+  await expect(row.locator("td")).toHaveText(["Lab", "SNMPv2c", "Community string", "1161", "5 s", "3", "EditDelete"]);
   await expect(page.locator(".dash-stat", { hasText: "SNMPv3" }).locator(".dash-stat-value")).toHaveText("1");
   await page.getByRole("button", { name: "Edit Core v3", exact: true }).click();
-  const form = page.getByRole("region", { name: "Edit Core v3", exact: true });
+  const form = page.getByRole("dialog", { name: "Edit Core v3", exact: true });
   await form.getByLabel("Name", { exact: true }).fill("Core v3 renamed");
   await form.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.locator(".admin-snmp-table")).toContainText("Core v3 renamed");
+  await expect(page.getByRole("region", { name: "SNMP Profiles", exact: true })).toContainText("Core v3 renamed");
   expect(saved).toEqual([{ name: "Core v3 renamed", version: "v3", port: 161, timeout_seconds: 2, retries: 1, username: "monitor", security_level: "authPriv", auth_protocol: "SHA-256", priv_protocol: "AES", context_name: null }]);
 });
 

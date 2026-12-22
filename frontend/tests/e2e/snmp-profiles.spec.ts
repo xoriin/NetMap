@@ -31,17 +31,45 @@ async function openProfiles(page: Page, rows: ReturnType<typeof profile>[] = [])
   await page.route("**/api/v1/tools/snmp/profiles**", (route) => route.fulfill({ json: rows }));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/admin#credentials");
-  await expect(page.getByRole("region", { name: "Add SNMP Profile", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "SNMP Profiles", exact: true })).toBeVisible();
 }
+
+const profileRow = (page: Page, name: string) => page.getByRole("region", { name: "SNMP Profiles", exact: true }).locator("tbody tr", { hasText: name });
+
+test("deleting a profile asks first", async ({ page }) => {
+  await openProfiles(page, [profile({ id: 2, name: "Lab", version: "v2c", port: 161, timeout_seconds: 5, retries: 3, has_community: true })]);
+  const deleted: string[] = [];
+  await page.route("**/api/v1/tools/snmp/profiles/2", (route) => { deleted.push(route.request().method()); return route.fulfill({ status: 204, body: "" }); });
+  await page.getByRole("button", { name: "Delete Lab", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(profileRow(page, "Lab")).toBeVisible();
+  expect(deleted).toEqual([]);
+  await page.getByRole("button", { name: "Delete Lab", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete profile" }).click();
+  await expect(profileRow(page, "Lab")).toHaveCount(0);
+  expect(deleted).toEqual(["DELETE"]);
+});
+
+test("a rejected profile keeps the form open and says why", async ({ page }) => {
+  await openProfiles(page);
+  await page.route("**/api/v1/tools/snmp/profiles**", (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 409, json: { detail: "A profile with that name already exists" } }) : route.fulfill({ json: [] }));
+  await page.getByRole("button", { name: "Add profile", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Add SNMP profile", exact: true });
+  await form.getByLabel("Name", { exact: true }).fill("Lab");
+  await form.getByLabel("Community", { exact: true }).fill("public");
+  await form.getByRole("button", { name: "Add profile", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText("already exists");
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Lab");
+});
 
 test("the profile list shows each profile's real version", async ({ page }) => {
   await openProfiles(page, [
     profile({ id: 1, name: "Core v3", version: "v3", port: 161, timeout_seconds: 2, retries: 1, username: "monitor", security_level: "authPriv", has_auth_key: true, has_priv_key: true }),
     profile({ id: 2, name: "Lab", version: "v2c", port: 1161, timeout_seconds: 5, retries: 3, has_community: true }),
   ]);
-  const table = page.locator(".admin-snmp-table");
-  await expect(table.locator(".admin-users-row", { hasText: "Core v3" }).locator(".notif-method-tag")).toHaveText("v3");
-  await expect(table.locator(".admin-users-row", { hasText: "Lab" }).locator(".notif-method-tag")).toHaveText("v2c");
+  await expect(profileRow(page, "Core v3")).toContainText("SNMPv3");
+  await expect(profileRow(page, "Lab")).toContainText("SNMPv2c");
   await expect(page.locator(".dash-stat", { hasText: "SNMPv3" }).locator(".dash-stat-value")).toHaveText("1");
   await expect(page.locator(".dash-stat", { hasText: "SNMPv2c" }).locator(".dash-stat-value")).toHaveText("1");
 });
@@ -68,7 +96,8 @@ test("creating a v3 authPriv profile sends only v3 fields", async ({ page }) => 
     }
     return route.fulfill({ json: [] });
   });
-  const form = page.getByRole("region", { name: "Add SNMP Profile", exact: true });
+  await page.getByRole("button", { name: "Add profile", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Add SNMP profile", exact: true });
   await form.getByLabel("Name", { exact: true }).fill("Edge switches");
   await form.getByRole("combobox", { name: "Version", exact: true }).selectOption("v3");
   await expect(form.getByLabel("Community", { exact: true })).toHaveCount(0);
@@ -79,8 +108,8 @@ test("creating a v3 authPriv profile sends only v3 fields", async ({ page }) => 
   await form.getByRole("combobox", { name: "Privacy protocol", exact: true }).selectOption("AES");
   await form.getByLabel("Privacy key", { exact: true }).fill("priv-secret-1");
   await form.getByLabel("Context name", { exact: true }).fill("nmc");
-  await form.getByRole("button", { name: "Create profile", exact: true }).click();
-  await expect(page.locator(".admin-snmp-table .admin-users-row", { hasText: "Edge switches" }).locator(".notif-method-tag")).toHaveText("v3");
+  await form.getByRole("button", { name: "Add profile", exact: true }).click();
+  await expect(profileRow(page, "Edge switches")).toContainText("SNMPv3");
   expect(created).toEqual([{
     name: "Edge switches",
     version: "v3",
@@ -109,14 +138,15 @@ test("creating a v2c profile omits v3 fields", async ({ page }) => {
     }
     return route.fulfill({ json: [] });
   });
-  const form = page.getByRole("region", { name: "Add SNMP Profile", exact: true });
+  await page.getByRole("button", { name: "Add profile", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Add SNMP profile", exact: true });
   await form.getByLabel("Name", { exact: true }).fill("Access points");
   await expect(form.getByRole("combobox", { name: "Version", exact: true })).toHaveValue("v2c");
   await form.getByLabel("Community", { exact: true }).fill("public");
   await expect(form.getByLabel("Username", { exact: true })).toHaveCount(0);
   await expect(form.getByLabel("Auth key", { exact: true })).toHaveCount(0);
-  await form.getByRole("button", { name: "Create profile", exact: true }).click();
-  await expect(page.locator(".admin-snmp-table .admin-users-row", { hasText: "Access points" }).locator(".notif-method-tag")).toHaveText("v2c");
+  await form.getByRole("button", { name: "Add profile", exact: true }).click();
+  await expect(profileRow(page, "Access points")).toContainText("SNMPv2c");
   expect(created).toEqual([{
     name: "Access points",
     version: "v2c",
@@ -157,7 +187,7 @@ test("editing a v3 profile leaves blank secrets out of the PATCH", async ({ page
     return route.fulfill({ json: [existing] });
   });
   await page.getByRole("button", { name: "Edit Core v3", exact: true }).click();
-  const form = page.getByRole("region", { name: "Edit Core v3", exact: true });
+  const form = page.getByRole("dialog", { name: "Edit Core v3", exact: true });
   await expect(form.getByLabel("Auth key", { exact: true })).toHaveAttribute("placeholder", "leave blank to keep");
   await expect(form.getByLabel("Privacy key", { exact: true })).toHaveAttribute("placeholder", "leave blank to keep");
   await expect(form.getByLabel("Auth key", { exact: true })).toHaveValue("");

@@ -1,9 +1,10 @@
-import { AdminTaskPanel } from "../AdminTaskPanel";
 import { useState, type FormEvent } from "react";
 import { IconServer } from "@tabler/icons-react";
-import { KeyRound, Layers, Lock, PieChart, Plug } from "lucide-react";
+import { KeyRound, Layers, Lock, PieChart, Plug, Plus, RefreshCw } from "lucide-react";
 import { DashStat } from "../../../components/DashStat";
 import { CountUp, DonutChart } from "../../../components/Charts";
+import { useConfirm } from "../../../components/ConfirmDialog";
+import { Modal, ModalFooterActions } from "../../../components/Modal";
 import { AdminCard } from "../AdminCard";
 import {
   ApiError,
@@ -45,6 +46,12 @@ function versionTag(version: string) {
 
 function isV3(version: string) {
   return versionTag(version) === "v3";
+}
+
+function securityLabel(profile: SnmpProfile) {
+  if (!isV3(profile.version)) return "Community string";
+  if (profile.security_level === "noAuthNoPriv") return "No authentication";
+  return profile.security_level === "authNoPriv" ? "Authenticated" : "Authenticated and encrypted";
 }
 
 function needsAuth(level: SnmpSecurityLevel) {
@@ -116,7 +123,10 @@ export function CredentialsTab({
 }) {
   const [snmpProfileForm, setSnmpProfileForm] = useState<ProfileForm>(emptyForm);
   const [editing, setEditing] = useState<SnmpProfile | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [mutationBusy, setMutationBusy] = useState(false);
+  const confirmAction = useConfirm();
 
   const snmpQuery = useApiQuery(() => api.listSnmpProfiles(accessToken), [accessToken]);
   const snmpProfiles = snmpQuery.data ?? [];
@@ -126,13 +136,16 @@ export function CredentialsTab({
     setSnmpProfileForm((current) => ({ ...current, [key]: value }));
   }
 
-  function resetForm() {
+  function closeForm() {
+    setFormOpen(false);
+    setFormError(null);
     setEditing(null);
     setSnmpProfileForm(emptyForm);
   }
 
   function editProfile(profile: SnmpProfile) {
     setEditing(profile);
+    setFormOpen(true);
     setSnmpProfileForm({
       name: profile.name,
       version: isV3(profile.version) ? "v3" : "v2c",
@@ -154,32 +167,38 @@ export function CredentialsTab({
     event.preventDefault();
     const built = buildSnmpProfilePayload(snmpProfileForm, editing);
     if ("error" in built) {
-      onError(built.error);
+      setFormError(built.error);
       return;
     }
     setMutationBusy(true);
+    setFormError(null);
     onError(null); onSuccess(null);
     try {
       const saved = editing
         ? await api.updateSnmpProfile(accessToken, editing.id, built.payload)
         : await api.createSnmpProfile(accessToken, built.payload);
       snmpQuery.setData((current) => [...(current ?? []).filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
-      resetForm();
+      closeForm();
       onSuccess(`SNMP profile "${saved.name}" ${editing ? "updated" : "created"}.`);
     } catch (err) {
-      onError(formErrorMessage(err, `Unable to ${editing ? "update" : "create"} SNMP profile`));
+      setFormError(formErrorMessage(err, `Unable to ${editing ? "update" : "create"} SNMP profile`));
     } finally {
       setMutationBusy(false);
     }
   }
 
   async function deleteSnmpProfile(profile: SnmpProfile) {
+    const confirmed = await confirmAction({
+      title: "Delete profile",
+      message: `Delete ${profile.name}? Devices and scans that use it will stop being read over SNMP until you give them another profile.`,
+      confirmLabel: "Delete profile",
+    });
+    if (!confirmed) return;
     setMutationBusy(true);
     onError(null); onSuccess(null);
     try {
       await api.deleteSnmpProfile(accessToken, profile.id);
       snmpQuery.setData((current) => (current ?? []).filter((item) => item.id !== profile.id));
-      if (editing?.id === profile.id) resetForm();
       onSuccess(`SNMP profile "${profile.name}" deleted.`);
     } catch (err) {
       onError(formErrorMessage(err, "Unable to delete SNMP profile"));
@@ -219,53 +238,49 @@ export function CredentialsTab({
             sub={topPort ? `${topPortCount} of ${snmpProfiles.length} profiles` : "No profiles yet"} />
         </div>
       </div>
-      <div className="nm-console">
-        <div className="nm-console-main">
-          <section className="panel admin-panel nm-app-panel nm-fill nm-motion-item" aria-label="SNMP Profiles">
-            <div className="admin-panel-header nm-app-panel-header">
-              <h2 className="admin-section-title"><IconServer size={16} />SNMP Profiles</h2>
-              <button type="button" className="nm-btn" disabled={snmpProfilesBusy} onClick={() => void snmpQuery.reload()}>
-                Refresh
-              </button>
-            </div>
-            <p className="tool-note">
-              Reusable credentials for probes, discovery ARP enrichment and router or L3-switch devices.
-            </p>
-            <AdminTaskPanel title="Profile Library" icon={<IconServer size={18} />}>
-              <div className="admin-users-table admin-snmp-table">
-                <div className="admin-users-header">
-                  <span>Profile</span>
-                  <span>Version</span>
-                  <span>Port</span>
-                  <span>Timeout</span>
-                  <span>Retries</span>
-                  <span className="admin-col-right">Actions</span>
-                </div>
-                {snmpProfiles.map((profile) => (
-                  <div className="admin-users-row" key={profile.id}>
-                    <div className="admin-user-identity">
-                      <span className="admin-user-name">{profile.name}</span>
-                    </div>
-                    <span><span className="notif-method-tag">{versionTag(profile.version)}</span></span>
-                    <span>{profile.port}</span>
-                    <span>{profile.timeout_seconds} s</span>
-                    <span>{profile.retries}</span>
-                    <div className="admin-row-actions">
-                      <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={snmpProfilesBusy} aria-pressed={editing?.id === profile.id}
+      <section className="panel admin-panel nm-app-panel nm-motion-item" aria-label="SNMP Profiles">
+        <div className="admin-panel-header nm-app-panel-header admin-toolbar-header">
+          <h2 className="admin-section-title"><IconServer size={16} />SNMP Profiles<span className="admin-task-count">{snmpProfiles.length}</span></h2>
+          <div className="admin-toolbar">
+            <button type="button" className="nm-btn nm-btn--icon" aria-label="Refresh SNMP profiles" title="Refresh" disabled={snmpProfilesBusy} onClick={() => void snmpQuery.reload()}><RefreshCw size={14} /></button>
+            <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" onClick={() => setFormOpen(true)}><Plus size={14} aria-hidden="true" />Add profile</button>
+          </div>
+        </div>
+        <div className="nm-table-wrap">
+          <table className="nm-table admin-snmp-table">
+            <thead><tr><th>Profile</th><th>Version</th><th className="admin-snmp-extra">Security</th><th>Port</th><th className="admin-snmp-extra">Timeout</th><th className="admin-snmp-extra">Retries</th><th className="admin-snmp-actions">Actions</th></tr></thead>
+            <tbody>
+              {snmpProfiles.map((profile) => (
+                <tr key={profile.id}>
+                  <td><strong>{profile.name}</strong></td>
+                  <td>SNMP{versionTag(profile.version)}</td>
+                  <td className="admin-snmp-extra">{securityLabel(profile)}</td>
+                  <td>{profile.port}</td>
+                  <td className="admin-snmp-extra">{profile.timeout_seconds} s</td>
+                  <td className="admin-snmp-extra">{profile.retries}</td>
+                  <td className="admin-snmp-actions">
+                    <span>
+                      <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={snmpProfilesBusy}
                         aria-label={`Edit ${profile.name}`} onClick={() => editProfile(profile)}>Edit</button>
                       <button type="button" className="nm-btn nm-btn--sm nm-btn--danger" disabled={snmpProfilesBusy}
                         aria-label={`Delete ${profile.name}`} onClick={() => void deleteSnmpProfile(profile)}>Delete</button>
-                    </div>
-                  </div>
-                ))}
-                {snmpProfiles.length === 0 && <p className="audit-empty">No SNMP profiles configured.</p>}
-              </div>
-            </AdminTaskPanel>
-          </section>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {snmpProfiles.length === 0 && !snmpQuery.isLoading && (
+                <tr className="admin-table-empty"><td colSpan={7}>No SNMP profiles yet. Add one to use it for probes, discovery and router or switch devices.</td></tr>
+              )}
+            </tbody>
+          </table>
         </div>
-        <aside className="nm-console-side">
-          <AdminTaskPanel title={editing ? `Edit ${editing.name}` : "Add SNMP Profile"} icon={<IconServer size={18} />} className="nm-fill">
-            <form className="tool-form admin-create-form" onSubmit={saveSnmpProfile}>
+      </section>
+      {formOpen && (
+        <Modal title={editing ? `Edit ${editing.name}` : "Add SNMP profile"} titleIcon={<IconServer size={18} />} onCancel={closeForm}
+          footer={<ModalFooterActions onCancel={closeForm} formId="snmp-profile-form" primaryLabel={editing ? "Save changes" : "Add profile"} primaryDisabled={mutationBusy} />}>
+          <form id="snmp-profile-form" className="modal-form" onSubmit={(event) => void saveSnmpProfile(event)}>
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            <div className="modal-form-row">
               <label>
                 Name
                 <input required maxLength={120} placeholder="Core network SNMP" value={snmpProfileForm.name} onChange={(e) => updateForm("name", e.target.value)} />
@@ -277,22 +292,24 @@ export function CredentialsTab({
                   <option value="v3">SNMPv3</option>
                 </select>
               </label>
-              {snmpProfileForm.version === "v2c" && (
-                <label>
-                  Community
-                  <input
-                    required={!keepCommunity}
-                    maxLength={128}
-                    type="password"
-                    autoComplete="off"
-                    placeholder={keepCommunity ? KEEP_SECRET : undefined}
-                    value={snmpProfileForm.community}
-                    onChange={(e) => updateForm("community", e.target.value)}
-                  />
-                </label>
-              )}
-              {snmpProfileForm.version === "v3" && (
-                <>
+            </div>
+            {snmpProfileForm.version === "v2c" && (
+              <label>
+                Community
+                <input
+                  required={!keepCommunity}
+                  maxLength={128}
+                  type="password"
+                  autoComplete="off"
+                  placeholder={keepCommunity ? KEEP_SECRET : undefined}
+                  value={snmpProfileForm.community}
+                  onChange={(e) => updateForm("community", e.target.value)}
+                />
+              </label>
+            )}
+            {snmpProfileForm.version === "v3" && (
+              <>
+                <div className="modal-form-row">
                   <label>
                     Username
                     <input required maxLength={255} autoComplete="off" value={snmpProfileForm.username} onChange={(e) => updateForm("username", e.target.value)} />
@@ -305,82 +322,76 @@ export function CredentialsTab({
                       <option value="authPriv">authPriv</option>
                     </select>
                   </label>
-                  {showAuth && (
-                    <>
-                      <label>
-                        Auth protocol
-                        <select value={snmpProfileForm.auth_protocol} onChange={(e) => updateForm("auth_protocol", e.target.value as SnmpAuthProtocol)}>
-                          {AUTH_PROTOCOLS.map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}
-                        </select>
-                      </label>
-                      <label>
-                        Auth key
-                        <input
-                          required={!keepAuth}
-                          minLength={keepAuth ? undefined : 8}
-                          maxLength={256}
-                          type="password"
-                          autoComplete="off"
-                          placeholder={keepAuth ? KEEP_SECRET : undefined}
-                          value={snmpProfileForm.auth_key}
-                          onChange={(e) => updateForm("auth_key", e.target.value)}
-                        />
-                      </label>
-                    </>
-                  )}
-                  {showPriv && (
-                    <>
-                      <label>
-                        Privacy protocol
-                        <select value={snmpProfileForm.priv_protocol} onChange={(e) => updateForm("priv_protocol", e.target.value as SnmpPrivProtocol)}>
-                          {PRIV_PROTOCOLS.map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}
-                        </select>
-                      </label>
-                      <label>
-                        Privacy key
-                        <input
-                          required={!keepPriv}
-                          minLength={keepPriv ? undefined : 8}
-                          maxLength={256}
-                          type="password"
-                          autoComplete="off"
-                          placeholder={keepPriv ? KEEP_SECRET : undefined}
-                          value={snmpProfileForm.priv_key}
-                          onChange={(e) => updateForm("priv_key", e.target.value)}
-                        />
-                      </label>
-                    </>
-                  )}
-                  <label>
-                    Context name
-                    <input maxLength={255} autoComplete="off" value={snmpProfileForm.context_name} onChange={(e) => updateForm("context_name", e.target.value)} />
-                  </label>
-                </>
-              )}
-              <div className="tool-form-grid admin-snmp-numbers">
+                </div>
+                {showAuth && (
+                  <div className="modal-form-row">
+                    <label>
+                      Auth protocol
+                      <select value={snmpProfileForm.auth_protocol} onChange={(e) => updateForm("auth_protocol", e.target.value as SnmpAuthProtocol)}>
+                        {AUTH_PROTOCOLS.map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      Auth key
+                      <input
+                        required={!keepAuth}
+                        minLength={keepAuth ? undefined : 8}
+                        maxLength={256}
+                        type="password"
+                        autoComplete="off"
+                        placeholder={keepAuth ? KEEP_SECRET : undefined}
+                        value={snmpProfileForm.auth_key}
+                        onChange={(e) => updateForm("auth_key", e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+                {showPriv && (
+                  <div className="modal-form-row">
+                    <label>
+                      Privacy protocol
+                      <select value={snmpProfileForm.priv_protocol} onChange={(e) => updateForm("priv_protocol", e.target.value as SnmpPrivProtocol)}>
+                        {PRIV_PROTOCOLS.map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      Privacy key
+                      <input
+                        required={!keepPriv}
+                        minLength={keepPriv ? undefined : 8}
+                        maxLength={256}
+                        type="password"
+                        autoComplete="off"
+                        placeholder={keepPriv ? KEEP_SECRET : undefined}
+                        value={snmpProfileForm.priv_key}
+                        onChange={(e) => updateForm("priv_key", e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
                 <label>
-                  Port
-                  <input required min={1} max={65535} type="number" value={snmpProfileForm.port} onChange={(e) => updateForm("port", e.target.value)} />
+                  Context name
+                  <input maxLength={255} autoComplete="off" value={snmpProfileForm.context_name} onChange={(e) => updateForm("context_name", e.target.value)} />
                 </label>
-                <label>
-                  Timeout
-                  <input required min={1} max={15} type="number" value={snmpProfileForm.timeout_seconds} onChange={(e) => updateForm("timeout_seconds", e.target.value)} />
-                </label>
-                <label>
-                  Retries
-                  <input required min={0} max={3} type="number" value={snmpProfileForm.retries} onChange={(e) => updateForm("retries", e.target.value)} />
-                </label>
-              </div>
-              <div className="admin-row-actions">
-                <button type="submit" className="nm-btn nm-btn--primary" disabled={snmpProfilesBusy}>
-                  {snmpProfilesBusy ? "Saving..." : editing ? "Save changes" : "Create profile"}
-                </button>
-                {editing && <button type="button" className="nm-btn nm-btn--secondary" onClick={resetForm}>Cancel</button>}
-              </div>
-            </form>
-          </AdminTaskPanel>
-        </aside>
-      </div>
+              </>
+            )}
+            <div className="modal-form-row admin-snmp-numbers">
+              <label>
+                Port
+                <input required min={1} max={65535} type="number" value={snmpProfileForm.port} onChange={(e) => updateForm("port", e.target.value)} />
+              </label>
+              <label>
+                Timeout (s)
+                <input required min={1} max={15} type="number" value={snmpProfileForm.timeout_seconds} onChange={(e) => updateForm("timeout_seconds", e.target.value)} />
+              </label>
+              <label>
+                Retries
+                <input required min={0} max={3} type="number" value={snmpProfileForm.retries} onChange={(e) => updateForm("retries", e.target.value)} />
+              </label>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
