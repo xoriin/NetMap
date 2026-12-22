@@ -1,4 +1,4 @@
-import { Activity, Globe, Home, Network, Settings, MapPin, Wrench, Shield, Download, UserCircle, Palette, LayoutTemplate } from "lucide-react";
+import { Activity, Binary, Globe, Home, Network, Settings, Split, MapPin, Wrench, Shield, Download, UserCircle, Palette, LayoutTemplate } from "lucide-react";
 import { ApiError, type TokenPair } from "../api/client";
 import { tokenStorageKey } from "../constants";
 import { removeKey } from "../utils/storage";
@@ -29,10 +29,10 @@ export const appRoutes: RouteDefinition[] = [
   { href: "/overview",   icon: Home,        label: "Overview",   section: "Network" },
   { href: "/topology",   icon: Globe,       label: "Topology" },
   { href: "/inventory",  icon: Network,     label: "Inventory" },
-  { href: "/vlans",      icon: Settings,    label: "VLANs" },
+  { href: "/vlans",      icon: Split,       label: "VLANs" },
   { href: "/locations",  icon: MapPin,      label: "Locations" },
   { href: "/monitoring", icon: Activity,    label: "Monitoring" },
-  { href: "/ipam",       icon: Network,     label: "IPAM" },
+  { href: "/ipam",       icon: Binary,      label: "IPAM" },
   { href: "/tools",      icon: Wrench,      label: "Tools",    section: "Tools" },
   { href: "/security",   icon: Shield,      label: "Security", requiresSecurityRole: true },
   { href: "/exports",    icon: Download,    label: "Exports" },

@@ -139,3 +139,11 @@ test("inventory addresses use the fixed-width font", async ({ page }) => {
   await address.evaluate((node) => { node.textContent = "192.168.100.100"; });
   await expect.poll(() => address.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test("sidebar workspaces each have their own icon", async ({ page }) => {
+  await start(page, "light", "/inventory#devices");
+  await expect(page.locator(".sidebar nav")).toBeVisible();
+  const icons = await page.locator('.sidebar nav a[href]:not(.sidebar-admin-link) svg:first-of-type').evaluateAll((nodes) => nodes.map((node) => node.innerHTML));
+  expect(icons.length).toBeGreaterThan(8);
+  expect(new Set(icons).size).toBe(icons.length);
+});
