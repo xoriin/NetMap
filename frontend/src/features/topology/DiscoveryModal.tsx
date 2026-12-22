@@ -579,7 +579,7 @@ export function DiscoveryModal({
                       type="checkbox"
                       onChange={() => toggleHost(host)}
                     />
-                    <span className="scan-cell">{host.ip_address}</span>
+                    <span className="scan-cell nm-ip">{host.ip_address}</span>
                     <span className="scan-cell">
                       {host.hostname || <span className="scan-cell-empty">—</span>}
                       {host.os && <span className="scan-cell-sub">{host.os}</span>}

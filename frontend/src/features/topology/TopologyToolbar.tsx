@@ -90,7 +90,7 @@ function DeviceSearch({ devices, onLocate }: { devices: Device[]; onLocate: (dev
               {matches.map((device) => (
                 <button key={device.id} type="button" className="topo-search-result" onClick={() => pick(device.id)}>
                   <span className="topo-search-result-name">{deviceLabel(device).split("\n")[0]}</span>
-                  <span className="topo-search-result-ip">{device.ip_address}</span>
+                  <span className="topo-search-result-ip nm-ip">{device.ip_address}</span>
                 </button>
               ))}
             </div>

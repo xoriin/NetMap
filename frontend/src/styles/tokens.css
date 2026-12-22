@@ -180,6 +180,7 @@
   --nm-text-sm: 12px;
   --nm-text-md: 13px;
   --nm-text-lg: 14px;
+  --nm-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --nm-control-sm: 28px;
   --nm-control-md: 32px;
   --nm-control-lg: 36px;

@@ -265,7 +265,7 @@ export function DeviceDetails({
               }}
             />
           ) : device.ip_address ? (
-            <span className="details-copy-row"><span>{device.ip_address}</span><CopyButton value={device.ip_address} label="IP address" /></span>
+            <span className="details-copy-row"><span className="nm-ip">{device.ip_address}</span><CopyButton value={device.ip_address} label="IP address" /></span>
           ) : "Not set"}
         </dd>
         <dt><span className="details-field-icon"><IconFingerprint size={12} /></span>MAC address</dt>
@@ -285,7 +285,7 @@ export function DeviceDetails({
               }}
             />
           ) : device.mac_address ? (
-            <span className="details-copy-row"><span>{device.mac_address}</span><CopyButton value={device.mac_address} label="MAC address" /></span>
+            <span className="details-copy-row"><span className="nm-ip">{device.mac_address}</span><CopyButton value={device.mac_address} label="MAC address" /></span>
           ) : "Not set"}
         </dd>
         <dt><span className="details-field-icon"><IconBuildingStore size={12} /></span>Vendor</dt>
@@ -553,7 +553,7 @@ export function DeviceDetails({
           <p className="dash-empty">{snmpPreview.changes.length} SNMP ARP change{snmpPreview.changes.length === 1 ? "" : "s"} found.</p>
           {snmpPreview.changes.slice(0, 12).map((change) => (
             <div className="device-event-row" key={`${change.device_id}-${change.field}`}>
-              <span>{change.ip_address}</span>
+              <span className="nm-ip">{change.ip_address}</span>
               <span>{change.field}</span>
               <span>{change.current || "empty"} → {change.suggested}</span>
             </div>

@@ -177,7 +177,7 @@ export function CloudAssetsPanel({ accessToken, devices, onNavigate, favouriteId
         onSort={() => { if (sort === index) setAscending(value => !value); else { setSort(index); setAscending(true); } }}
         onResize={index < headings.length - 1 ? event => startResize(index,event) : undefined} onReset={reset}>{label}</InventoryColumnHeading>)}</>}
         headerRef={headerRef} fixed={widths !== null}
-        tableStyle={{ "--inv-grid-template": widths ? `48px ${widths.map(width => `${width}px`).join(" ")}` : "48px minmax(0,1.4fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.2fr)" } as CSSProperties}
+        tableStyle={{ "--inv-grid-template": widths ? `48px ${widths.map(width => `${width}px`).join(" ")}` : "48px minmax(0,1.4fr) minmax(110px,1.1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.2fr)" } as CSSProperties}
         footer={filtered.length > 0 && <InventoryPagination total={filtered.length} page={currentPage} pageSize={pageSize} noun="records" onPageChange={setPage} onPageSizeChange={setPageSize} />}>
         {query.error ? <div className="inventory-empty" role="alert">{query.error}<button className="nm-btn nm-btn--sm nm-btn--secondary" onClick={() => void query.reload()}>Retry</button></div>
           : !filtered.length ? <div className="inventory-empty">{records.length ? "No cloud assets match the current filters." : "No cloud assets yet. Add a cloud asset here or manage external IPs in IPAM."}</div>
@@ -188,7 +188,7 @@ export function CloudAssetsPanel({ accessToken, devices, onNavigate, favouriteId
             <button type="button" className="inventory-row-device" aria-label={`Open ${row.name} details`} onClick={event => {event.stopPropagation(); openRow(row);}}>
               <span className={`status-dot status-dot--sm ${row.health}`} /><span>{row.name}</span>
             </button>
-            <span className="inventory-row-os" title={row.ip}>{row.ip || "—"}</span>
+            <span className="inventory-row-os nm-ip" title={row.ip}>{row.ip || "—"}</span>
             <span><EntityChip label={row.kind} icon={<Server size={13} />} /></span>
             <span className={`status-pill ${row.health}`} title={row.monitoring}><span className="status-pill-text">{row.monitoring}</span></span>
             <span>{row.latency || "—"}</span>

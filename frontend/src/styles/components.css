@@ -388,8 +388,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.nm-ip { font-family: var(--nm-font-mono); }
+.inventory-row > .nm-ip { overflow: hidden; font-size: var(--nm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+
 .nm-table .nm-table-mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--nm-font-mono);
   font-size: var(--nm-text-xs);
   font-variant-numeric: tabular-nums;
 }

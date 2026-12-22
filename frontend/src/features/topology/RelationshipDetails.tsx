@@ -46,7 +46,7 @@ export function RelationshipDetails({
             <span className="relationship-endpoint__copy">
               <small>Source</small>
               <strong>{sourceLabel}</strong>
-              {!sourceIsGroup && source?.ip_address && sourceLabel !== source.ip_address && <span>{source.ip_address}</span>}
+              {!sourceIsGroup && source?.ip_address && sourceLabel !== source.ip_address && <span className="nm-ip">{source.ip_address}</span>}
             </span>
           </div>
           <div className="relationship-route__connector" aria-hidden="true">
@@ -60,7 +60,7 @@ export function RelationshipDetails({
             <span className="relationship-endpoint__copy">
               <small>Target</small>
               <strong>{targetLabel}</strong>
-              {!targetIsGroup && target?.ip_address && targetLabel !== target.ip_address && <span>{target.ip_address}</span>}
+              {!targetIsGroup && target?.ip_address && targetLabel !== target.ip_address && <span className="nm-ip">{target.ip_address}</span>}
             </span>
           </div>
         </section>

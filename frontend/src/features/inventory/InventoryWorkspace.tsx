@@ -992,7 +992,7 @@ export function InventoryWorkspace({
                       <span className={`status-dot status-dot--sm ${status}`} />
                       <span>{label}</span>
                     </button>
-                    <span>{device.ip_address || '—'}</span>
+                    <span className="nm-ip" title={device.ip_address || undefined}>{device.ip_address || '—'}</span>
                     <span>
                       <EntityChip
                         label={device.device_type ? formatDeviceTypeLabel(device.device_type) : iconLabel(device.icon)}

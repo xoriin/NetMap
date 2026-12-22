@@ -156,7 +156,7 @@ export function EntityList({
                       >
                         <span className={`status-dot status-dot--sm ${dotStatus}`} />
                         <span className="topo-entity-name">{deviceLabel(device)}</span>
-                        <span className="topo-entity-meta">{device.ip_address}</span>
+                        <span className="topo-entity-meta nm-ip">{device.ip_address}</span>
                       </button>
                     );
                   })

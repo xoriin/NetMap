@@ -94,9 +94,11 @@ test("admin chart options stay beside the title on a phone", async ({ page }) =>
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, "light", "/admin#users");
   const header = page.locator(".admin-system-card-header", { hasText: "Sign-In Security" });
-  const title = await header.locator(".admin-section-title").boundingBox();
-  const options = await header.getByRole("button", { name: /^Visual options/ }).boundingBox();
-  expect(Math.abs((title!.y + title!.height / 2) - (options!.y + options!.height / 2))).toBeLessThanOrEqual(2);
+  await expect.poll(async () => {
+    const title = await header.locator(".admin-section-title").boundingBox();
+    const options = await header.getByRole("button", { name: /^Visual options/ }).boundingBox();
+    return Math.abs((title!.y + title!.height / 2) - (options!.y + options!.height / 2));
+  }).toBeLessThanOrEqual(2);
 });
 
 test("inventory keeps the last known status when live ping is off", async ({ page }) => {
@@ -120,9 +122,20 @@ test("alert rule actions are fully visible on a laptop-width screen", async ({ p
     channels: ["email", "webhook"], cooldown_minutes: 15, threshold_ms: null, loss_pct_threshold: null, loss_window_minutes: null,
     open_incident: false, incident_min_failures: 1, last_triggered_at: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
   };
-  await start(page, "light", "/admin#alerts", undefined, { "alerts/rules": [rule] });
+  await start(page, "light", "/admin#alerts", undefined, { "alerts/rules": [rule], "alerts/deliveries": [], "admin/notification-profiles": [] });
   const table = page.locator(".admin-data-table", { hasText: rule.name });
   const remove = await table.getByRole("button", { name: "Delete" }).boundingBox();
   const wrap = await table.locator("xpath=..").boundingBox();
   expect(remove!.x + remove!.width).toBeLessThanOrEqual(wrap!.x + wrap!.width);
+});
+
+test("inventory addresses use the fixed-width font", async ({ page }) => {
+  await start(page, "light", "/inventory#devices");
+  const address = page.locator(".inventory-row .nm-ip").first();
+  await expect(address).toHaveCSS("font-family", /mono/i);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator(".inventory-row-device").first().click();
+  await expect(page.locator(".details-panel")).toBeVisible();
+  await address.evaluate((node) => { node.textContent = "192.168.100.100"; });
+  await expect.poll(() => address.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
 });
