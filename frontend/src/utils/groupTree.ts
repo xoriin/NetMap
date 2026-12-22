@@ -18,7 +18,7 @@ const MANY_LEAVES = 10;
 const SEQUENCE_BLOCK = 12;
 
 const LABEL_CLEARANCE = 75;
-const LABEL_GAP = 10;
+const LABEL_GAP = 50;
 
 const nodeId = (id: number) => `device-${id}`;
 

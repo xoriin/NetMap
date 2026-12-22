@@ -245,6 +245,19 @@ for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`a link from a whole group 
   expect(Math.abs(to.x - from.x)).toBe(Math.min(...row));
 });
 
+for (const [name, map] of [["README", readmeMap], ["busy", groupLinkMap]] as const) for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`link labels keep a clear gap on the ${name} map on a ${shape} wide screen`, () => {
+  aspect = shape;
+  cache.delete(map);
+  const labels = map.relationships.filter((link) => !link.notes).map((link) => {
+    const [p, q] = [link.source_device_id, link.target_device_id].map((id) => at(map, map.devices.find((d) => d.id === id)!.display_name!));
+    return { text: link.relationship_type, id: link.id, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, width: Math.max(86, link.relationship_type.length * 7.4 + 22) };
+  });
+  cache.delete(map);
+  aspect = 1.75;
+  const tight = labels.flatMap((a, i) => labels.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < (a.width + b.width) / 2 + 24 && Math.abs(a.y - b.y) < 52 + 12).map((b) => `${a.text} (${a.id}) / ${b.text} (${b.id})`));
+  expect(tight).toEqual([]);
+});
+
 test("a device linked to another group sits at the end of its row, on either side", () => {
   const base = members(busyMap, "VLAN 40 - IoT");
   const list = ["10.30.40.1", "test2", "test3", "test4", "Phone", "test1"].map((name, i) => ({ ...base.find((d) => d.display_name === name)!, ip_address: `10.30.40.${i + 1}` }));

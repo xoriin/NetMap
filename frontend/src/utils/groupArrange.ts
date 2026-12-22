@@ -316,7 +316,7 @@ export function arrangeGroupBoxes(
 }
 
 const GROUP_GAP = 100;
-const GROUP_GAPS: Size = { width: 100, height: 130 };
+const GROUP_GAPS: Size = { width: 160, height: 160 };
 const GROUP_PADDING = 52;
 const MAX_SEPARATE_LINKS = 4;
 const MAX_LINKS_IN_DETAIL = 40;
