@@ -750,7 +750,6 @@ body.theme-dark .details-live-badge--offline .details-live-dot,
 body.theme-dark .details-live-badge--unhealthy .details-live-dot { background: var(--nm-danger); }
 
 /* Audit log dark mode */
-body.theme-dark .audit-log-header { background: var(--nm-shell); color: var(--nm-text-faint); border-bottom-color: var(--nm-border); }
 body.theme-dark .audit-log-row { border-bottom-color: var(--nm-border); }
 body.theme-dark .audit-date { color: var(--nm-text); }
 body.theme-dark .audit-time { color: var(--nm-text-faint); }

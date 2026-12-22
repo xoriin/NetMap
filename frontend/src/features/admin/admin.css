@@ -524,11 +524,12 @@
 
 .admin-layout .admin-data-table th {
   height: 34px;
-  background: var(--nm-surface-soft);
-  color: var(--nm-text-faint);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  border-bottom-color: var(--nm-table-header-border);
+  background: var(--nm-table-header-bg);
+  color: var(--nm-table-header-text);
+  font-size: var(--nm-text-xs);
+  font-weight: var(--nm-table-header-weight);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -540,9 +541,13 @@
 
 .admin-layout .admin-users-header,
 .admin-layout .audit-log-header {
-  border-bottom-color: var(--nm-border);
-  background: var(--nm-surface-soft);
-  color: var(--nm-text-faint);
+  border-bottom-color: var(--nm-table-header-border);
+  background: var(--nm-table-header-bg);
+  color: var(--nm-table-header-text);
+  font-size: var(--nm-text-xs);
+  font-weight: var(--nm-table-header-weight);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .admin-layout .admin-users-row,
