@@ -36,9 +36,12 @@ BANIP_PREFIX_RE = re.compile(
     r"(?:^|\s)(?P<package>banIP)/(?P<chain>[^/\s:]+)/(?P<action>[^/\s:]+)/(?P<feed>[^/\s:]+):",
     re.IGNORECASE,
 )
-MIKROTIK_CHAIN_RE = re.compile(
-    r"(?:^|(?<=[\s=]))(?P<chain>[^\s=]{1,64}): in:(?P<in>[^,]{1,80}?) out:(?P<out>[^,]{1,80}),"
+MIKROTIK_INTERFACES_RE = re.compile(
+    r"(?:^|: )in:(?P<in>(?:(?! out:)[^,]){1,80}) out:(?P<out>(?:(?! in:)[^,]){1,80}),"
 )
+MIKROTIK_CEF_RE = re.compile(r"CEF:\s?\d+\|MikroTik\|(?:[^|]*\|){3}(?P<topics>[^|]*)\|[^|]*\|(?P<fields>.*)$", re.IGNORECASE)
+MIKROTIK_CHAINS = {"input", "forward", "output", "prerouting", "postrouting", "srcnat", "dstnat"}
+CEF_FIELD_RE = re.compile(r"(?:^|\s)(\w+)=")
 MIKROTIK_FLOW_RE = re.compile(
     r"\bproto (?P<proto>[^\s,(]{1,20})(?: \([^)]{0,80}\))?, "
     r"(?P<src>[0-9A-Fa-f:.\[\]]{2,64})->(?P<dst>[0-9A-Fa-f:.\[\]]{2,64})"
@@ -228,17 +231,33 @@ def parse_filterlog(message: str) -> dict[str, Any] | None:
 
 
 def parse_mikrotik_message(message: str) -> dict[str, Any] | None:
-    chain = MIKROTIK_CHAIN_RE.search(message)
-    if chain is None:
+    cef = MIKROTIK_CEF_RE.search(message)
+    fields: dict[str, str] = {}
+    if cef is not None:
+        if "firewall" not in cef.group("topics").split(","):
+            return None
+        fields = parse_cef_fields(cef.group("fields"))
+        message = fields.get("msg", "")
+    interfaces = MIKROTIK_INTERFACES_RE.search(message)
+    if interfaces is None:
         return None
-    flow = MIKROTIK_FLOW_RE.search(message, chain.end())
+    flow = MIKROTIK_FLOW_RE.search(message, interfaces.end())
     if flow is None:
         return None
-    head = message[: chain.start()]
-    prefix = head.rpartition("msg=")[2] if "CEF:" in head else MIKROTIK_HEADER_RE.sub("", head)
-    action = MIKROTIK_ACTION_RE.search(prefix)
-    in_interface = mikrotik_interface(chain.group("in"))
-    out_interface = mikrotik_interface(chain.group("out"))
+    label = message[: interfaces.start()]
+    if cef is None:
+        label = MIKROTIK_HEADER_RE.sub("", label)
+    if " in:" in label:
+        label = label.rpartition(": ")[2]
+    before, _, last = label.rpartition(" ")
+    chain = last if last in MIKROTIK_CHAINS else None
+    prefix = before if chain else label
+    action = clean_action(fields.get("act"))
+    if action is None:
+        action_match = MIKROTIK_ACTION_RE.search(before)
+        action = clean_action(action_match.group("action")) if action_match else None
+    in_interface = mikrotik_interface(interfaces.group("in"))
+    out_interface = mikrotik_interface(interfaces.group("out"))
     src_ip, src_port = split_endpoint(flow.group("src"))
     dst_ip, dst_port = split_endpoint(flow.group("dst"))
     return {
@@ -247,12 +266,20 @@ def parse_mikrotik_message(message: str) -> dict[str, Any] | None:
         "src_port": src_port,
         "dst_port": dst_port,
         "protocol": clean_protocol(flow.group("proto")),
-        "action": clean_action(action.group("action")) if action else None,
+        "action": action,
         "interface": in_interface or out_interface,
         "direction": "in" if in_interface else "out" if out_interface else None,
         "rule_id": clean_text(prefix),
         "tracker_id": None,
-        "reason": clean_text(chain.group("chain")),
+        "reason": chain,
+    }
+
+
+def parse_cef_fields(value: str) -> dict[str, str]:
+    parts = CEF_FIELD_RE.split(value)
+    return {
+        key: text.replace("\\=", "=").replace("\\\\", "\\").strip()
+        for key, text in zip(parts[1::2], parts[2::2])
     }
 
 
