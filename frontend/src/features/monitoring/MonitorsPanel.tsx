@@ -373,7 +373,7 @@ export function MonitorsPanel({
           </span>
         </div>
         <div className="mon-panel-controls">
-          <select className="toolbar-select nm-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter endpoints by status">
+          <select className="nm-select monitors-status-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter endpoints by status">
             <option value="all">All statuses</option>
             <option value="online">Online</option>
             <option value="offline">Offline</option>

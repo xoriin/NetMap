@@ -2571,11 +2571,9 @@ body.theme-dark .ipam-reservations-panel { border-color: color-mix(in srgb, var(
   letter-spacing: 0.04em;
 }
 
-.ipam-reservation-filter .inv-select {
+.ipam-reservation-filter .nm-select {
   width: min(34vw, 300px);
   max-width: 300px;
-  height: 30px;
-  font-size: 12px;
 }
 
 .ipam-reservations-body {
@@ -3927,6 +3925,7 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
 .monitors-search-wrap {
   width: 240px;
 }
+.monitors-status-select { width: auto; max-width: 140px; }
 @media (min-width: 761px) {
   .monitors-table-toolbar .mon-panel-controls { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
 }

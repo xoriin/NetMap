@@ -3282,12 +3282,15 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 }
 
 .tool-form input,
-.tool-form select {
+.tool-form select,
+.tool-form textarea {
   width: 100%;
   min-height: 40px;
-  border: 1px solid #c8d3dd;
-  border-radius: 6px;
+  border: 1px solid var(--nm-border-strong);
+  border-radius: var(--nm-radius-md);
   padding: 8px 10px;
+  font-size: var(--nm-text-md);
+  font-weight: 400;
 }
 
 .tool-form-grid,

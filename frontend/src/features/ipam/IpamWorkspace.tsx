@@ -798,7 +798,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
                   <label className="ipam-reservation-filter">
                     <span>Subnet</span>
                     <select
-                      className="inv-select"
+                      className="nm-select"
                       value={resSubnetFilter === "all" ? "all" : String(resSubnetFilter)}
                       onChange={(e) => setResSubnetFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
                     >

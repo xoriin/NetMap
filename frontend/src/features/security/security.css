@@ -243,8 +243,11 @@ body.theme-dark.route-security .security-filters input:not(.nm-search input),
 body.route-security .security-saved-searches select {
   min-height: var(--nm-control-lg);
   border-color: var(--nm-border-strong);
+  border-radius: var(--nm-radius-md);
   background: var(--nm-modal-input);
   color: var(--nm-text);
+  font-size: var(--nm-text-md);
+  font-weight: 400;
 }
 
 body.route-security .security-filters input:not(.nm-search input):hover,
@@ -267,19 +270,18 @@ body.route-security .quick-filters {
 body.route-security .quick-filters .nm-btn {
   min-height: var(--nm-control-sm);
   padding: 4px 8px;
-  font-size: 10px;
 }
 
 body.route-security .quick-filter-block.nm-btn {
   border-color: color-mix(in srgb, var(--nm-danger) 28%, var(--nm-border)) !important;
   background: var(--nm-danger-soft) !important;
-  color: var(--nm-danger) !important;
+  color: var(--nm-btn-danger-text) !important;
 }
 
 body.route-security .quick-filter-pass.nm-btn {
   border-color: color-mix(in srgb, var(--nm-success) 28%, var(--nm-border)) !important;
   background: var(--nm-success-soft) !important;
-  color: var(--nm-success) !important;
+  color: color-mix(in srgb, var(--nm-success) 55%, var(--nm-text)) !important;
 }
 
 body.route-security .security-filter-actions {
@@ -294,7 +296,6 @@ body.route-security .security-filter-actions .nm-btn,
 body.route-security .security-saved-searches .nm-btn {
   min-height: var(--nm-control-md);
   padding: 5px 9px;
-  font-size: var(--nm-text-xs);
 }
 
 body.route-security .security-saved-searches {
@@ -311,7 +312,7 @@ body.route-security .security-saved-searches .nm-btn {
 body.route-security .security-saved-searches select {
   max-width: none;
   border: 1px solid var(--nm-border-strong);
-  border-radius: var(--nm-radius-sm);
+  border-radius: var(--nm-radius-md);
   padding: 5px 8px;
 }
 

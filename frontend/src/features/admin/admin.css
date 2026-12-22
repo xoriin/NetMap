@@ -332,6 +332,11 @@
   color: var(--nm-modal-label);
 }
 
+.admin-layout .nm-field > span:first-child {
+  font-size: var(--nm-text-lg);
+  font-weight: 750;
+}
+
 .admin-layout .tool-form input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 .admin-layout .tool-form select,
 .admin-layout .tool-form textarea,

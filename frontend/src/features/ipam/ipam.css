@@ -293,10 +293,9 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
   color: var(--nm-modal-label);
 }
 
-.ipam-workspace .ipam-reservation-filter .inv-select {
+.ipam-workspace .ipam-reservation-filter .nm-select {
   border-color: var(--nm-border-strong);
   background: var(--nm-modal-input);
-  color: var(--nm-text-muted);
 }
 
 .ipam-workspace .ipam-data-table {
