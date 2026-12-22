@@ -165,7 +165,7 @@ export function TopologyWorkspace({
   const [showNodeLabels, setShowNodeLabels] = useState<boolean>(() => {
     try { return readTopologyDisplayPrefs(userId).showNodeLabels ?? true; } catch { return true; }
   });
-  const [selectedGroupForDisplay, setSelectedGroupForDisplay] = useState("Ungrouped");
+  const [chosenDisplayGroup, setChosenDisplayGroup] = useState(ALL_GROUPS);
   const [groupDisplayPrefs, setGroupDisplayPrefs] = useState<Record<string, GroupDisplayPref>>({});
   const [overlayNodes, setOverlayNodes] = useState<
     Array<{ id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string }>
@@ -228,7 +228,7 @@ export function TopologyWorkspace({
 
 // Keep these callbacks fresh with the latest state every render
   setGroupForDisplayRef.current = (group: string) => {
-    setSelectedGroupForDisplay(group);
+    setChosenDisplayGroup(group);
   };
 
   function clearPathHighlight() {
@@ -911,6 +911,9 @@ export function TopologyWorkspace({
     ])),
     [groupDisplayPrefs],
   );
+  const selectedGroupForDisplay = visibleGroupNames.includes(chosenDisplayGroup)
+    ? chosenDisplayGroup
+    : visibleGroupNames.length > 1 ? ALL_GROUPS : visibleGroupNames[0] ?? "Ungrouped";
   const allGroupsSelected = selectedGroupForDisplay === ALL_GROUPS;
   const displayGroups = allGroupsSelected ? visibleGroupNames : [selectedGroupForDisplay];
   function groupDisplay(name: string) {
@@ -1055,15 +1058,6 @@ export function TopologyWorkspace({
       refreshOverlayNodes();
     });
   }, [refreshOverlayNodes, showDeviceForm]);
-
-  useEffect(() => {
-    if (visibleGroupNames.length === 0) {
-      return;
-    }
-    if (selectedGroupForDisplay === ALL_GROUPS ? visibleGroupNames.length < 2 : !visibleGroupNames.includes(selectedGroupForDisplay)) {
-      setSelectedGroupForDisplay(visibleGroupNames[0]);
-    }
-  }, [selectedGroupForDisplay, visibleGroupNames]);
 
   // The poll below reads the latest token and device list through refs so a
   // token rotation or a graph patch (useGraphData's own monitoring poll
@@ -1952,7 +1946,11 @@ export function TopologyWorkspace({
   }
 
   function autoArrangeSelected() {
-    changeDisplay("auto-arrange", () => layoutGroups(displayGroups, groupDisplay));
+    if (allGroupsSelected) {
+      arrangeGroups();
+      return;
+    }
+    layoutGroups(displayGroups, groupDisplay);
   }
 
   function changeLayoutShape(shape: GroupLayoutShape) {
@@ -2139,7 +2137,7 @@ export function TopologyWorkspace({
         onToggleGroupVisibility={toggleGroupVisibility}
         onShowAllGroups={() => setHiddenGroupNames(new Set())}
         onHideAllGroups={() => setHiddenGroupNames(new Set(allGroupNames))}
-        onSelectGroupForDisplay={setSelectedGroupForDisplay}
+        onSelectGroupForDisplay={setChosenDisplayGroup}
         onSetGroupPref={setGroupPref}
         onLayoutShapeChange={changeLayoutShape}
         onAutoArrange={autoArrangeSelected}
@@ -2162,9 +2160,7 @@ export function TopologyWorkspace({
           <TopologyCanvasControls
             devices={filteredGraph.devices}
             pathMode={pathMode}
-            canArrangeGroups={visibleGroupNames.length > 1}
             onFit={fitTopology}
-            onArrangeGroups={arrangeGroups}
             onLocateDevice={locateDevice}
             onTogglePathMode={togglePathMode}
             onOpenLayouts={() => setShowLayoutsModal(true)}

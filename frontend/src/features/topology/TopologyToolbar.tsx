@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, LayoutDashboard, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
+import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
 import { IconWifi, IconWifiOff } from "@tabler/icons-react";
 import type { Device, Site } from "../../api/client";
 import type { GroupLayoutShape } from "../../utils/topology";
@@ -114,18 +114,14 @@ function DeviceSearch({ devices, onLocate }: { devices: Device[]; onLocate: (dev
 export function TopologyCanvasControls({
   devices,
   pathMode,
-  canArrangeGroups,
   onFit,
-  onArrangeGroups,
   onLocateDevice,
   onTogglePathMode,
   onOpenLayouts,
 }: {
   devices: Device[];
   pathMode: boolean;
-  canArrangeGroups: boolean;
   onFit: () => void;
-  onArrangeGroups: () => void;
   onLocateDevice: (deviceId: number) => void;
   onTogglePathMode: () => void;
   onOpenLayouts: () => void;
@@ -139,17 +135,6 @@ export function TopologyCanvasControls({
           Fit
         </button>
       )}
-      <button
-        type="button"
-        className="nm-btn nm-btn--sm nm-btn--secondary topology-canvas-control"
-        aria-label="Arrange groups"
-        title="Reshape and place every group to suit the map, with linked groups close together"
-        disabled={!canArrangeGroups}
-        onClick={onArrangeGroups}
-      >
-        <LayoutDashboard size={14} aria-hidden="true" />
-        <span className="topology-canvas-control-label">Arrange groups</span>
-      </button>
       <DeviceSearch devices={devices} onLocate={onLocateDevice} />
       <button
         type="button"
@@ -361,7 +346,7 @@ export function TopologyToolbar({
         </div>
       </ToolbarPopover>
       <ToolbarPopover buttonClassName="nm-btn nm-btn--sm" panelClassName="toolbar-display-panel" label={<>Display{chevron}</>}>
-        <div className="toolbar-display-body">
+        {(close) => <div className="toolbar-display-body">
           {!phoneLayout && (
             <div className="toolbar-display-toggles">
               <label className="toolbar-toggle">
@@ -404,8 +389,11 @@ export function TopologyToolbar({
               type="button"
               className="nm-btn nm-btn--sm"
               disabled={!canLayOut}
-              title={allGroupsSelected ? "Lay out each group by its links, with its gateway at the top" : "Lay out this group by its links, with its gateway at the top"}
-              onClick={onAutoArrange}
+              title={allGroupsSelected ? "Reshape and place every group to suit the map, with linked groups close together" : "Lay out this group by its links, with its gateway at the top"}
+              onClick={() => {
+                onAutoArrange();
+                if (phoneLayout && allGroupsSelected) close();
+              }}
             >
               Auto-arrange
             </button>
@@ -468,7 +456,7 @@ export function TopologyToolbar({
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </ToolbarPopover>
       {canWrite && !phoneLayout && (
         <ToolbarPopover menu align="end" buttonClassName="nm-btn nm-btn--sm" panelClassName="nm-menu-panel" ariaLabel="Export"

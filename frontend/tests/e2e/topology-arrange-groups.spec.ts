@@ -9,7 +9,12 @@ const relationships = [2, 3, 4, 5].map((target, i) => mockRelationship({ id: i +
 const piledUp: Positions = Object.fromEntries(devices.map((d, i) => [`device-${d.id}`, { x: (i % 5) * 60 + Math.floor(i / 5) * 130, y: (i % 5) * 45 + (i % 2) * 20 }]));
 
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("netmap.topology-layout.v3.1") ?? "{}") as Positions);
-const arrange = (page: Page) => page.locator(".topology-canvas-controls").getByRole("button", { name: "Arrange groups" });
+const displayButton = (page: Page) => page.locator(".topology-toolbar--ribbon").getByRole("button", { name: "Display" });
+async function arrange(page: Page) {
+  await displayButton(page).click();
+  await page.locator(".toolbar-display-panel").getByRole("button", { name: "Auto-arrange" }).click();
+  await page.keyboard.press("Escape");
+}
 
 async function boot(page: Page, { prefs = {}, hidden = [] as string[], width = 1440, list = devices, links = relationships, positions = piledUp } = {}) {
   await page.addInitScript(([startAt, display, hiddenNames]) => {
@@ -48,11 +53,11 @@ function innerShape(positions: Positions) {
   });
 }
 
-test("Arrange groups separates every group, lines up its devices and saves", async ({ page }) => {
+test("Auto-arrange with All groups separates every group, lines up its devices and saves", async ({ page }) => {
   await boot(page);
   expect(overlapping(piledUp).length).toBeGreaterThan(0);
   const save = page.waitForRequest((r) => r.url().includes("/topology/layouts") && r.method() !== "GET");
-  await arrange(page).click();
+  await arrange(page);
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
   expect(tooClose(after)).toEqual([]);
@@ -69,7 +74,7 @@ test("Undo puts the groups back where they were", async ({ page }) => {
   await boot(page);
   const node = page.locator(".topology-overlay-node[title='host-1']");
   const before = (await node.boundingBox())!;
-  await arrange(page).click();
+  await arrange(page);
   await expect.poll(async () => (await saved(page))["device-1"]).not.toEqual(piledUp["device-1"]);
   await page.locator(".topo-pathbar").getByRole("button", { name: "Undo" }).click();
   const after = await saved(page);
@@ -93,7 +98,7 @@ test("a tall narrow group is reshaped to suit the map, and Undo brings it back",
   await boot(page, { list: lopsided, links: lopsidedLinks, positions: tower });
   const icon = page.locator(".topology-overlay-node .topology-device-icon-frame").first();
   const sizeBefore = (await icon.boundingBox())!.width;
-  await arrange(page).click();
+  await arrange(page);
   const after = await saved(page);
   const size = groupSize(after, "VLAN 20");
   expect(size.width).toBeGreaterThan(size.height * 0.8);
@@ -106,7 +111,7 @@ test("a tall narrow group is reshaped to suit the map, and Undo brings it back",
 
 test("a radial group stays radial", async ({ page }) => {
   await boot(page, { prefs: { groups: { Core: { nodeScalePercent: 125, spacingScalePercent: 120, maxDevicesPerRow: 4, layoutShape: "radial", maxRings: 1 } } } });
-  await arrange(page).click();
+  await arrange(page);
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
   expect(innerShape(after)[0]).toEqual(innerShape(piledUp)[0]);
@@ -114,16 +119,16 @@ test("a radial group stays radial", async ({ page }) => {
 
 test("Undo goes away once the map is changed another way", async ({ page }) => {
   await boot(page);
-  await arrange(page).click();
+  await arrange(page);
   await expect(page.locator(".topo-pathbar")).toBeVisible();
   await page.locator(".topology-toolbar--ribbon").getByRole("button", { name: "Display" }).click();
   await page.getByRole("button", { name: "Reset view" }).click();
   await expect(page.locator(".topo-pathbar")).toHaveCount(0);
 });
 
-test("Arrange groups works with the boxes switched off", async ({ page }) => {
+test("Auto-arrange works with the boxes switched off", async ({ page }) => {
   await boot(page, { prefs: { showGroupZones: false } });
-  await arrange(page).click();
+  await arrange(page);
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
   expect(tooClose(after)).toEqual([]);
@@ -131,21 +136,22 @@ test("Arrange groups works with the boxes switched off", async ({ page }) => {
 
 test("a hidden group is kept whole and clear of the arranged ones", async ({ page }) => {
   await boot(page, { hidden: ["Office"] });
-  await arrange(page).click();
+  await arrange(page);
   const after = await saved(page);
   expect(overlapping(after)).toEqual([]);
   expect(innerShape(after).at(-1)).toEqual(innerShape(piledUp).at(-1));
 });
 
-test("Arrange groups needs at least two groups", async ({ page }) => {
-  await boot(page, { list: devices.filter((d) => d.topology_group === "Core"), links: [] });
-  await expect(arrange(page)).toBeDisabled();
+test("the map controls have no arrange button of their own", async ({ page }) => {
+  await boot(page);
+  await expect(page.locator(".topology-canvas-controls").getByRole("button", { name: "Path" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /arrange/i })).toHaveCount(0);
 });
 
 for (const width of [1280, 390]) {
   test(`the map controls stay on one line inside the map at ${width}px`, async ({ page }) => {
     await boot(page, { width });
-    await expect(arrange(page)).toBeVisible();
+    await expect(page.locator(".topology-canvas-controls").getByRole("button", { name: "Path" })).toBeVisible();
     const box = (await page.locator(".topology-canvas-controls").boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.height).toBeLessThanOrEqual(50);
@@ -167,7 +173,7 @@ for (const width of [1920, 1440, 1280, 1200, 1100, 1000]) {
     await page.locator(".topo-stat-btn--devices").click();
     await page.locator(".topo-entity-row", { hasText: "host-1" }).first().click();
     await expect(page.locator(".details-panel")).toBeVisible();
-    await arrange(page).click();
+    await arrange(page);
     await expect(page.locator(".topo-pathbar")).toBeVisible();
     const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
     const parts = [await at(".topology-canvas-controls"), await at(".topo-entity-actions"), await at(".topo-pathbar")];
@@ -179,7 +185,7 @@ for (const width of [1920, 1440, 1280, 1200, 1100, 1000]) {
 for (const width of [1280, 1000, 390]) {
   test(`arranged groups are not hidden behind the map controls at ${width}px`, async ({ page }) => {
     await boot(page, { width });
-    await arrange(page).click();
+    await arrange(page);
     const controls = (await page.locator(".topology-canvas-controls").boundingBox())!;
     const headers = page.locator(".topology-group-header");
     await expect(headers).toHaveCount(5);
@@ -190,9 +196,11 @@ for (const width of [1280, 1000, 390]) {
   });
 }
 
-test("the Undo bar is readable on a phone", async ({ page }) => {
+test("the menu closes after arranging on a phone, so the Undo bar can be reached", async ({ page }) => {
   await boot(page, { width: 390 });
-  await arrange(page).click();
+  await displayButton(page).click();
+  await page.locator(".toolbar-display-panel").getByRole("button", { name: "Auto-arrange" }).click();
+  await expect(page.locator(".toolbar-display-panel")).toHaveCount(0);
   const undo = page.locator(".topo-pathbar").getByRole("button", { name: "Undo" });
   await undo.click({ timeout: 3000 });
   await expect(page.locator(".topo-pathbar")).toHaveCount(0);
@@ -205,7 +213,7 @@ for (const [name, map] of [["README", readmeMap], ["busy", busyMap]] as const) {
     await setupTopologyMocks(page, map.devices, map.relationships);
     await page.goto("/topology");
     await expect(page.locator(".topo-minimap")).toBeVisible();
-    await arrange(page).click();
+    await arrange(page);
     await expect(page.locator(".topo-pathbar")).toBeVisible();
     const mini = (await page.locator(".topo-minimap").boundingBox())!;
     await expect.poll(async () => page.locator(".topology-overlay-node").evaluateAll((nodes, box) => nodes.filter((node) => {
@@ -240,7 +248,7 @@ test("Auto-arrange, Spacing and Per row keep the group's lead device on top", as
 
 test("the bar offering Undo does not cover a device", async ({ page }) => {
   await boot(page, { list: readmeMap.devices, links: readmeMap.relationships, positions: {} });
-  await arrange(page).click();
+  await arrange(page);
   const bar = page.locator(".topo-pathbar");
   await expect(bar).toBeVisible();
   const box = (await bar.boundingBox())!;

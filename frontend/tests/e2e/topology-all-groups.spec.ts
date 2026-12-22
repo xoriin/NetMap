@@ -108,6 +108,21 @@ test("one Undo takes back a whole slider drag", async ({ page }) => {
   await expect.poll(() => saved(page).then((p) => p["device-24"])).toEqual(start["device-24"]);
 });
 
+test("Display starts on All groups", async ({ page }) => {
+  await boot(page);
+  await expect(panel(page).locator("select option:checked")).toHaveText("All groups");
+  await expect(panel(page).getByRole("button", { name: "Reset groups" })).toBeEnabled();
+});
+
+test("Auto-arrange on one group leaves the others where they are", async ({ page }) => {
+  await boot(page);
+  await panel(page).locator("select").selectOption({ label: "Core" });
+  await panel(page).getByRole("button", { name: "Auto-arrange" }).click();
+  await expect.poll(() => saved(page).then((p) => p["device-5"])).not.toEqual(start["device-5"]);
+  const after = await saved(page);
+  for (const d of devices.filter((own) => own.topology_group !== "Core")) expect(after[`device-${d.id}`]).toEqual(start[`device-${d.id}`]);
+});
+
 test("Rings moves the devices straight away and Undo puts them back", async ({ page }) => {
   await boot(page);
   await chooseAll(page);
