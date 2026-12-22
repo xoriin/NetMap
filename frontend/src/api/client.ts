@@ -1546,6 +1546,35 @@ export type AccessTokenRefresh =
   /** A network or server error; the session may still be fine, so try again later. */
   | { status: "failed" };
 
+const ROTATION_ATTEMPTS = 8;
+const ROTATION_WAIT_MS = 1000;
+
+/**
+ * Tabs share one refresh cookie, and each rotation retires it, so a tab that loses the race gets a
+ * 401. The CSRF cookie changes with every rotation: when it does, the shared cookie is fresh again.
+ */
+async function rotateSession(): Promise<TokenPair> {
+  for (let attempt = 1; ; attempt += 1) {
+    const before = readCookie("netmap_csrf");
+    try {
+      return await request<TokenPair>("/api/v1/auth/refresh", { method: "POST", body: JSON.stringify({}) });
+    } catch (err) {
+      const lostRace = err instanceof ApiError && (err.status === 401 || err.status === 403);
+      if (!lostRace || !before || attempt >= ROTATION_ATTEMPTS || !(await csrfCookieChanged(before))) throw err;
+    }
+  }
+}
+
+async function csrfCookieChanged(before: string): Promise<boolean> {
+  const deadline = Date.now() + ROTATION_WAIT_MS;
+  while (Date.now() < deadline) {
+    const now = readCookie("netmap_csrf");
+    if (now && now !== before) return true;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return false;
+}
+
 /**
  * Rotate the access token through the single-flight refresh, for callers that
  * can't rely on `request()`'s 401 retry (e.g. the live log WebSocket). Only a
@@ -1736,10 +1765,7 @@ export const api = {
     request<void>(`/api/v1/auth/users/${userId}/totp`, { method: "DELETE", token }),
   refresh: () => {
     if (!_pendingRefresh) {
-      _pendingRefresh = request<TokenPair>("/api/v1/auth/refresh", {
-        method: "POST",
-        body: JSON.stringify({}),
-      })
+      _pendingRefresh = rotateSession()
         .then((tokens) => {
           notifyTokenRefresh(tokens);
           return tokens;
