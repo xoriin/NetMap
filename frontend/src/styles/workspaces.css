@@ -3868,12 +3868,6 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 
 .status-dot.offline,
 .status-dot.unhealthy {
-  background: #8a96a3;
-  --status-dot-glow: rgba(138, 150, 163, 0.46);
-  --status-dot-halo: rgba(138, 150, 163, 0.28);
-}
-
-.status-dot.unhealthy {
   background: var(--nm-danger);
   --status-dot-glow: rgba(224, 80, 80, 0.55);
   --status-dot-halo: rgba(224, 80, 80, 0.30);
