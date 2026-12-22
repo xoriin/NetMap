@@ -366,11 +366,10 @@
    the 3px teal left edge from the VLAN table. Rows with a real border-left
    mechanism (vlan, inventory, security groups) colour their own border;
    everything else gets the edge via an inset shadow (no layout shift). */
-.admin-users-row:hover { background: var(--nm-row-hover); }
+
 
 .dash-device-row:hover,
 .audit-log-row:hover,
-.admin-users-row:hover,
 .icon-mgr-pack-row:hover {
   box-shadow: inset 3px 0 0 var(--nm-row-hover-edge);
 }

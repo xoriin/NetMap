@@ -41,11 +41,6 @@
   flex: 0 0 auto;
 }
 
-.admin-user-name .nm-pill {
-  margin-left: 6px;
-  vertical-align: middle;
-}
-
 /* ── SSO provider test results (Admin -> Security) ──────────────────────── */
 .sso-check-list {
   display: grid;
@@ -391,35 +386,6 @@
 
 /* Keep the scroll viewport shrinkable and the rows wide enough for their actions.
    Narrow screens scroll inside the table instead of clipping buttons at the panel edge. */
-.admin-layout .admin-users-table--accounts {
-  min-width: 0;
-}
-
-.admin-layout .admin-users-table--accounts .admin-users-header,
-.admin-layout .admin-users-table--accounts .admin-users-row {
-  min-width: 900px;
-  grid-template-columns: minmax(220px, 1fr) 152px 100px 268px;
-}
-
-.admin-layout .admin-users-table--wide-actions {
-  min-width: 0;
-}
-
-.admin-layout .admin-users-table--wide-actions .admin-users-header,
-.admin-layout .admin-users-table--wide-actions .admin-users-row {
-  min-width: 990px;
-  grid-template-columns: minmax(220px, 1fr) 152px 100px 356px;
-}
-
-.admin-layout .admin-users-actions-heading {
-  padding-right: 0;
-  text-align: right;
-}
-
-.admin-layout .admin-user-row-actions {
-  flex-wrap: nowrap;
-  gap: 6px;
-}
 
 .admin-layout .admin-alert-delivery-panel,
 .admin-layout .admin-security-audit-panel {
@@ -451,7 +417,6 @@
 .alert-delivery-related li:not(:last-child) { border-bottom: 1px solid var(--nm-popup-divider); }
 
 .admin-layout .admin-data-table-wrap,
-.admin-layout .admin-users-table,
 .admin-layout .notif-methods-table,
 .admin-layout .audit-log-table {
   overflow-x: auto;
@@ -500,7 +465,6 @@
 .admin-layout .admin-data-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--nm-row-hover-edge); }
 .admin-layout .admin-table-nowrap { white-space: nowrap; }
 
-.admin-layout .admin-users-header,
 .admin-layout .audit-log-header {
   border-bottom-color: var(--nm-table-header-border);
   background: var(--nm-table-header-bg);
@@ -511,7 +475,6 @@
   text-transform: uppercase;
 }
 
-.admin-layout .admin-users-row,
 .admin-layout .audit-log-row,
 .admin-layout .notif-method-row {
   border-bottom-color: var(--nm-border);
@@ -519,13 +482,11 @@
   color: var(--nm-text-muted);
 }
 
-.admin-layout .admin-users-row:last-child,
 .admin-layout .audit-log-row:last-child,
 .admin-layout .notif-method-row:last-child {
   border-bottom: 0;
 }
 
-.admin-layout .admin-users-row:hover,
 .admin-layout .audit-log-row:hover,
 .admin-layout .notif-method-row:hover,
 .admin-layout .entity-colors-row:hover {
@@ -533,14 +494,6 @@
   box-shadow: inset 3px 0 0 var(--nm-row-hover-edge);
 }
 
-.admin-layout .admin-users-row.admin-users-row--editing,
-.admin-layout .admin-users-row.admin-users-row--editing:hover {
-  border-left: 3px solid var(--nm-accent);
-  background: var(--nm-row-selected);
-  box-shadow: inset 3px 0 0 var(--nm-accent);
-}
-
-.admin-layout .admin-user-name,
 .admin-layout .notif-method-name,
 .admin-layout .audit-actor,
 .admin-layout .rbac-perm-label-text strong,
@@ -548,7 +501,6 @@
   color: var(--nm-text);
 }
 
-.admin-layout .admin-user-email,
 .admin-layout .notif-method-meta,
 .admin-layout .audit-detail,
 .admin-layout .audit-time,
@@ -730,36 +682,6 @@
 
 .admin-layout .admin-schedule-error { margin-left: 4px; color: var(--nm-danger); }
 
-.admin-layout .admin-role-select {
-  border-color: var(--nm-border-strong);
-  background: var(--nm-modal-input);
-  color: var(--nm-text-muted);
-}
-
-.admin-layout .admin-role-select--superadmin {
-  border-color: color-mix(in srgb, var(--nm-danger) 34%, var(--nm-border));
-  background: var(--nm-danger-soft);
-  color: var(--nm-danger);
-}
-
-.admin-layout .admin-role-select--networkadmin {
-  border-color: var(--nm-tab-active-border);
-  background: var(--nm-tab-active-bg);
-  color: var(--nm-accent-strong);
-}
-
-.admin-layout .admin-role-select--securityanalyst {
-  border-color: color-mix(in srgb, var(--nm-warning) 36%, var(--nm-border));
-  background: var(--nm-warning-soft);
-  color: color-mix(in srgb, var(--nm-warning) 82%, var(--nm-text));
-}
-
-.admin-layout .admin-role-select--viewer {
-  border-color: var(--nm-border);
-  background: var(--nm-surface-soft);
-  color: var(--nm-text-muted);
-}
-
 .admin-layout .notif-status-badge--active {
   border-color: color-mix(in srgb, var(--nm-success) 34%, var(--nm-border));
   background: var(--nm-success-soft);
@@ -769,24 +691,6 @@
 .admin-layout .notif-status-badge--off {
   background: var(--nm-surface-soft);
   color: var(--nm-text-muted);
-}
-
-.admin-layout .admin-email-input {
-  border-color: var(--nm-accent);
-  background: var(--nm-modal-input);
-  color: var(--nm-text);
-}
-
-.admin-layout .admin-email-btn {
-  border-color: var(--nm-border-strong);
-  background: var(--nm-surface-soft);
-  color: var(--nm-text-muted);
-}
-
-.admin-layout .admin-email-btn--save {
-  border-color: color-mix(in srgb, var(--nm-success) 34%, var(--nm-border));
-  background: var(--nm-success-soft);
-  color: var(--nm-success);
 }
 
 .admin-layout .audit-category-badge--device {
@@ -1158,9 +1062,7 @@ body.theme-dark .admin-layout .admin-task-panel--nested > .admin-task-title {
 .audit-context { overflow: hidden; color: var(--nm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
 
 /* SNMP: separate port, timeout and retries columns in table text size */
-.admin-layout .admin-snmp-table .admin-users-header,
-.admin-layout .admin-snmp-table .admin-users-row { grid-template-columns: minmax(0, 1.4fr) 90px 80px 90px 80px 150px; }
-.admin-layout .admin-snmp-table .admin-users-row > span { color: var(--nm-text); font-size: var(--nm-text-md); font-variant-numeric: tabular-nums; }
+
 .admin-layout .admin-snmp-table .admin-row-actions { justify-content: flex-end; }
 .admin-layout .admin-snmp-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
@@ -1174,7 +1076,6 @@ body.theme-dark .admin-layout .admin-task-panel--nested > .admin-task-title {
 }
 .nm-console-side .cloud-provider-create { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; background: none; }
 .nm-console-side .cloud-provider-create > button { justify-self: start; }
-.admin-layout .admin-snmp-table .admin-col-right { text-align: right; }
 
 /* Side-column bar lists start at the same inset as the console forms beside them. */
 .admin-layout .nm-console-side > .admin-system-card > .nm-chart-body { padding-top: var(--nm-space-4); }

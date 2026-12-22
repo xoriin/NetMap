@@ -2009,55 +2009,6 @@ body:not(.theme-dark) .inventory-row.active:hover {
   opacity: 0.9;
 }
 
-.admin-users-table {
-  border: 1px solid rgba(210, 214, 218, 0.85);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.admin-users-header,
-.admin-users-row {
-  display: grid;
-  grid-template-columns: minmax(200px, 1.5fr) 152px 100px 225px;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-}
-
-.admin-users-header {
-  border-bottom: 1px solid var(--nm-surface-tint);
-  color: var(--nm-text-muted);
-  background: var(--nm-bg-elevated);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.admin-users-row {
-  border-bottom: 1px solid #edf2f5;
-}
-
-.admin-users-row:last-child {
-  border-bottom: 0;
-}
-
-.admin-users-row--editing {
-  background: var(--nm-row-selected);
-  border-left: 3px solid var(--nm-accent);
-}
-
-.admin-users-row strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.admin-users-row select {
-  min-height: 36px;
-  border: 1px solid #c8d3dd;
-  border-radius: 6px;
-  padding: 6px 8px;
-}
-
 .admin-create-form {
   border-top: 1px solid #edf2f5;
   padding-top: 12px;

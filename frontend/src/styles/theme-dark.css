@@ -448,10 +448,6 @@ body.theme-dark .notif-result.err {
   background: color-mix(in srgb, var(--nm-danger) 12%, transparent);
   color: #e08080;
 }
-body.theme-dark .admin-users-row--editing {
-  background: var(--nm-row-selected);
-  border-left-color: var(--nm-accent);
-}
 body.theme-dark .notif-method-row {
   background: var(--nm-table-row-bg);
   border-bottom-color: rgba(255, 255, 255, 0.06);
@@ -581,8 +577,7 @@ body.theme-dark .details-edit-hint {
 }
 
 body.theme-dark .security-table-header,
-body.theme-dark .inventory-table-header,
-body.theme-dark .admin-users-header {
+body.theme-dark .inventory-table-header {
   border-color: var(--nm-table-header-border);
   color: var(--nm-table-header-text);
   background: var(--nm-table-header-bg);
@@ -590,7 +585,6 @@ body.theme-dark .admin-users-header {
 
 body.theme-dark .security-row,
 body.theme-dark .inventory-row,
-body.theme-dark .admin-users-row,
 body.theme-dark .tool-result-list li,
 body.theme-dark .tool-hop-row,
 body.theme-dark .tool-status,
@@ -655,18 +649,6 @@ body.theme-dark .subnet-ref-current td {
 body.theme-dark .inventory-row {
   border-bottom-color: rgba(255, 255, 255, 0.04);
 }
-
-body.theme-dark .admin-user-name { color: var(--nm-text); }
-body.theme-dark .admin-user-email { color: var(--nm-text-muted); }
-body.theme-dark .admin-email-placeholder { color: var(--nm-text-muted); }
-body.theme-dark .admin-email-pencil { color: var(--nm-text-faint); }
-body.theme-dark .admin-email-input { background: var(--nm-modal-input); border-color: var(--nm-accent); color: var(--nm-text); }
-body.theme-dark .admin-email-btn { border-color: var(--nm-border); background: var(--nm-surface); color: var(--nm-text-muted); }
-body.theme-dark .admin-email-btn--save { border-color: #1a5a34; background: #0d2e1a; color: #4fbc80; }
-body.theme-dark .admin-role-select--superadmin { border-color: #7a3030; background: #1e0e0e; color: #e09090; }
-body.theme-dark .admin-role-select--networkadmin { border-color: var(--nm-border-strong); background: var(--nm-surface); color: var(--nm-accent); }
-body.theme-dark .admin-role-select--securityanalyst { border-color: #6a5010; background: #1a1200; color: #d4a040; }
-body.theme-dark .admin-role-select--viewer { border-color: var(--nm-border-strong); background: var(--nm-surface); color: var(--nm-text-muted); }
 body.theme-dark .status-pill.online  { color: #4ade80; background: rgba(74,222,128,0.1);   border-color: rgba(74,222,128,0.25); }
 body.theme-dark .status-pill.offline { color: #f87171; background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.25); }
 body.theme-dark .status-pill.online::before  { background: #4ade80; }
@@ -1231,9 +1213,7 @@ body.theme-dark .topology-toolbar p {
 
   .scan-form-grid,
 .scan-table-header,
-.scan-row,
-.admin-users-header,
-.admin-users-row {
+.scan-row {
     grid-template-columns: 1fr;
   }
 
@@ -1357,91 +1337,20 @@ body.theme-dark .topology-toolbar p {
 
 /* Admin tabs */
 .admin-tab-content { padding-top: 4px; }
-.admin-search {
-  margin-bottom: 12px;
-}
-.admin-col-center { display: flex; align-items: center; justify-content: center; }
-.admin-user-identity {
-  display: flex; align-items: center; gap: 10px; overflow: hidden; min-width: 0;
-}
-.admin-user-avatar-wrap {
-  position: relative; flex-shrink: 0;
-}
 .admin-user-avatar {
   width: 36px; height: 36px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: 11px; font-weight: 800; color: white; flex-shrink: 0;
   text-transform: uppercase; letter-spacing: 0.03em;
-  cursor: pointer; overflow: hidden; position: relative;
-  transition: filter 0.15s;
+  overflow: hidden;
 }
-.admin-user-avatar:hover { filter: brightness(0.88); }
-.admin-user-avatar:hover .admin-avatar-overlay { opacity: 1; }
 .admin-avatar-img {
   width: 100%; height: 100%; object-fit: cover; display: block;
 }
-.admin-avatar-initials { pointer-events: none; }
-.admin-avatar-overlay {
-  position: absolute; inset: 0; display: flex; align-items: center;
-  justify-content: center; background: rgba(0,0,0,0.42); border-radius: 50%;
-  opacity: 0; transition: opacity 0.15s; color: #fff;
-}
-.admin-avatar-clear {
-  display: none; position: absolute; top: -3px; right: -3px;
-  width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #fff;
-  background: #c53030; color: var(--nm-surface); font-size: 10px; line-height: 1;
-  align-items: center; justify-content: center; cursor: pointer;
-  padding: 0; min-height: unset; font-weight: 900;
-}
-.admin-user-avatar-wrap:hover .admin-avatar-clear { display: flex; }
 .admin-user-avatar--superadmin { background: linear-gradient(135deg, #9b2020, #c53030); }
 .admin-user-avatar--networkadmin { background: linear-gradient(135deg, var(--nm-accent-strong), #1d8c9e); }
 .admin-user-avatar--securityanalyst { background: linear-gradient(135deg, #7a5200, #b07800); }
 .admin-user-avatar--viewer { background: linear-gradient(135deg, #4a6278, #6688a0); }
-.admin-user-info { overflow: hidden; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.admin-user-name {
-  font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; color: var(--nm-text);
-}
-.admin-email-display {
-  display: inline-flex; align-items: center; gap: 4px; background: none; border: none;
-  min-height: 24px; padding: 0; cursor: pointer; max-width: 100%; min-width: 0;
-  text-align: left; border-radius: 3px;
-}
-.admin-email-display:hover .admin-email-pencil { opacity: 1; }
-.admin-user-email {
-  font-size: 11px; color: #5a7d94; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.admin-email-placeholder {
-  font-size: 11px; color: var(--nm-text-muted); font-style: italic;
-}
-.admin-email-pencil { opacity: 0; color: #9ab0bc; flex-shrink: 0; transition: opacity 0.12s; }
-.admin-email-edit-row {
-  display: flex; align-items: center; gap: 3px; min-width: 0;
-}
-.admin-email-input {
-  font-size: 11px; padding: 2px 6px; border: 1px solid var(--nm-accent); border-radius: 4px;
-  min-width: 0; flex: 1; min-height: unset; height: 22px; background: #fff;
-  outline: none; color: var(--nm-text);
-}
-.admin-email-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--nm-border);
-  background: var(--nm-bg-elevated); cursor: pointer; flex-shrink: 0; padding: 0; color: var(--nm-text-muted);
-  min-height: unset;
-}
-.admin-email-btn--save { border-color: #a8dfbf; background: var(--nm-surface-soft); color: #1a6e3a; }
-.admin-role-select {
-  font-size: 11px; padding: 4px 8px; border-radius: 12px; font-weight: 700;
-  cursor: pointer; border: 1.5px solid; line-height: 1.3; width: 100%;
-}
-.admin-role-select:disabled { opacity: 0.7; cursor: not-allowed; }
-.admin-role-select--superadmin { border-color: #e8b0b0; background: var(--nm-surface); color: #7a1f1f; }
-.admin-role-select--networkadmin { border-color: #8ec5cf; background: var(--nm-surface-soft); color: #155060; }
-.admin-role-select--securityanalyst { border-color: #d4c070; background: var(--nm-surface); color: #5a4200; }
-.admin-role-select--viewer { border-color: var(--nm-border-strong); background: var(--nm-bg-elevated); color: #3a5468; }
-.admin-status-toggle { display: flex; align-items: center; cursor: pointer; }
-.admin-status-toggle input[type="checkbox"] { display: none; }
 .admin-row-actions { display: flex; gap: 4px; flex-wrap: nowrap; align-items: center; justify-content: center; }
 .admin-panel-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .alert-test-results {
@@ -1450,8 +1359,6 @@ body.theme-dark .topology-toolbar p {
   gap: 3px;
   margin-top: 6px;
 }
-.admin-reset-form { margin-top: 16px; border-top: 1px solid var(--nm-surface-tint); padding-top: 16px; }
-.admin-reset-actions { display: flex; gap: 8px; margin-top: 8px; }
 .device-type-icon-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
