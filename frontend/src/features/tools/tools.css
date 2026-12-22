@@ -577,17 +577,18 @@ body.theme-dark .tools-workspace .tool-output {
 .dns-common-types > span {
   margin-right: 2px;
   color: var(--nm-text-muted);
-  font-size: 10px;
+  font-size: var(--nm-text-xs);
 }
 
 .dns-common-types button {
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius-sm);
-  padding: 3px 7px;
+  min-height: 28px;
+  padding: 3px 8px;
   background: var(--nm-surface-soft);
   color: var(--nm-text-muted);
   cursor: pointer;
-  font-size: 10px;
+  font-size: var(--nm-text-xs);
   font-weight: 700;
 }
 

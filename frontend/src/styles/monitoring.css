@@ -3279,12 +3279,13 @@ body.theme-dark .rbac-delete-btn { color: #e07070; }
   background: none;
   border: none;
   cursor: pointer;
+  min-width: 28px;
   padding: 2px 4px;
   border-radius: 4px;
   color: #b8c8d8;
   transition: color 0.15s, background 0.15s;
   line-height: 1;
-  min-height: unset;
+  min-height: 28px;
   box-shadow: none;
 }
 .fav-btn:hover { color: #e8b840; background: rgba(232,184,64,0.1); }

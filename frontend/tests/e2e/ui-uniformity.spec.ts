@@ -105,6 +105,14 @@ test("inventory keeps the last known status when live ping is off", async ({ pag
   await expect(page.locator(".inventory-stats .dash-stat--green").first()).toContainText("Last known, live ping off");
 });
 
+test("small controls keep a usable click area", async ({ page }) => {
+  await start(page, "light", "/inventory#devices");
+  for (const [selector, size] of [[".fav-btn", 28], [".inventory-sort-btn", 24], [".inventory-row-device", 24]] as const) {
+    const box = await page.locator(selector).first().boundingBox();
+    expect(box!.height, selector).toBeGreaterThanOrEqual(size);
+  }
+});
+
 test("alert rule actions are fully visible on a laptop-width screen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const rule = {

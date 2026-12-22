@@ -1801,7 +1801,7 @@ body.theme-dark .topology-toolbar-right button:hover {
 }
 .admin-email-display {
   display: inline-flex; align-items: center; gap: 4px; background: none; border: none;
-  padding: 0; cursor: pointer; max-width: 100%; min-width: 0;
+  min-height: 24px; padding: 0; cursor: pointer; max-width: 100%; min-width: 0;
   text-align: left; border-radius: 3px;
 }
 .admin-email-display:hover .admin-email-pencil { opacity: 1; }

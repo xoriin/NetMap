@@ -1568,6 +1568,7 @@ body.theme-dark .topology-overlay-label {
 
 .inventory-row-device {
   display: flex;
+  min-height: 24px;
   align-items: center;
   gap: 7px;
   min-width: 0;
@@ -1677,6 +1678,7 @@ body.theme-dark .topology-overlay-label {
 
 .inventory-sort-btn {
   display: inline-flex;
+  min-height: 24px;
   align-items: center;
   gap: 3px;
   background: none;

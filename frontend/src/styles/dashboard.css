@@ -339,8 +339,7 @@ body.theme-dark .inv-stat-chip--muted { color: var(--nm-text-muted); border-colo
   cursor: pointer;
   color: #9a3030;
   padding: 0;
-  min-height: unset;
-  height: auto;
+  min-height: 24px;
   transition: opacity 0.15s, background 0.15s;
 }
 
@@ -359,7 +358,7 @@ body.theme-dark .inv-stat-chip--muted { color: var(--nm-text-muted); border-colo
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
-  min-height: unset;
+  min-height: 24px;
   height: auto;
 }
 
@@ -574,7 +573,7 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0;
+  padding: 0 6px;
   border: none;
   background: none;
   line-height: 1;
@@ -582,7 +581,7 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   font-weight: 600;
   color: var(--nm-accent);
   cursor: pointer;
-  min-height: unset;
+  min-height: 28px;
   height: auto;
   transition: color 0.13s;
 }
