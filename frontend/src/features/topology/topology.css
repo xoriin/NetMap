@@ -736,10 +736,10 @@ body.theme-dark .topology-details-panel dd {
 body.theme-dark .topology-overlay-label {
   max-width: 11em;
   padding: 3px 7px;
-  border: 1px solid #30485b;
+  border: 1px solid var(--nm-border-strong);
   border-radius: 6px;
   background: rgba(7, 19, 29, 0.94);
-  color: #d8e5ef;
+  color: var(--nm-text);
   font-weight: 600;
   overflow-wrap: anywhere;
   text-align: center;
@@ -753,7 +753,7 @@ body.theme-dark .topology-overlay-label {
 
 body:not(.theme-dark) .topology-device-icon-frame {
   border-color: #91a5b4;
-  background: #f8fbfd;
+  background: var(--nm-surface);
   box-shadow: 0 4px 12px rgba(38, 58, 72, 0.14);
 }
 
@@ -770,7 +770,7 @@ body:not(.theme-dark) .topology-overlay-node.status-disabled .topology-device-ic
 body:not(.theme-dark) .topology-overlay-node.canvas-hover .topology-device-icon-frame,
 body:not(.theme-dark) .topology-overlay-node.panel-glow .topology-device-icon-frame {
   border-color: #70899b;
-  background: #f0f7fa;
+  background: var(--nm-bg-elevated);
 }
 
 body:not(.theme-dark) .topology-overlay-label {

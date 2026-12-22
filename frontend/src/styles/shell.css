@@ -86,7 +86,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: #f0f4f8;
+  background: var(--nm-surface-soft);
   position: relative;
   min-height: 100vh;
 }
@@ -268,7 +268,7 @@
 }
 
 .sidebar-link.active {
-  background: linear-gradient(90deg, rgba(29, 154, 176, 0.28) 0%, rgba(29, 154, 176, 0.06) 65%, transparent 100%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--nm-accent) 28%, transparent) 0%, color-mix(in srgb, var(--nm-accent) 6%, transparent) 65%, transparent 100%);
   border-left-color: var(--nm-accent);
   color: var(--nm-sidebar-active);
   font-weight: 650;
@@ -548,11 +548,11 @@ body.route-ipam .workspace > :last-child {
 .app-topbar-status {
   gap: 7px;
   min-height: 30px;
-  border: 1px solid rgba(34, 160, 107, 0.22);
+  border: 1px solid color-mix(in srgb, var(--nm-success) 22%, transparent);
   border-radius: 999px;
   padding: 5px 10px;
   color: #17704d;
-  background: rgba(34, 160, 107, 0.08);
+  background: color-mix(in srgb, var(--nm-success) 8%, transparent);
   font-size: 12px;
   font-weight: 750;
 }
@@ -584,7 +584,7 @@ body.route-ipam .workspace > :last-child {
 
 .app-topbar-status--paused {
   border-color: rgba(130, 150, 165, 0.3);
-  color: #536879;
+  color: var(--nm-text-muted);
   background: rgba(130, 150, 165, 0.12);
 }
 .app-topbar-status--paused span {
@@ -793,7 +793,7 @@ body.route-locations .topology-content {
 
 .auth-card p {
   margin: 0 0 6px;
-  color: #587183;
+  color: var(--nm-text-muted);
   font-size: 13px;
   font-weight: 700;
 }
@@ -832,7 +832,7 @@ body.route-locations .topology-content {
   gap: 8px;
   padding-bottom: 24px;
   margin-bottom: 22px;
-  border-bottom: 1px solid rgba(209, 220, 230, 0.8);
+  border-bottom: 1px solid var(--nm-border);
 }
 
 .auth-brand-row {
@@ -867,14 +867,14 @@ body.route-locations .topology-content {
   margin: 0 0 4px;
   font-size: 16px;
   font-weight: 700;
-  color: #1a2c38;
+  color: var(--nm-text);
   letter-spacing: -0.01em;
 }
 
 .auth-card {
   width: min(100%, 420px);
   padding: 28px 28px 24px;
-  border: 1px solid rgba(210, 214, 218, 0.85);
+  border: 1px solid var(--nm-border);
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.10), 0 1px 6px rgba(0, 0, 0, 0.06);
@@ -920,7 +920,7 @@ body.route-locations .topology-content {
   display: grid;
   gap: 6px;
   margin-top: 18px;
-  color: #4a6070;
+  color: var(--nm-text-muted);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -930,11 +930,11 @@ body.route-locations .topology-content {
   min-height: 46px;
   width: 100%;
   box-sizing: border-box;
-  border: 1.5px solid #d0dbe5;
+  border: 1.5px solid var(--nm-border);
   border-radius: 10px;
   padding: 11px 14px;
-  color: #172026;
-  background: #ecf1f6;
+  color: var(--nm-text);
+  background: var(--nm-surface-soft);
   font-size: 14px;
   font-family: inherit;
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
@@ -942,7 +942,7 @@ body.route-locations .topology-content {
 
 .auth-card input:focus {
   border-color: #1d8a9d;
-  background: #f3f7fa;
+  background: var(--nm-bg-elevated);
   outline: none;
   box-shadow: 0 0 0 3px rgba(29, 138, 157, 0.14);
 }
@@ -990,8 +990,8 @@ body.route-locations .topology-content {
 .auth-card .auth-sso-btn {
   margin-top: 14px;
   color: #274355;
-  background: #eef4f8;
-  border: 1.5px solid #c6d4df;
+  background: var(--nm-surface-soft);
+  border: 1.5px solid var(--nm-border);
   box-shadow: none;
   font-weight: 600;
 }
@@ -1134,7 +1134,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
 
 .auth-reset-info {
   font-size: 13px;
-  color: #587183;
+  color: var(--nm-text-muted);
   margin: 0 0 8px;
   line-height: 1.55;
 }
@@ -1162,16 +1162,16 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
 .error-banner {
   margin-bottom: 16px;
   padding: 10px 14px;
-  background: rgba(224, 80, 80, 0.07);
-  border: 1px solid rgba(224, 80, 80, 0.28);
+  background: color-mix(in srgb, var(--nm-danger) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nm-danger) 28%, transparent);
   color: #7a1a1a;
 }
 
 .form-error {
   margin-top: 14px;
   padding: 8px 12px;
-  background: rgba(224, 80, 80, 0.07);
-  border: 1px solid rgba(224, 80, 80, 0.25);
+  background: color-mix(in srgb, var(--nm-danger) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nm-danger) 25%, transparent);
   color: #7a1a1a;
 }
 
@@ -1321,7 +1321,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
     min-width: 16px;
     padding: 0 4px;
     border-radius: 999px;
-    background: var(--dash-red, #e05050);
+    background: var(--dash-red, var(--nm-danger));
     color: #fff;
     font-size: 10px;
     font-style: normal;

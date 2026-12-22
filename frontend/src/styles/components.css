@@ -536,9 +536,9 @@ body.theme-dark .nm-chip:not(.nm-chip--empty):not(.nm-chip--nocolor) {
   height: 34px;
   max-width: 150px;
   padding: 0 8px;
-  border: 1px solid rgba(200, 213, 221, 0.9);
+  border: 1px solid var(--nm-border);
   border-radius: 8px;
-  background: #f8fafb;
+  background: var(--nm-surface);
   font-size: 12px;
   color: #263b4b;
   cursor: pointer;
@@ -771,7 +771,7 @@ body.theme-dark .nm-btn.nm-btn--success:hover:not(:disabled) {
 
 .nm-btn--active,
 .nm-btn.nm-btn--active {
-  border-color: rgba(29, 154, 176, 0.45);
+  border-color: color-mix(in srgb, var(--nm-accent) 45%, transparent);
   background: var(--nm-accent-soft);
   color: var(--nm-accent-strong);
 }
@@ -926,13 +926,13 @@ body.theme-dark .nm-search input.nm-input:focus { border-color: transparent; out
   line-height: 1.45;
 }
 
-.nm-alert--error { border-color: rgba(217, 75, 75, 0.28); background: var(--nm-danger-soft); color: var(--nm-danger); }
-.nm-alert--warning { border-color: rgba(212, 145, 44, 0.28); background: var(--nm-warning-soft); color: #7a5000; }
+.nm-alert--error { border-color: color-mix(in srgb, var(--nm-danger) 28%, transparent); background: var(--nm-danger-soft); color: var(--nm-danger); }
+.nm-alert--warning { border-color: color-mix(in srgb, var(--nm-warning) 28%, transparent); background: var(--nm-warning-soft); color: #7a5000; }
 .nm-alert--info { border-color: rgba(29, 154, 176, 0.25); background: var(--nm-accent-soft); color: var(--nm-accent-strong); }
 body.theme-dark .nm-alert--warning { color: #e8b040; }
-body:not(.theme-dark) .nm-alert--error { border-color: rgba(217, 75, 75, 0.55); background: rgba(217, 75, 75, 0.18); color: #9f2a2a; }
-body:not(.theme-dark) .nm-alert--warning { border-color: rgba(212, 145, 44, 0.6); background: rgba(212, 145, 44, 0.22); color: #6b4500; }
-body:not(.theme-dark) .nm-alert--info { border-color: rgba(29, 154, 176, 0.55); background: rgba(29, 154, 176, 0.18); color: #155a66; }
+body:not(.theme-dark) .nm-alert--error { border-color: color-mix(in srgb, var(--nm-danger) 55%, transparent); background: color-mix(in srgb, var(--nm-danger) 18%, transparent); color: #9f2a2a; }
+body:not(.theme-dark) .nm-alert--warning { border-color: color-mix(in srgb, var(--nm-warning) 60%, transparent); background: color-mix(in srgb, var(--nm-warning) 22%, transparent); color: #6b4500; }
+body:not(.theme-dark) .nm-alert--info { border-color: color-mix(in srgb, var(--nm-accent) 55%, transparent); background: color-mix(in srgb, var(--nm-accent) 18%, transparent); color: #155a66; }
 
 .nm-status {
   display: inline-flex;
@@ -946,9 +946,9 @@ body:not(.theme-dark) .nm-alert--info { border-color: rgba(29, 154, 176, 0.55); 
   white-space: nowrap;
 }
 
-.nm-status--online { border-color: rgba(45, 157, 120, 0.25); background: var(--nm-success-soft); color: var(--nm-success); }
-.nm-status--offline { border-color: rgba(217, 75, 75, 0.25); background: var(--nm-danger-soft); color: var(--nm-danger); }
-.nm-status--warning { border-color: rgba(212, 145, 44, 0.25); background: var(--nm-warning-soft); color: #7a5000; }
+.nm-status--online { border-color: color-mix(in srgb, var(--nm-success) 25%, transparent); background: var(--nm-success-soft); color: var(--nm-success); }
+.nm-status--offline { border-color: color-mix(in srgb, var(--nm-danger) 25%, transparent); background: var(--nm-danger-soft); color: var(--nm-danger); }
+.nm-status--warning { border-color: color-mix(in srgb, var(--nm-warning) 25%, transparent); background: var(--nm-warning-soft); color: #7a5000; }
 .nm-status--unknown { border-color: var(--nm-border); background: rgba(160, 180, 192, 0.15); color: var(--nm-text-muted); }
 .nm-status--paused,
 .nm-status--disabled { border-color: var(--nm-border); border-style: dashed; background: transparent; color: var(--nm-text-muted); }
@@ -1326,19 +1326,19 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
 .nm-pill--online {
   background: var(--nm-success-soft);
   color: var(--nm-success);
-  border-color: rgba(34, 160, 107, 0.25);
+  border-color: color-mix(in srgb, var(--nm-success) 25%, transparent);
 }
 
 .nm-pill--offline {
   background: var(--nm-danger-soft);
   color: var(--nm-danger);
-  border-color: rgba(217, 75, 75, 0.25);
+  border-color: color-mix(in srgb, var(--nm-danger) 25%, transparent);
 }
 
 .nm-pill--warning {
   background: var(--nm-warning-soft);
   color: var(--nm-warning);
-  border-color: rgba(212, 145, 44, 0.25);
+  border-color: color-mix(in srgb, var(--nm-warning) 25%, transparent);
 }
 
 .nm-pill--neutral {

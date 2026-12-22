@@ -67,7 +67,7 @@
 
 .sso-check-row.ok .sso-check-status { color: var(--nm-success); }
 .sso-check-row.err {
-  border-color: rgba(217, 75, 75, 0.25);
+  border-color: color-mix(in srgb, var(--nm-danger) 25%, transparent);
   background: var(--nm-danger-soft);
 }
 .sso-check-row.err .sso-check-status { color: var(--nm-danger); }
