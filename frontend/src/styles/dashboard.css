@@ -108,9 +108,9 @@ body:not(.theme-dark) .tool-card,
 body:not(.theme-dark) .security-filters,
 body:not(.theme-dark) .security-results,
 body:not(.theme-dark) .admin-panel {
-  background: #f8fbfd;
-  border-color: rgba(150, 171, 190, 0.86);
-  box-shadow: 0 1px 3px rgba(23, 32, 38, 0.08), 0 5px 16px rgba(23, 32, 38, 0.06);
+  background: var(--nm-modal-section);
+  border-color: var(--nm-border);
+  box-shadow: var(--nm-shadow-sm);
 }
 
 /* Stat cards */
