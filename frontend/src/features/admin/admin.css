@@ -272,10 +272,10 @@
 }
 
 .admin-layout.nm-admin-workspace .admin-system-card > .nm-app-panel-header {
-  height: 44px;
+  height: auto;
   min-height: 44px;
   margin: 0;
-  padding: 0 18px;
+  padding: 5px 18px;
 }
 
 .admin-layout .admin-system-card-body {
@@ -992,6 +992,17 @@
   .admin-layout .nm-app-panel-header > :last-child:not(:first-child) {
     width: 100%;
     margin-left: 0;
+  }
+
+  .admin-layout.nm-admin-workspace .admin-panel.nm-app-panel > .nm-app-panel-header:has(> .nm-chart-actions > .nm-chart-actions:only-child) {
+    align-items: center;
+    flex-direction: row;
+    padding-block: 5px;
+  }
+
+  .admin-layout .nm-app-panel-header > .nm-chart-actions:last-child:has(> .nm-chart-actions:only-child) {
+    width: auto;
+    margin-left: auto;
   }
 
   .admin-layout .admin-panel-actions { justify-content: flex-start; }
