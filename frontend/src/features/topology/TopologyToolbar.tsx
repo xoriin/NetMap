@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, EyeOff, Eye, Layers3, Link2, Network, Plus, Route, Search } from "lucide-react";
+import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
 import { IconWifi, IconWifiOff } from "@tabler/icons-react";
 import type { Device, Site } from "../../api/client";
 import type { GroupLayoutShape } from "../../utils/topology";
 import { deviceLabel } from "../../utils/format";
+import { ToolbarMenuItem, ToolbarPopover } from "../../components/ToolbarMenu";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 
 export type GroupDisplayPref = {
   nodeScalePercent: number;
@@ -21,10 +23,9 @@ export const MIN_NODE_LABEL_FONT_SIZE = 10;
 export const MAX_NODE_LABEL_FONT_SIZE = 28;
 
 /**
- * Topology ribbon toolbar: site filter, status chips, view/export actions,
- * icon/label toggles, group-visibility dropdown, and the display-settings
- * dropdown. Owns only its dropdown open/close state — every layout-affecting
- * change is delegated to the orchestrator, which owns the cytoscape instance.
+ * Topology ribbon toolbar: site filter, status chips, and the Groups, Display,
+ * Export and Add menus. Every layout-affecting change is delegated to the
+ * orchestrator, which owns the cytoscape instance.
  */
 function DeviceSearch({ devices, onLocate }: { devices: Device[]; onLocate: (deviceId: number) => void }) {
   const [open, setOpen] = useState(false);
@@ -109,18 +110,27 @@ function DeviceSearch({ devices, onLocate }: { devices: Device[]; onLocate: (dev
 export function TopologyCanvasControls({
   devices,
   pathMode,
+  onFit,
   onLocateDevice,
   onTogglePathMode,
   onOpenLayouts,
 }: {
   devices: Device[];
   pathMode: boolean;
+  onFit: () => void;
   onLocateDevice: (deviceId: number) => void;
   onTogglePathMode: () => void;
   onOpenLayouts: () => void;
 }) {
+  const phoneLayout = useMediaQuery("(max-width: 760px)");
   return (
     <div className="topology-canvas-controls" aria-label="Topology canvas tools">
+      {!phoneLayout && (
+        <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary topology-canvas-control" title="Fit the whole map on screen" onClick={onFit}>
+          <Maximize size={14} aria-hidden="true" />
+          Fit
+        </button>
+      )}
       <DeviceSearch devices={devices} onLocate={onLocateDevice} />
       <button
         type="button"
@@ -241,8 +251,9 @@ export function TopologyToolbar({
   linkMode: boolean;
   onToggleLinkMode: () => void;
 }) {
-  const [showGroupsPanel, setShowGroupsPanel] = useState(false);
-  const [showDisplaySettings, setShowDisplaySettings] = useState(false);
+  const phoneLayout = useMediaQuery("(max-width: 760px)");
+  const chevron = <ChevronDown size={12} aria-hidden="true" />;
+  const canLink = totalDeviceCount >= 2;
 
   return (
     <div className="topology-toolbar topology-toolbar--ribbon">
@@ -251,239 +262,220 @@ export function TopologyToolbar({
         <span>Network map</span>
         <span className="topology-ribbon-count">{devices.length}</span>
       </div>
-      <div className="toolbar-divider" />
-      <div className="toolbar-group">
-        <div className="toolbar-group-controls">
-          <select
-            className="toolbar-select nm-select"
-            value={selectedSiteId ?? 0}
-            onChange={(event) => {
-              const id = Number(event.target.value);
-              onSiteChange(id === 0 ? null : id);
-            }}
-          >
-            <option value={0}>All Sites</option>
-            {sites.map((site) => (
-              <option key={site.id} value={site.id}>{site.display_name ?? site.name}</option>
-            ))}
-          </select>
-          <span className="inv-stat-chip inv-stat-chip--green">
-            <IconWifi size={13} className="inv-stat-chip-icon" />
-            <strong className="inv-stat-chip-count">{statusCounts.online}</strong>
-            <span className="inv-stat-chip-label">Online</span>
-          </span>
-          <span className={`inv-stat-chip ${statusCounts.offline > 0 ? "inv-stat-chip--red" : "inv-stat-chip--muted"}`}>
-            <IconWifiOff size={13} className="inv-stat-chip-icon" />
-            <strong className="inv-stat-chip-count">{statusCounts.offline}</strong>
-            <span className="inv-stat-chip-label">Offline</span>
-          </span>
-        </div>
-      </div>
-      <div className="toolbar-divider" />
-      <div className="toolbar-group">
-        <div className="toolbar-group-controls">
+      <select
+        className="toolbar-select nm-select"
+        aria-label="Filter by site"
+        value={selectedSiteId ?? 0}
+        onChange={(event) => {
+          const id = Number(event.target.value);
+          onSiteChange(id === 0 ? null : id);
+        }}
+      >
+        <option value={0}>All Sites</option>
+        {sites.map((site) => (
+          <option key={site.id} value={site.id}>{site.display_name ?? site.name}</option>
+        ))}
+      </select>
+      <span className="inv-stat-chip inv-stat-chip--green">
+        <IconWifi size={13} className="inv-stat-chip-icon" />
+        <strong className="inv-stat-chip-count">{statusCounts.online}</strong>
+        <span className="inv-stat-chip-label">Online</span>
+      </span>
+      <span className={`inv-stat-chip ${statusCounts.offline > 0 ? "inv-stat-chip--red" : "inv-stat-chip--muted"}`}>
+        <IconWifiOff size={13} className="inv-stat-chip-icon" />
+        <strong className="inv-stat-chip-count">{statusCounts.offline}</strong>
+        <span className="inv-stat-chip-label">Offline</span>
+      </span>
+      <span className="topology-ribbon-gap" />
+      {phoneLayout && (
+        <>
           <button type="button" className="nm-btn nm-btn--sm" onClick={onFit}>Fit</button>
           <button type="button" className="nm-btn nm-btn--sm" onClick={onResetLayout}>Reset view</button>
-          {canWrite && (
-            <>
-              <button type="button" className="nm-btn nm-btn--sm toolbar-export-btn" onClick={onExportPng}>PNG</button>
-              <button type="button" className="nm-btn nm-btn--sm toolbar-export-btn" onClick={onExportSvg}>SVG</button>
-              <button type="button" className="nm-btn nm-btn--sm toolbar-export-btn" onClick={onExportPdf}>PDF</button>
-            </>
+        </>
+      )}
+      <ToolbarPopover buttonClassName="nm-btn nm-btn--sm" panelClassName="toolbar-groups-panel" label={<>
+        Groups
+        {hiddenGroupNames.size > 0 && (
+          <span className="toolbar-btn-badge">{hiddenGroupNames.size}<span className="topology-ribbon-label">&nbsp;hidden</span></span>
+        )}
+        {chevron}
+      </>}>
+        <div className="toolbar-groups-actions">
+          <button type="button" className="nm-btn nm-btn--sm" onClick={onShowAllGroups}>
+            Show all
+          </button>
+          <button type="button" className="nm-btn nm-btn--sm" onClick={onHideAllGroups}>
+            Hide all
+          </button>
+        </div>
+        <div className="toolbar-groups-list">
+          {allGroupNames.map((groupName) => {
+            const isHidden = hiddenGroupNames.has(groupName);
+            const total = groupDeviceCounts.get(groupName) ?? 0;
+            return (
+              <button
+                key={groupName}
+                type="button"
+                className={`toolbar-group-row${isHidden ? " toolbar-group-row--hidden" : ""}`}
+                onClick={() => onToggleGroupVisibility(groupName)}
+                title={isHidden ? "Click to show" : "Click to hide"}
+              >
+                <span className="toolbar-group-eye">
+                  {isHidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                </span>
+                <span className="toolbar-group-name">{groupName}</span>
+                <span className="toolbar-group-count">{total}</span>
+              </button>
+            );
+          })}
+          {allGroupNames.length === 0 && (
+            <p className="toolbar-groups-empty">No groups yet</p>
           )}
         </div>
-      </div>
-      <div className="toolbar-divider" />
-      <div className="toolbar-group">
-        <div className="toolbar-group-controls toolbar-group--toggles">
-          <label className="toolbar-toggle">
-            <input type="checkbox" checked={showNodeIcons} onChange={(e) => onShowNodeIconsChange(e.target.checked)} />
-            Icons
+      </ToolbarPopover>
+      <ToolbarPopover buttonClassName="nm-btn nm-btn--sm" panelClassName="toolbar-display-panel" label={<>Display{chevron}</>}>
+        <div className="toolbar-display-body">
+          {!phoneLayout && (
+            <div className="toolbar-display-toggles">
+              <label className="toolbar-toggle">
+                <input type="checkbox" checked={showNodeIcons} onChange={(e) => onShowNodeIconsChange(e.target.checked)} />
+                <span>Icons<small>Device symbols</small></span>
+              </label>
+              <label className="toolbar-toggle">
+                <input type="checkbox" checked={showNodeLabels} onChange={(e) => onShowNodeLabelsChange(e.target.checked)} />
+                <span>Text<small>Names under devices</small></span>
+              </label>
+              <label className="toolbar-toggle" title="Untick to place devices freely.">
+                <input type="checkbox" checked={showGroupZones} onChange={(e) => onShowGroupZonesChange(e.target.checked)} />
+                <span>Boxes<small>Group and VLAN boxes</small></span>
+              </label>
+            </div>
+          )}
+          <label>
+            Group
+            <select value={selectedGroupForDisplay} onChange={(e) => onSelectGroupForDisplay(e.target.value)}>
+              {visibleGroupNames.map((groupName) => (
+                <option key={`display-${groupName}`} value={groupName}>{groupName}</option>
+              ))}
+            </select>
           </label>
-          <label className="toolbar-toggle">
-            <input type="checkbox" checked={showNodeLabels} onChange={(e) => onShowNodeLabelsChange(e.target.checked)} />
-            Text
-          </label>
-          <label className="toolbar-toggle" title="Show the group and VLAN boxes. Untick to place devices freely.">
-            <input type="checkbox" checked={showGroupZones} onChange={(e) => onShowGroupZonesChange(e.target.checked)} />
-            Boxes
-          </label>
-        </div>
-      </div>
-      <div className="toolbar-divider" />
-      <div className="toolbar-group">
-        <div className="toolbar-group-controls">
-          <div className="toolbar-dropdown-wrapper">
+          <div className="toolbar-display-shape">
+            {(["grid", "radial"] as GroupLayoutShape[]).map((shape) => (
+              <button
+                key={shape}
+                type="button"
+                className={`nm-btn nm-btn--sm${(activeGroupDisplay.layoutShape ?? "grid") === shape ? " nm-btn--active" : ""}`}
+                onClick={() => onLayoutShapeChange(shape)}
+              >
+                {shape === "grid" ? "Grid" : "Radial"}
+              </button>
+            ))}
+          </div>
+          <div className="toolbar-display-actions">
             <button
               type="button"
-              className={showGroupsPanel ? "nm-btn nm-btn--sm nm-btn--active" : "nm-btn nm-btn--sm"}
-              onClick={() => setShowGroupsPanel((c) => !c)}
+              className="nm-btn nm-btn--sm"
+              disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}
+              onClick={onAutoArrange}
             >
-              Groups
-              {hiddenGroupNames.size > 0 && (
-                <span className="toolbar-btn-badge">{hiddenGroupNames.size} hidden</span>
-              )}
-              <ChevronDown size={11} style={{ transition: "transform 0.18s", transform: showGroupsPanel ? "rotate(180deg)" : undefined }} />
+              Auto-arrange
             </button>
-            {showGroupsPanel && (
-              <div className="toolbar-groups-panel">
-                <div className="toolbar-groups-actions">
-                  <button type="button" className="nm-btn nm-btn--sm" onClick={onShowAllGroups}>
-                    Show all
-                  </button>
-                  <button type="button" className="nm-btn nm-btn--sm" onClick={onHideAllGroups}>
-                    Hide all
-                  </button>
-                </div>
-                <div className="toolbar-groups-list">
-                  {allGroupNames.map((groupName) => {
-                    const isHidden = hiddenGroupNames.has(groupName);
-                    const total = groupDeviceCounts.get(groupName) ?? 0;
-                    return (
-                      <button
-                        key={groupName}
-                        type="button"
-                        className={`toolbar-group-row${isHidden ? " toolbar-group-row--hidden" : ""}`}
-                        onClick={() => onToggleGroupVisibility(groupName)}
-                        title={isHidden ? "Click to show" : "Click to hide"}
-                      >
-                        <span className="toolbar-group-eye">
-                          {isHidden ? <EyeOff size={12} /> : <Eye size={12} />}
-                        </span>
-                        <span className="toolbar-group-name">{groupName}</span>
-                        <span className="toolbar-group-count">{total}</span>
-                      </button>
-                    );
-                  })}
-                  {allGroupNames.length === 0 && (
-                    <p className="toolbar-groups-empty">No groups yet</p>
-                  )}
-                </div>
-              </div>
-            )}
+            <button type="button" className="nm-btn nm-btn--sm" onClick={onResetGroup} disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}>
+              Reset group
+            </button>
           </div>
-        </div>
-      </div>
-      <div className="toolbar-divider" />
-      <div className="toolbar-group">
-        <div className="toolbar-group-controls">
-          <div className="toolbar-dropdown-wrapper">
+          <label>
+            Node size <span>{activeGroupDisplay.nodeScalePercent}%</span>
+            <input type="range" min={MIN_NODE_SCALE_PERCENT} max={MAX_NODE_SCALE_PERCENT} step={5} value={activeGroupDisplay.nodeScalePercent}
+              onChange={(e) => onSetGroupPref({ nodeScalePercent: Number(e.target.value) })} />
+          </label>
+          <label>
+            Spacing <span>{activeGroupDisplay.spacingScalePercent}%</span>
+            <input type="range" min={80} max={220} step={10} value={activeGroupDisplay.spacingScalePercent}
+              onChange={(e) => onSpacingChange(Number(e.target.value))} />
+          </label>
+          {(activeGroupDisplay.layoutShape ?? "grid") === "radial" && (
+            <label>
+              Rings <span>{activeGroupDisplay.maxRings ?? 1}</span>
+              <input type="range" min={1} max={5} step={1} value={activeGroupDisplay.maxRings ?? 1}
+                onChange={(e) => onSetGroupPref({ maxRings: Number(e.target.value) })} />
+            </label>
+          )}
+          {(activeGroupDisplay.layoutShape ?? "grid") !== "radial" && <label>
+            Per row <span>{activeGroupDisplay.maxDevicesPerRow}</span>
+            <input type="range" min={3} max={8} step={1} value={activeGroupDisplay.maxDevicesPerRow}
+              onChange={(e) => onMaxPerRowChange(Number(e.target.value))} />
+          </label>}
+          <label>
+            Background <span>{groupZoneOpacityPercent}%</span>
+            <input type="range" min={0} max={100} step={5} value={groupZoneOpacityPercent}
+              onChange={(e) => onZoneOpacityChange(Number(e.target.value))} />
+          </label>
+          <label>
+            Device labels <span>{activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}px</span>
+            <input type="range" min={MIN_NODE_LABEL_FONT_SIZE} max={MAX_NODE_LABEL_FONT_SIZE} step={1} value={activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}
+              onChange={(e) => onSetGroupPref({ labelFontSize: Number(e.target.value) })} />
+          </label>
+          <label>
+            Link labels <span>{edgeLabelFontSize}px</span>
+            <input type="range" min={10} max={24} step={1} value={edgeLabelFontSize}
+              onChange={(e) => onEdgeLabelSizeChange(Number(e.target.value))} />
+          </label>
+          <div className="toolbar-display-actions">
             <button
               type="button"
-              className={showDisplaySettings ? "nm-btn nm-btn--sm nm-btn--active" : "nm-btn nm-btn--sm"}
-              onClick={() => setShowDisplaySettings((c) => !c)}
+              className="nm-btn nm-btn--sm"
+              disabled={displaySlidersAtDefault}
+              onClick={onResetDisplaySliders}
+              title="Return every slider to its default. Group positions and the Grid/Radial choice stay as they are."
             >
-              Display
-              <ChevronDown size={11} style={{ transition: "transform 0.18s", transform: showDisplaySettings ? "rotate(180deg)" : undefined }} />
+              Reset to defaults
             </button>
-            {showDisplaySettings && (
-              <div className="toolbar-display-panel">
-                <label>
-                  Group
-                  <select value={selectedGroupForDisplay} onChange={(e) => onSelectGroupForDisplay(e.target.value)}>
-                    {visibleGroupNames.map((groupName) => (
-                      <option key={`display-${groupName}`} value={groupName}>{groupName}</option>
-                    ))}
-                  </select>
-                </label>
-                <div className="toolbar-display-shape">
-                  {(["grid", "radial"] as GroupLayoutShape[]).map((shape) => (
-                    <button
-                      key={shape}
-                      type="button"
-                      className={`nm-btn nm-btn--sm${(activeGroupDisplay.layoutShape ?? "grid") === shape ? " nm-btn--active" : ""}`}
-                      onClick={() => onLayoutShapeChange(shape)}
-                    >
-                      {shape === "grid" ? "Grid" : "Radial"}
-                    </button>
-                  ))}
-                </div>
-                <div className="toolbar-display-actions">
-                  <button
-                    type="button"
-                    className="nm-btn nm-btn--sm"
-                    disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}
-                    onClick={onAutoArrange}
-                  >
-                    Auto-arrange
-                  </button>
-                  <button type="button" className="nm-btn nm-btn--sm" onClick={onResetGroup} disabled={!visibleGroupNames.includes(selectedGroupForDisplay)}>
-                    Reset group
-                  </button>
-                </div>
-                <label>
-                  Node size <span>{activeGroupDisplay.nodeScalePercent}%</span>
-                  <input type="range" min={MIN_NODE_SCALE_PERCENT} max={MAX_NODE_SCALE_PERCENT} step={5} value={activeGroupDisplay.nodeScalePercent}
-                    onChange={(e) => onSetGroupPref({ nodeScalePercent: Number(e.target.value) })} />
-                </label>
-                <label>
-                  Spacing <span>{activeGroupDisplay.spacingScalePercent}%</span>
-                  <input type="range" min={80} max={220} step={10} value={activeGroupDisplay.spacingScalePercent}
-                    onChange={(e) => onSpacingChange(Number(e.target.value))} />
-                </label>
-                {(activeGroupDisplay.layoutShape ?? "grid") === "radial" && (
-                  <label>
-                    Rings <span>{activeGroupDisplay.maxRings ?? 1}</span>
-                    <input type="range" min={1} max={5} step={1} value={activeGroupDisplay.maxRings ?? 1}
-                      onChange={(e) => onSetGroupPref({ maxRings: Number(e.target.value) })} />
-                  </label>
-                )}
-                {(activeGroupDisplay.layoutShape ?? "grid") !== "radial" && <label>
-                  Per row <span>{activeGroupDisplay.maxDevicesPerRow}</span>
-                  <input type="range" min={3} max={8} step={1} value={activeGroupDisplay.maxDevicesPerRow}
-                    onChange={(e) => onMaxPerRowChange(Number(e.target.value))} />
-                </label>}
-                <label>
-                  Background <span>{groupZoneOpacityPercent}%</span>
-                  <input type="range" min={0} max={100} step={5} value={groupZoneOpacityPercent}
-                    onChange={(e) => onZoneOpacityChange(Number(e.target.value))} />
-                </label>
-                <label>
-                  Device labels <span>{activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}px</span>
-                  <input type="range" min={MIN_NODE_LABEL_FONT_SIZE} max={MAX_NODE_LABEL_FONT_SIZE} step={1} value={activeGroupDisplay.labelFontSize ?? nodeLabelFontSize}
-                    onChange={(e) => onSetGroupPref({ labelFontSize: Number(e.target.value) })} />
-                </label>
-                <label>
-                  Link labels <span>{edgeLabelFontSize}px</span>
-                  <input type="range" min={10} max={24} step={1} value={edgeLabelFontSize}
-                    onChange={(e) => onEdgeLabelSizeChange(Number(e.target.value))} />
-                </label>
-                <div className="toolbar-display-actions">
-                  <button
-                    type="button"
-                    className="nm-btn nm-btn--sm"
-                    disabled={displaySlidersAtDefault}
-                    onClick={onResetDisplaySliders}
-                    title="Return every slider to its default. Group positions and the Grid/Radial choice stay as they are."
-                  >
-                    Reset to defaults
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
-          {(canWrite || canManageDiscovery) && (
-            <>
-              {canWrite && <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" aria-label="Add device" onClick={onAddDevice}><Plus size={14} aria-hidden="true" />Device</button>}
-              {canManageDiscovery && <button type="button" className="nm-btn nm-btn--sm" onClick={onScan}>Scan</button>}
-              {canWrite && <button type="button" className="nm-btn nm-btn--sm" disabled={totalDeviceCount < 2} aria-label="Add link" onClick={onAddLink}><Plus size={14} aria-hidden="true" />Link</button>}
-              {canWrite && (
-                <button
-                  type="button"
-                  className={`nm-btn nm-btn--sm${linkMode ? " nm-btn--active" : ""}`}
-                  disabled={totalDeviceCount < 2}
-                  aria-pressed={linkMode}
-                  title="Click two devices to link them (L)"
-                  onClick={onToggleLinkMode}
-                >
-                  <Link2 size={14} aria-hidden="true" />
-                  Link mode
-                </button>
-              )}
-            </>
+          {!phoneLayout && (
+            <div className="toolbar-display-actions">
+              <button type="button" className="nm-btn nm-btn--sm" title="Clear the saved positions and lay the map out again" onClick={onResetLayout}>
+                Reset view
+              </button>
+            </div>
           )}
         </div>
-      </div>
+      </ToolbarPopover>
+      {canWrite && !phoneLayout && (
+        <ToolbarPopover menu align="end" buttonClassName="nm-btn nm-btn--sm" panelClassName="nm-menu-panel" ariaLabel="Export"
+          label={<><Download size={14} aria-hidden="true" /><span className="topology-ribbon-label">Export</span>{chevron}</>}>
+          <ToolbarMenuItem icon={<Image size={14} aria-hidden="true" />} onClick={onExportPng}>PNG image</ToolbarMenuItem>
+          <ToolbarMenuItem icon={<FileCode size={14} aria-hidden="true" />} onClick={onExportSvg}>SVG drawing</ToolbarMenuItem>
+          <ToolbarMenuItem icon={<FileText size={14} aria-hidden="true" />} onClick={onExportPdf}>PDF document</ToolbarMenuItem>
+        </ToolbarPopover>
+      )}
+      {canWrite && (
+        <button
+          type="button"
+          className={`nm-btn nm-btn--sm${linkMode ? " nm-btn--active" : ""}`}
+          disabled={!canLink}
+          aria-label="Link mode"
+          aria-pressed={linkMode}
+          title="Click two devices to link them (L)"
+          onClick={onToggleLinkMode}
+        >
+          <Link2 size={14} aria-hidden="true" />
+          <span className="topology-ribbon-label">Link mode</span>
+        </button>
+      )}
+      {canWrite && (
+        <div className="nm-split">
+          <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" aria-label="Add device" onClick={onAddDevice}><Plus size={14} aria-hidden="true" />Device</button>
+          {!phoneLayout && (
+            <ToolbarPopover menu align="end" buttonClassName="nm-btn nm-btn--sm nm-btn--primary" panelClassName="nm-menu-panel" ariaLabel="More ways to add" label={<ChevronDown size={14} />}>
+              <ToolbarMenuItem icon={<Link2 size={14} aria-hidden="true" />} disabled={!canLink} onClick={onAddLink}>Add a link</ToolbarMenuItem>
+              {canManageDiscovery && <ToolbarMenuItem icon={<Radar size={14} aria-hidden="true" />} onClick={onScan}>Scan the network</ToolbarMenuItem>}
+            </ToolbarPopover>
+          )}
+        </div>
+      )}
+      {canManageDiscovery && (phoneLayout || !canWrite) && <button type="button" className="nm-btn nm-btn--sm" onClick={onScan}>Scan</button>}
+      {phoneLayout && canWrite && <button type="button" className="nm-btn nm-btn--sm" disabled={!canLink} aria-label="Add link" onClick={onAddLink}><Plus size={14} aria-hidden="true" />Link</button>}
     </div>
   );
 }

@@ -22,7 +22,11 @@ async function openMap(page: Page) {
   return errors;
 }
 
-const boxesToggle = (page: Page) => page.locator(".toolbar-toggle", { hasText: "Boxes" }).locator("input");
+async function boxesToggle(page: Page) {
+  const display = page.locator(".topology-toolbar--ribbon").getByRole("button", { name: "Display" });
+  if (await display.getAttribute("aria-expanded") === "false") await display.click();
+  return page.getByRole("checkbox", { name: /^Boxes/ });
+}
 const centre = async (page: Page, title: string) => {
   const box = (await page.locator(`.topology-overlay-node[title='${title}'] .topology-device-icon-frame`).boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -30,7 +34,7 @@ const centre = async (page: Page, title: string) => {
 
 test("group boxes show by default", async ({ page }) => {
   await openMap(page);
-  await expect(boxesToggle(page)).toBeChecked();
+  await expect((await boxesToggle(page))).toBeChecked();
   await expect(page.locator(".topology-group-header")).toHaveCount(2);
 });
 
@@ -38,7 +42,7 @@ test("unticking Boxes hides every group box and keeps devices where they are", a
   const errors = await openMap(page);
   const before = await centre(page, "switch-01");
 
-  await boxesToggle(page).uncheck();
+  await (await boxesToggle(page)).uncheck();
 
   await expect(page.locator(".topology-group-header")).toHaveCount(0);
   await expect(page.locator(".topology-overlay-node")).toHaveCount(3);
@@ -50,7 +54,8 @@ test("unticking Boxes hides every group box and keeps devices where they are", a
 
 test("a device can be dragged freely once boxes are off", async ({ page }) => {
   await openMap(page);
-  await boxesToggle(page).uncheck();
+  await (await boxesToggle(page)).uncheck();
+  await page.keyboard.press("Escape");
   const server = await centre(page, "server-01");
   const router = await centre(page, "router-01");
 
@@ -67,19 +72,19 @@ test("a device can be dragged freely once boxes are off", async ({ page }) => {
 
 test("the Boxes choice is remembered after a reload", async ({ page }) => {
   await openMap(page);
-  await boxesToggle(page).uncheck();
+  await (await boxesToggle(page)).uncheck();
   await expect(page.locator(".topology-group-header")).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator(".topology-overlay-node[title='server-01']")).toBeVisible({ timeout: 8000 });
 
-  await expect(boxesToggle(page)).not.toBeChecked();
+  await expect((await boxesToggle(page))).not.toBeChecked();
   await expect(page.locator(".topology-group-header")).toHaveCount(0);
 });
 
 test("ticking Boxes again brings the group boxes back", async ({ page }) => {
   await openMap(page);
-  await boxesToggle(page).uncheck();
-  await boxesToggle(page).check();
+  await (await boxesToggle(page)).uncheck();
+  await (await boxesToggle(page)).check();
   await expect(page.locator(".topology-group-header")).toHaveCount(2);
 });

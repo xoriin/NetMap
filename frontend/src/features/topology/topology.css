@@ -40,10 +40,14 @@ body.route-topology .dash-alert--announcement {
 }
 
 .topology-toolbar--ribbon {
+  container-type: inline-size;
   min-height: 44px;
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   border-bottom-color: var(--nm-border);
-  padding: 0 12px;
+  padding: 6px 12px;
   background: var(--nm-modal-header);
   box-shadow: none;
   backdrop-filter: none;
@@ -88,13 +92,18 @@ body.route-topology .dash-alert--announcement {
   font-weight: 600;
 }
 
-.topology-toolbar--ribbon .toolbar-group {
-  padding: 0 6px;
+.topology-ribbon-gap { flex: 1 1 0; }
+
+@media (min-width: 761px) {
+  .topology-toolbar--ribbon .toolbar-select { width: auto; max-width: 130px; }
 }
 
-.topology-toolbar--ribbon .toolbar-divider {
-  margin: 7px 0;
-  background: var(--nm-border);
+@container (max-width: 1010px) {
+  .topology-toolbar--ribbon :is(.inv-stat-chip-label, .toolbar-btn-badge .topology-ribbon-label) { display: none; }
+}
+
+@container (max-width: 880px) {
+  .topology-toolbar--ribbon .topology-ribbon-label { display: none; }
 }
 
 .topology-toolbar--ribbon .toolbar-select,
@@ -113,11 +122,6 @@ body.theme-dark .topology-toolbar--ribbon .toolbar-select {
   outline: 1px solid var(--nm-focus-border);
   outline-offset: -1px;
   background: var(--nm-modal-input);
-}
-
-.topology-toolbar--ribbon .toolbar-toggle,
-body.theme-dark .topology-toolbar--ribbon .toolbar-toggle {
-  color: var(--nm-text-muted);
 }
 
 .topology-toolbar--ribbon .inv-stat-chip {
@@ -916,6 +920,11 @@ body.theme-dark .toolbar-display-panel label span {
   color: var(--nm-text-muted);
 }
 
+.toolbar-display-panel .toolbar-toggle > span,
+body.theme-dark .toolbar-display-panel .toolbar-toggle > span {
+  color: var(--nm-text);
+}
+
 .toolbar-display-panel select,
 body.theme-dark .toolbar-display-panel select {
   border-color: var(--nm-border-strong);
@@ -987,21 +996,6 @@ body.theme-dark .topo-bulkbar select {
   flex: 0 0 auto;
   margin: 0;
   border-radius: 0;
-}
-
-@media (max-width: 1500px) {
-  .topology-toolbar--ribbon {
-    min-height: 88px;
-    flex-wrap: wrap;
-    align-content: center;
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
-
-  .topology-toolbar--ribbon .toolbar-group {
-    min-height: 36px;
-  }
-
 }
 
 @media (max-width: 980px) {
@@ -1095,20 +1089,16 @@ body.theme-dark .topology-overlay-label {
     padding: 8px 10px;
   }
 
-  .topology-toolbar--ribbon .toolbar-divider,
-  .topology-toolbar--ribbon .toolbar-export-btn,
-  .topology-toolbar--ribbon .toolbar-group:has(.toolbar-group--toggles),
-  .topology-toolbar--ribbon .inv-stat-chip-label {
+  .topology-toolbar--ribbon :is(.inv-stat-chip-label, .topology-ribbon-identity, .topology-ribbon-gap) {
     display: none;
   }
 
-  .topology-toolbar--ribbon .topology-ribbon-identity {
-    display: none;
+  .topology-toolbar--ribbon .topology-ribbon-label {
+    display: inline;
   }
 
-  .topology-toolbar--ribbon .toolbar-group,
-  .topology-toolbar--ribbon .toolbar-group-controls {
-    display: contents;
+  .topology-toolbar--ribbon > .nm-btn[aria-pressed] {
+    order: 1;
   }
 }
 

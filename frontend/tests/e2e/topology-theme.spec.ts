@@ -255,7 +255,7 @@ test("Topology announcement and map share the narrow full-bleed canvas gutter", 
   expect(Math.abs((frameBox?.width ?? 0) - (bannerBox?.width ?? 0))).toBeLessThanOrEqual(1);
 });
 
-test("Topology ribbon wraps cleanly at laptop width without covering the canvas", async ({ page }) => {
+test("Topology ribbon sits above the canvas at laptop width", async ({ page }) => {
   await setupThemedTopology(page, "dark", 1280);
 
   const ribbon = page.locator(".topology-toolbar--ribbon");

@@ -2141,6 +2141,7 @@ export function TopologyWorkspace({
           <TopologyCanvasControls
             devices={filteredGraph.devices}
             pathMode={pathMode}
+            onFit={fitTopology}
             onLocateDevice={locateDevice}
             onTogglePathMode={togglePathMode}
             onOpenLayouts={() => setShowLayoutsModal(true)}

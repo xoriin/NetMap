@@ -100,7 +100,7 @@ test.describe("Topology workspace", () => {
     const box = (await page.locator(".graph-canvas").boundingBox())!;
     await page.mouse.move(box.x + 20, box.y + box.height - 20);
 
-    for (const deltaY of [-100, -100, -100, -100, -100, -100, -100, -100, -33.3333, -33.3333, -33.3333]) {
+    for (const deltaY of [100, 100, -100, -100, -100, -100, -100, -100, -100, -100, -33.3333, -33.3333, -33.3333]) {
       const before = await zoom();
       await page.mouse.wheel(0, deltaY);
       await expect.poll(zoom).not.toBe(before);

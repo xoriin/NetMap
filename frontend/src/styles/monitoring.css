@@ -44,22 +44,6 @@
   pointer-events: none;
 }
 
-.topology-toolbar--ribbon .toolbar-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10px;
-  flex-shrink: 0;
-  min-height: 0;
-}
-
-.topology-toolbar--ribbon .toolbar-group-controls {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
 .topology-toolbar--ribbon .nm-btn,
 .topology-toolbar--ribbon .toolbar-select,
 .topology-toolbar--ribbon .inv-stat-chip {
@@ -79,11 +63,6 @@
 
 .topology-toolbar--ribbon .inv-stat-chip-count {
   font-size: 13px;
-}
-
-.topology-toolbar--ribbon .toolbar-group--toggles {
-  flex-wrap: wrap;
-  gap: 6px 12px;
 }
 
 .toolbar-select {
@@ -108,38 +87,49 @@
   background: var(--nm-input-surface);
 }
 
-.toolbar-toggle {
+.toolbar-display-toggles {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--nm-border);
+}
+
+.toolbar-display-panel .toolbar-toggle {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: #6a94ae;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 9px;
   cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s;
 }
 
-.toolbar-toggle:hover {
-  color: #9abdd4;
-}
-
-.toolbar-toggle input[type="checkbox"] {
-  cursor: pointer;
+.toolbar-display-panel .toolbar-toggle input {
+  flex: 0 0 auto;
+  margin: 2px 0 0;
   accent-color: var(--nm-accent);
 }
 
-.toolbar-divider {
-  width: 1px;
-  align-self: stretch;
-  background: rgba(255, 255, 255, 0.18);
-  flex-shrink: 0;
-  margin: 8px 0;
+.toolbar-display-panel .toolbar-toggle > span {
+  display: grid;
+  align-self: auto;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.toolbar-dropdown-wrapper {
-  position: relative;
-  z-index: 55;
+.toolbar-display-panel .toolbar-toggle small {
+  color: var(--nm-text-muted);
+  font-size: 11px;
+  font-weight: 400;
 }
+
+.toolbar-display-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(var(--nm-menu-space, 70vh) - 30px);
+  overflow-y: auto;
+}
+
+.toolbar-display-body > * { flex-shrink: 0; }
 
 .toolbar-display-panel {
   position: absolute;
@@ -216,8 +206,8 @@
 .toolbar-btn-badge {
   display: inline-flex;
   align-items: center;
-  background: rgba(29, 154, 176, 0.25);
-  color: #5bc8da;
+  background: var(--nm-base-accent);
+  color: #fff;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
@@ -667,18 +657,6 @@ body:not(.theme-dark) .toolbar-select {
 body:not(.theme-dark) .toolbar-select option {
   background: var(--nm-surface-tint);
   color: #1e3547;
-}
-
-body:not(.theme-dark) .toolbar-toggle {
-  color: var(--nm-text-muted);
-}
-
-body:not(.theme-dark) .toolbar-toggle:hover {
-  color: var(--nm-text);
-}
-
-body:not(.theme-dark) .toolbar-divider {
-  background: rgba(110, 140, 165, 0.5);
 }
 
 /* ── Monitoring ─────────────────────────────────────────────────────────────── */
