@@ -1458,7 +1458,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
   min-width: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--nm-accent);
+  background: var(--nm-base-accent);
   color: #fff;
   font-size: 11px;
   line-height: 18px;

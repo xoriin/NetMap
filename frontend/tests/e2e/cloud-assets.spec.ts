@@ -278,7 +278,7 @@ for (const theme of ['light','dark'] as const) {
    const next=await hovered('.inv-pagination-btn:not(:disabled)');
    await page.locator('.inventory-row:not(.inventory-table-header)').first().click();
    const field=await hovered('.editable-dd');
-   const add=await page.locator('.inventory-panel-header .nm-btn--primary:visible').first().evaluate(node=>({height:getComputedStyle(node).height,radius:getComputedStyle(node).borderRadius}));
+   const add=await page.locator('.inventory-panel-header .nm-btn--primary:visible').first().evaluate(node=>({height:getComputedStyle(node).height,radius:getComputedStyle(node).borderTopLeftRadius}));
    return {next,field,add};
   };
   await page.goto('/inventory#devices');

@@ -32,20 +32,68 @@
 .inventory-layout .inv-toolbar-controls .inv-search-box { flex: 1 1 0; min-width: 130px; max-width: 280px; margin-left: auto; }
 .inventory-layout .inv-toolbar-controls .nm-swatch-select { flex: 0 1 auto; min-width: 72px; }
 .inventory-layout .inv-toolbar-controls .nm-swatch-trigger { width: 100%; min-width: 0; }
+.inventory-layout .inv-filter-menu { display: contents; }
+.inventory-layout .inv-filter-label { display: none; }
 @media (max-width: 760px) {
   .inventory-layout .inv-toolbar-controls { display: contents; }
 }
 @media (min-width: 761px) {
-  @container (max-width: 1400px) {
-    .inventory-layout .inv-toolbar-controls { gap: 8px; }
-    .inventory-layout .inv-toolbar-controls .inv-sep { display: none; }
+  .inventory-layout--devices .inventory-panel-header.nm-app-panel-header { flex-wrap: nowrap; }
+  .inventory-layout--devices .inv-panel-title { flex: 0 0 auto; margin-right: 4px; }
+  .inventory-layout--devices .inv-toolbar-controls { gap: 8px; }
+  .inventory-layout--devices .nm-phone-filters-btn { display: none; }
+  .inventory-layout--devices .inv-toolbar-controls > .nm-btn { flex: 0 0 auto; }
+
+  /* Too narrow for four filters: they fold into the Filters button. */
+  @container (max-width: 980px) {
+    .inventory-layout--devices .inv-filter-menu { position: relative; display: block; flex: 0 0 auto; }
+    .inventory-layout--devices .nm-phone-filters-btn { display: inline-flex; }
+    .inventory-layout--devices .nm-phone-filter-group { display: none; }
+    .inventory-layout--devices .nm-phone-filter-group.is-open {
+      position: absolute;
+      z-index: 60;
+      top: calc(100% + 6px);
+      left: 0;
+      display: grid;
+      width: 250px;
+      gap: 5px;
+      padding: 12px;
+      border: 1px solid var(--nm-border-strong);
+      border-radius: var(--nm-radius-md);
+      background: var(--nm-modal-shell);
+      box-shadow: var(--nm-shadow-md);
+    }
+    .inventory-layout--devices .nm-phone-filter-group.is-open .nm-swatch-trigger { max-width: none; }
+    .inventory-layout--devices .inv-filter-label {
+      display: block;
+      color: var(--nm-text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .inventory-layout--devices .nm-swatch-select + .inv-filter-label { margin-top: 5px; }
+    .inventory-layout--devices .inv-toolbar-controls .inv-search-box { min-width: 90px; }
   }
-  @container (max-width: 1000px) {
-    .inventory-layout .inv-toolbar-controls { flex-wrap: wrap; }
-    .inventory-layout .inv-toolbar-controls .nm-phone-filters-btn { order: -2; }
-    .inventory-layout .inv-toolbar-controls .inv-search-box { order: -1; flex-basis: 200px; margin-left: 0; }
+  @container (max-width: 760px) {
+    .inventory-layout--devices .inv-panel-title:has(+ .inv-bulk-bar) > span:not(.inv-panel-title-icon) { display: none; }
   }
+  @container (max-width: 640px) {
+    .inventory-layout--devices .inv-bulk-status { display: none; }
+    .inventory-layout--devices .inv-bulk-folded { display: grid; }
+  }
+  @container (max-width: 560px) {
+    .inventory-layout--devices .inv-panel-title > span:not(.inv-panel-title-icon) { display: none; }
+    .inventory-layout--devices .inv-toolbar-controls { flex-wrap: wrap; }
+  }
+
+  /* An open menu may be taller than a short table. */
+  .inventory-layout--devices .inventory-surface:has(.nm-menu-panel, .nm-phone-filter-group.is-open, .nm-swatch-list) { overflow: visible; }
+  .inventory-layout--devices .inventory-panel-header { border-radius: var(--nm-radius-lg) var(--nm-radius-lg) 0 0; }
+  .inventory-layout--devices .inv-pagination { border-radius: 0 0 var(--nm-radius-lg) var(--nm-radius-lg); }
 }
+.inventory-layout .inv-bulk-count { color: var(--nm-modal-label); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.inventory-layout .nm-menu-panel--fields .inv-bulk-menu-field { color: var(--nm-text); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: normal; }
+.inv-bulk-folded { display: none; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid var(--nm-border); }
+.inventory-layout .inv-bulk-clear { margin-left: auto; }
 
 .inventory-layout .inv-panel-title {
   display: inline-flex;

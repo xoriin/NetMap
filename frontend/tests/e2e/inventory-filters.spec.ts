@@ -6,10 +6,6 @@ import {
   mockDevice,
 } from "./helpers/api-mocks";
 
-/**
- * The bulk menu is a native <details>, which only closes via its own summary.
- * These pin the controlled-dismiss behaviour layered on top of it.
- */
 test.describe("Inventory bulk menu", () => {
   test.beforeEach(async ({ page }) => {
     const devices = [
@@ -23,10 +19,9 @@ test.describe("Inventory bulk menu", () => {
   });
 
   async function openBulkMenu(page: import("@playwright/test").Page) {
-    const summary = page.locator(".inv-bulk-menu summary");
-    await summary.waitFor({ state: "visible", timeout: 8000 });
-    await summary.click();
-    await expect(page.locator(".inv-bulk-menu-panel")).toBeVisible();
+    await page.locator(".inventory-row .inventory-row-check input").first().check();
+    await page.locator(".inv-bulk-menu > .nm-btn").click();
+    await expect(page.locator(".inv-bulk-menu .nm-menu-panel")).toBeVisible();
   }
 
   test("closes when clicking outside it", async ({ page }) => {
@@ -35,7 +30,7 @@ test.describe("Inventory bulk menu", () => {
     // Somewhere clearly outside the menu.
     await page.locator(".inv-panel-title").click();
 
-    await expect(page.locator(".inv-bulk-menu-panel")).toBeHidden();
+    await expect(page.locator(".inv-bulk-menu .nm-menu-panel")).toBeHidden();
   });
 
   test("stays open while using a picker inside it", async ({ page }) => {
@@ -43,7 +38,7 @@ test.describe("Inventory bulk menu", () => {
 
     await page.locator(".inv-bulk-menu-field .nm-swatch-trigger").first().click();
     await expect(page.locator(".inv-bulk-menu .nm-swatch-list")).toBeVisible();
-    await expect(page.locator(".inv-bulk-menu-panel")).toBeVisible();
+    await expect(page.locator(".inv-bulk-menu .nm-menu-panel")).toBeVisible();
   });
 
   test("Escape closes an open picker before the menu itself", async ({ page }) => {
@@ -53,10 +48,10 @@ test.describe("Inventory bulk menu", () => {
 
     await page.keyboard.press("Escape");
     await expect(page.locator(".inv-bulk-menu .nm-swatch-list")).toBeHidden();
-    await expect(page.locator(".inv-bulk-menu-panel")).toBeVisible();
+    await expect(page.locator(".inv-bulk-menu .nm-menu-panel")).toBeVisible();
 
     await page.keyboard.press("Escape");
-    await expect(page.locator(".inv-bulk-menu-panel")).toBeHidden();
+    await expect(page.locator(".inv-bulk-menu .nm-menu-panel")).toBeHidden();
   });
 });
 
@@ -70,6 +65,7 @@ test.describe("Inventory device type filter", () => {
     await setupCoreMocks(page);
     await setupTopologyMocks(page, devices);
     await setupInventoryMocks(page, devices);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/inventory");
   });
 
@@ -189,7 +185,7 @@ test.describe("Inventory approved workspace hierarchy", () => {
       await expect(table).toHaveCSS("background-image", "none");
       await expect(page.getByRole("complementary", { name: "Device overview" })).toHaveCount(0);
       await expect(page.getByPlaceholder("Search devices…")).toBeVisible();
-      await expect(header.getByRole("button", { name: "Import" })).toBeVisible();
+      await expect(header.getByRole("button", { name: "Add device" })).toBeVisible();
 
       const [surfaceBox, contentBox] = await Promise.all([
         surface.boundingBox(),

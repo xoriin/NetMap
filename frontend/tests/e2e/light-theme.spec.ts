@@ -114,11 +114,13 @@ test("light panel headers are navy bands with light text and a solid teal icon c
   await expect(header.locator(".inv-search-box")).toHaveCSS("background-color", "rgb(254, 254, 254)");
   await expect(header.locator(".inv-search-box input")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(header.locator(".inv-search-box input")).toHaveCSS("color", "rgb(19, 32, 44)");
-  const secondary = header.getByRole("button", { name: "Import" });
+  await page.locator(".inventory-row .inventory-row-check input").first().check();
+  const secondary = header.getByRole("button", { name: "Enable", exact: true });
   await expect(secondary).toHaveCSS("color", "rgb(19, 32, 44)");
 
-  const low = (await headerTextContrast(page)).filter((entry) => entry.ratio < 4.5);
-  expect(low).toEqual([]);
+  expect((await headerTextContrast(page)).filter((entry) => entry.ratio < 4.5)).toEqual([]);
+  await header.getByRole("button", { name: "Clear selection" }).click();
+  expect((await headerTextContrast(page)).filter((entry) => entry.ratio < 4.5)).toEqual([]);
 
   await page.locator(".inventory-row").first().click();
   const sidebarHeader = page.locator(".inventory-device-sidebar-header");
@@ -152,15 +154,12 @@ test("light panel header links such as View all and Manage are white and turn te
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`the Favs filter is a standard header button with a gold on state in ${theme} mode`, async ({ page }) => {
+  test(`the favourites filter is a standard header icon button with a gold on state in ${theme} mode`, async ({ page }) => {
     await openInventory(page, theme);
     const favs = page.locator(".nm-app-panel-header .inv-fav-filter");
-    const bulk = page.locator(".nm-app-panel-header .inv-bulk-trigger, .nm-app-panel-header button:has-text('Import')").first();
     await expect(favs).toHaveAttribute("aria-pressed", "false");
-    for (const property of ["background-color", "height", "border-radius"]) {
-      expect(await favs.evaluate((node, prop) => getComputedStyle(node).getPropertyValue(prop), property))
-        .toBe(await bulk.evaluate((node, prop) => getComputedStyle(node).getPropertyValue(prop), property));
-    }
+    await expect(favs).toHaveClass(/nm-btn--icon/);
+    await expect(favs).toHaveCSS("height", "32px");
     await favs.click();
     await page.mouse.move(0, 0);
     await expect(favs).toHaveAttribute("aria-pressed", "true");
@@ -400,7 +399,8 @@ test("light buttons: danger is neutral with a red border and label, and readable
 for (const theme of ["light", "dark"] as const) {
   test(`a hovered button on the panel band stays solid and readable in ${theme} mode`, async ({ page }) => {
     await openInventory(page, theme);
-    const button = page.locator(".nm-app-panel-header").getByRole("button", { name: "Import" }).first();
+    await page.locator(".inventory-row .inventory-row-check input").first().check();
+    const button = page.locator(".nm-app-panel-header").getByRole("button", { name: "Enable", exact: true });
     await button.hover();
     await expect.poll(() => button.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(theme === "light" ? "rgb(228, 243, 245)" : "rgb(37, 48, 70)");
     const ratio = await button.evaluate((el) => {

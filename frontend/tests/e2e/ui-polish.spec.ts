@@ -25,7 +25,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`dropdown options show a strong highlight with an accent edge in ${theme} mode`, async ({ page }) => {
     await boot(page, theme);
     await page.goto("/inventory");
-    await page.locator(".inv-bulk-menu summary").click();
+    await page.locator(".inventory-row .inventory-row-check input").first().check();
+    await page.locator(".inv-bulk-menu > .nm-btn").click();
     await page.locator(".inv-bulk-menu-field .nm-swatch-trigger").first().click();
     const option = page.locator(".inv-bulk-menu .nm-swatch-option").nth(1);
     await option.hover();
@@ -33,7 +34,7 @@ for (const theme of ["light", "dark"] as const) {
     const expected = await page.evaluate(() => {
       const probe = document.createElement("div");
       probe.style.background = "var(--nm-option-hover-bg)";
-      document.querySelector(".inv-bulk-menu-panel")!.appendChild(probe);
+      document.querySelector(".inv-bulk-menu .nm-menu-panel")!.appendChild(probe);
       const value = getComputedStyle(probe).backgroundColor;
       probe.remove();
       return value;
@@ -89,7 +90,8 @@ for (const [theme, style, fill] of [["light", "slate", "rgb(223, 230, 238)"], ["
     const filter = page.locator(".inventory-panel-header .nm-swatch-trigger").first();
     await filter.hover();
     await expect(filter).toHaveCSS("background-color", fill);
-    await page.locator(".inv-bulk-menu summary").click();
+    await page.locator(".inventory-row .inventory-row-check input").first().check();
+    await page.locator(".inv-bulk-menu > .nm-btn").click();
     const bulkField = page.locator(".inv-bulk-menu-field .nm-swatch-trigger").first();
     await bulkField.hover();
     await expect(bulkField).toHaveCSS("background-color", fill);

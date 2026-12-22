@@ -347,13 +347,18 @@ test("the ports pop-up and the bulk menu stay legible in light mode", async ({ p
 
   await setupInventoryMocks(page, devices);
   await page.goto("/inventory#devices");
-  await page.locator(".inv-bulk-menu summary").click();
-  const panel = await page.locator(".inv-bulk-menu-panel").evaluate((el) => {
+  await page.locator(".inventory-row .inventory-row-check input").first().check();
+  await page.locator(".inv-bulk-menu > .nm-btn").click();
+  const panel = await page.locator(".inv-bulk-menu .nm-menu-panel").evaluate((el) => {
     const css = getComputedStyle(el);
-    return { border: css.borderTopColor, shadow: css.boxShadow };
+    const probe = el.appendChild(document.createElement("i"));
+    probe.style.boxShadow = "var(--nm-shadow-md)";
+    const shared = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return { border: css.borderTopColor, shadow: css.boxShadow, shared };
   });
   expect(panel.border, "the bulk menu uses the overlay border").toBe("rgb(188, 195, 203)");
-  expect(panel.shadow, "the bulk menu uses the shared overlay shadow").toBe("rgba(3, 10, 18, 0.24) 0px 12px 28px 0px");
+  expect(panel.shadow, "the bulk menu uses the shared overlay shadow").toBe(panel.shared);
 });
 
 test("Inventory devices open with a type ring level with the summary cards", async ({ page }) => {
@@ -378,25 +383,24 @@ test("Inventory devices open with a type ring level with the summary cards", asy
   expect(Math.abs(withBanner), "an announcement banner does not push the cards below the chart").toBeLessThanOrEqual(1);
 });
 
-test("the Inventory Filters button counts active filters and clears them, and Bulk matches the toolbar", async ({ page }) => {
+test("the Inventory Filters button counts folded filters and Clear filters resets them all", async ({ page }) => {
   await boot(page);
   await setupInventoryMocks(page, devices);
   await page.goto("/inventory#devices");
-  const filters = page.locator(".nm-phone-filters-btn");
-  await expect(filters).toBeVisible();
-  await expect(filters.locator(".nm-phone-filters-count")).toHaveCount(0);
+  const clear = page.getByRole("button", { name: "Clear filters" });
+  await expect(page.locator(".inv-fav-filter")).toBeVisible();
+  await expect(clear).toHaveCount(0);
   await page.locator(".inventory-stats .dash-stat", { hasText: "Online" }).click();
-  await page.locator(".inv-fav-filter").first().click();
-  const count = filters.locator(".nm-phone-filters-count");
-  await expect(count).toHaveText("2");
+  await page.locator(".inventory-row-device").first().click();
+  const count = page.locator(".nm-phone-filters-btn .nm-phone-filters-count");
+  await expect(count).toHaveText("1");
   expect(await count.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("999px");
-  await filters.click();
+  await page.locator(".inv-fav-filter").click();
+  await expect(count).toHaveText("1");
+  await clear.click();
   await expect(count).toHaveCount(0);
-  await expect(page.locator(".inv-fav-filter").first()).toHaveAttribute("aria-pressed", "false");
-  const bulk = page.locator(".inv-bulk-menu summary");
-  await expect(bulk).toHaveClass(/nm-btn--secondary/);
-  const look = (el: Element) => { const css = getComputedStyle(el); return `${css.backgroundColor} ${css.borderTopColor} ${css.color}`; };
-  expect(await bulk.evaluate(look)).toBe(await page.getByRole("button", { name: "Import", exact: true }).evaluate(look));
+  await expect(clear).toHaveCount(0);
+  await expect(page.locator(".inv-fav-filter")).toHaveAttribute("aria-pressed", "false");
 });
 
 test("clicking a VLAN column opens that subnet in IPAM", async ({ page }) => {

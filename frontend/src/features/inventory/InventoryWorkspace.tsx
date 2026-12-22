@@ -15,7 +15,7 @@ import {
 } from "./inventoryNavigation";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
-import { Search, Star, ChevronDown, PieChart, Plus, SlidersHorizontal } from "lucide-react";
+import { Search, Star, ChevronDown, PieChart, Plus, Radar, SlidersHorizontal, Upload, X } from "lucide-react";
 import { IconServer, IconWifi, IconWifiOff, IconTopologyRing } from "@tabler/icons-react";
 import {
   api,
@@ -33,6 +33,7 @@ import { deviceHealth, deviceHealthLabel, type DeviceHealth } from "../../utils/
 import { deviceTypeChipFor, groupChipFor, siteChipFor, resolveEntityColor } from "../../utils/entityColor";
 import { EntityChip, EntityChipEmpty } from "../../components/EntityChip";
 import { SwatchSelect, type SwatchOption } from "../../components/SwatchSelect";
+import { ToolbarMenuItem, ToolbarPopover } from "../../components/ToolbarMenu";
 import {
   INV_COL_COUNT, INV_COL_WIDTHS_KEY, INV_MIN_COL_WIDTH,
   invGridTemplate, loadInvColWidths,
@@ -129,6 +130,8 @@ export function InventoryWorkspace({
   const [favouriteFilter, setFavouriteFilter] = useState(false);
   const phoneLayout = useMediaQuery("(max-width: 760px)");
   const activeFilterCount = [selectedGroupFilter !== "all", selectedSiteFilter !== "all", selectedTypeFilter !== "all", statusFilter !== "all", favouriteFilter].filter(Boolean).length;
+  const menuFilterCount = activeFilterCount - (favouriteFilter && !phoneLayout ? 1 : 0);
+  const bulkMode = canWrite && !phoneLayout && selectedDeviceIds.size > 0;
   const clearFilters = () => {
     setSelectedGroupFilter("all");
     setSelectedSiteFilter("all");
@@ -136,7 +139,8 @@ export function InventoryWorkspace({
     setStatusFilter("all");
     setFavouriteFilter(false);
   };
-  const [phoneFiltersOpen, setPhoneFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersRef = useRef<HTMLDivElement | null>(null);
   const [bulkGroupId, setBulkGroupId] = useState('');
   const [bulkDeviceType, setBulkDeviceType] = useState('');
   const [bulkSiteId, setBulkSiteId] = useState('');
@@ -168,11 +172,6 @@ export function InventoryWorkspace({
   });
 
   const { widths: colWidths, headerRef, startResize: startColResize, reset: resetColWidths } = useInventoryTableColumns({ count: INV_COL_COUNT, storageKey: INV_COL_WIDTHS_KEY, leadingColumns: 1, initialWidths: loadInvColWidths, minWidth: INV_MIN_COL_WIDTH });
-  // A native <details> only closes via its own summary, so the bulk menu is
-  // controlled to let an outside click or Escape dismiss it.
-  const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
-  const bulkMenuRef = useRef<HTMLDetailsElement | null>(null);
-
   const selectedDevice = graph.devices.find((device) => device.id === selectedDeviceId) ?? null;
 
   useEffect(() => {
@@ -207,29 +206,21 @@ export function InventoryWorkspace({
     [graph.devices],
   );
   useEffect(() => {
-    if (!bulkMenuOpen) return;
-    // The SwatchSelect popups render inside the <details>, so `contains` keeps
-    // the menu open while a picker is being used.
-    function onPointerDown(event: MouseEvent) {
-      if (!bulkMenuRef.current?.contains(event.target as Node)) setBulkMenuOpen(false);
+    if (!filtersOpen || phoneLayout) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!filtersRef.current?.contains(event.target as Node)) setFiltersOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      // A picker's list only exists while it is open; let Escape dismiss that
-      // first rather than closing the whole menu out from under it. This must
-      // run on the capture phase — React flushes the picker's state update
-      // before a bubble-phase document listener runs, so by then the list has
-      // already left the DOM and the guard would never fire.
-      if (bulkMenuRef.current?.querySelector(".nm-swatch-list")) return;
-      setBulkMenuOpen(false);
+      if (event.key !== "Escape" || filtersRef.current?.querySelector(".nm-swatch-list")) return;
+      setFiltersOpen(false);
     }
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [bulkMenuOpen]);
+  }, [filtersOpen, phoneLayout]);
 
   // Filter dropdowns carry the same swatch colours as the table chips.
   const groupFilterOptions = useMemo<SwatchOption[]>(
@@ -542,6 +533,15 @@ export function InventoryWorkspace({
     setSelectedDeviceIds(new Set(filteredDevices.map((device) => device.id)));
   }
 
+  function togglePageSelection() {
+    const select = pageSelectedCount < paginatedDevices.length;
+    setSelectedDeviceIds((current) => {
+      const next = new Set(current);
+      paginatedDevices.forEach((device) => { if (select) next.add(device.id); else next.delete(device.id); });
+      return next;
+    });
+  }
+
   function clearSelection() {
     setSelectedDeviceIds(new Set());
   }
@@ -683,8 +683,40 @@ export function InventoryWorkspace({
     pendingDeviceRef.current = null;
     if (returning?.cloudAsset) clearCloudAssetReturn();
     setSelectedDeviceIds(new Set());
-    setBulkMenuOpen(false);
   }, [inventoryView]);
+
+  const pageSelectedCount = paginatedDevices.filter((device) => selectedDeviceIds.has(device.id)).length;
+
+  const favouriteButton = (
+    <button
+      type="button"
+      className={`nm-btn ${phoneLayout ? "nm-btn--secondary" : "nm-btn--icon"} inv-fav-filter${favouriteFilter ? " inv-fav-filter--on" : ""}`}
+      aria-label={phoneLayout ? undefined : "Favourites only"}
+      aria-pressed={favouriteFilter}
+      onClick={() => setFavouriteFilter((current) => !current)}
+      title={favouriteFilter ? "Show all devices" : "Show favourites only"}
+    >
+      <Star size={phoneLayout ? 13 : 14} fill={favouriteFilter ? "currentColor" : "none"} />
+      {phoneLayout && "Favs"}
+    </button>
+  );
+
+  const bulkFields = (
+    <>
+      <div className="inv-bulk-menu-field">
+        <span>VLAN / Group</span>
+        <SwatchSelect ariaLabel="Bulk set VLAN / group" value={bulkGroupId} options={bulkGroupOptions} onChange={setBulkGroupId} />
+      </div>
+      <div className="inv-bulk-menu-field">
+        <span>Device type</span>
+        <SwatchSelect ariaLabel="Bulk set device type" value={bulkDeviceType} options={bulkDeviceTypeOptions} onChange={setBulkDeviceType} />
+      </div>
+      <div className="inv-bulk-menu-field">
+        <span>Location</span>
+        <SwatchSelect ariaLabel="Bulk set location" value={bulkSiteId} options={bulkSiteOptions} onChange={setBulkSiteId} />
+      </div>
+    </>
+  );
 
   const deviceDetails = selectedDevice && (
         <DeviceDetails
@@ -775,144 +807,107 @@ export function InventoryWorkspace({
                   : graph.devices.length}
               </span>
             </span>
-            <div className="inv-toolbar-controls">
+            {bulkMode ? (
+              <div key="bulk" className="inv-toolbar-controls inv-bulk-bar">
+                <strong className="inv-bulk-count">{selectedDeviceIds.size} selected</strong>
+                {selectedDeviceIds.size < filteredDevices.length && (
+                  <button type="button" className="nm-btn nm-btn--secondary" onClick={selectAllFiltered}>Select all {filteredDevices.length}</button>
+                )}
+                <ToolbarPopover className="inv-bulk-menu" label={<>Change<ChevronDown size={13} /></>}
+                  panelClassName="nm-menu-panel nm-menu-panel--fields">
+                  {bulkFields}
+                  <button type="button" className="nm-btn nm-btn--primary" disabled={busy} onClick={() => void applyBulkActions()}>Apply changes</button>
+                  <div className="inv-bulk-folded">
+                    <button type="button" className="nm-btn nm-btn--secondary" disabled={busy} onClick={() => void updateSelectedStatus("online")}>Enable</button>
+                    <button type="button" className="nm-btn nm-btn--secondary" disabled={busy} onClick={() => void updateSelectedStatus("disabled")}>Disable</button>
+                  </div>
+                </ToolbarPopover>
+                <button type="button" className="nm-btn nm-btn--secondary inv-bulk-status" disabled={busy} onClick={() => void updateSelectedStatus("online")}>Enable</button>
+                <button type="button" className="nm-btn nm-btn--secondary inv-bulk-status" disabled={busy} onClick={() => void updateSelectedStatus("disabled")}>Disable</button>
+                <button type="button" className="nm-btn nm-btn--danger" disabled={busy} onClick={() => void deleteSelected()}>Delete</button>
+                <button type="button" className="nm-btn nm-btn--icon inv-bulk-clear" aria-label="Clear selection" title="Clear selection" onClick={clearSelection}>
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+            <div key="toolbar" className="inv-toolbar-controls">
+            <div className="inv-filter-menu" ref={filtersRef}>
             <button
               type="button"
-              className={`nm-btn nm-btn--secondary nm-phone-filters-btn${phoneFiltersOpen ? " nm-btn--active" : ""}`}
-              aria-expanded={phoneLayout ? phoneFiltersOpen : undefined}
-              disabled={!phoneLayout && activeFilterCount === 0}
-              title={!phoneLayout && activeFilterCount > 0 ? `Clear ${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"}` : undefined}
-              onClick={() => { if (phoneLayout) setPhoneFiltersOpen((open) => !open); else clearFilters(); }}
+              className={`nm-btn nm-phone-filters-btn${filtersOpen ? " nm-btn--active" : ""}`}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
             >
               <SlidersHorizontal size={14} aria-hidden="true" />
               Filters
-              {activeFilterCount > 0 && <span className="nm-phone-filters-count">{activeFilterCount}</span>}
+              {menuFilterCount > 0 && <span className="nm-phone-filters-count">{menuFilterCount}</span>}
             </button>
-            <div className={`nm-phone-filter-group${phoneFiltersOpen ? " is-open" : ""}`}>
+            <div className={`nm-phone-filter-group${filtersOpen ? " is-open" : ""}`}>
+            <span className="inv-filter-label" aria-hidden="true">VLAN / group</span>
             <SwatchSelect
               ariaLabel="Filter by VLAN / group"
               value={selectedGroupFilter}
               options={groupFilterOptions}
               onChange={setSelectedGroupFilter}
             />
+            <span className="inv-filter-label" aria-hidden="true">Location</span>
             <SwatchSelect
               ariaLabel="Filter by location"
               value={selectedSiteFilter}
               options={siteFilterOptions}
               onChange={setSelectedSiteFilter}
             />
+            <span className="inv-filter-label" aria-hidden="true">Device type</span>
             <SwatchSelect
               ariaLabel="Filter by device type"
               value={selectedTypeFilter}
               options={typeFilterOptions}
               onChange={setSelectedTypeFilter}
             />
+            <span className="inv-filter-label" aria-hidden="true">Status</span>
             <SwatchSelect
               ariaLabel="Filter by status"
               value={statusFilter}
               options={INVENTORY_STATUS_FILTER_OPTIONS}
               onChange={(value) => setStatusFilter(value as InventoryStatusFilter)}
             />
-            <button
-              type="button"
-              className={`nm-btn nm-btn--secondary inv-fav-filter${favouriteFilter ? " inv-fav-filter--on" : ""}`}
-              aria-pressed={favouriteFilter}
-              onClick={() => setFavouriteFilter((current) => !current)}
-              title={favouriteFilter ? "Show all devices" : "Show favourites only"}
-            >
-              <Star size={13} fill={favouriteFilter ? "currentColor" : "none"} />
-              Favs
-            </button>
+            {phoneLayout && favouriteButton}
             </div>
-            {canWrite && (
-              <>
-                <span className="inv-sep" />
-                <details
-                  className="inv-bulk-menu"
-                  ref={bulkMenuRef}
-                  open={bulkMenuOpen}
-                  onToggle={(event) => setBulkMenuOpen(event.currentTarget.open)}
-                >
-                  <summary className={`nm-btn nm-btn--secondary${bulkMenuOpen ? " nm-btn--active" : ""}`}>
-                    {selectedDeviceIds.size > 0 ? `${selectedDeviceIds.size} selected` : "Bulk"}
-                    <ChevronDown size={13} />
-                  </summary>
-                  <div className="inv-bulk-menu-panel">
-                    <div className="inv-bulk-selection">
-                      <button
-                        type="button"
-                        className="nm-btn nm-btn--sm nm-btn--secondary"
-                        disabled={filteredDevices.length === 0}
-                        onClick={selectAllFiltered}
-                      >
-                        Select all ({filteredDevices.length})
-                      </button>
-                      <button
-                        type="button"
-                        className="nm-btn nm-btn--sm nm-btn--secondary"
-                        disabled={selectedDeviceIds.size === 0}
-                        onClick={clearSelection}
-                      >
-                        Clear selection
-                      </button>
-                    </div>
-                    <div className="inv-bulk-menu-grid">
-                      {/* Same swatches and icons as the table rows, so a value
-                          is recognisable here without reading every label. */}
-                      <div className="inv-bulk-menu-field">
-                        <span>VLAN / Group</span>
-                        <SwatchSelect
-                          ariaLabel="Bulk set VLAN / group"
-                          value={bulkGroupId}
-                          options={bulkGroupOptions}
-                          onChange={setBulkGroupId}
-                        />
-                      </div>
-                      <div className="inv-bulk-menu-field">
-                        <span>Device type</span>
-                        <SwatchSelect
-                          ariaLabel="Bulk set device type"
-                          value={bulkDeviceType}
-                          options={bulkDeviceTypeOptions}
-                          onChange={setBulkDeviceType}
-                        />
-                      </div>
-                      <div className="inv-bulk-menu-field">
-                        <span>Location</span>
-                        <SwatchSelect
-                          ariaLabel="Bulk set location"
-                          value={bulkSiteId}
-                          options={bulkSiteOptions}
-                          onChange={setBulkSiteId}
-                        />
-                      </div>
-                    </div>
-                    <div className="inv-bulk-menu-actions">
-                      <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void applyBulkActions()}>
-                        Apply changes
-                      </button>
-                      <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void updateSelectedStatus("online")}>
-                        Enable
-                      </button>
-                      <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void updateSelectedStatus("disabled")}>
-                        Disable
-                      </button>
-                      <button type="button" className="nm-btn nm-btn--sm nm-btn--danger" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void deleteSelected()}>
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </details>
-                <span className="inv-sep" />
-                <button type="button" className="nm-btn nm-btn--primary" aria-label="Add device" onClick={() => setShowDeviceForm(true)}>
-                  <Plus size={14} aria-hidden="true" />Device
-                </button>
-                <button type="button" className="nm-btn" onClick={() => setShowImportModal(true)}>
-                  Import
-                </button>
-              </>
+            </div>
+            {!phoneLayout && favouriteButton}
+            {!phoneLayout && activeFilterCount > 0 && (
+              <button type="button" className="nm-btn nm-btn--icon" aria-label="Clear filters" title="Clear filters" onClick={clearFilters}>
+                <X size={14} aria-hidden="true" />
+              </button>
             )}
-            {canManageDiscovery && <button type="button" className="nm-btn" onClick={() => setShowScanModal(true)}>Scan</button>}
+            {phoneLayout && canWrite && (
+              <ToolbarPopover className="inv-bulk-menu" panelClassName="inv-bulk-menu-panel"
+                label={<>{selectedDeviceIds.size > 0 ? `${selectedDeviceIds.size} selected` : "Bulk"}<ChevronDown size={13} /></>}>
+                <div className="inv-bulk-selection">
+                  <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={filteredDevices.length === 0} onClick={selectAllFiltered}>
+                    Select all ({filteredDevices.length})
+                  </button>
+                  <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={selectedDeviceIds.size === 0} onClick={clearSelection}>
+                    Clear selection
+                  </button>
+                </div>
+                <div className="inv-bulk-menu-grid">{bulkFields}</div>
+                <div className="inv-bulk-menu-actions">
+                  <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void applyBulkActions()}>
+                    Apply changes
+                  </button>
+                  <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void updateSelectedStatus("online")}>
+                    Enable
+                  </button>
+                  <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void updateSelectedStatus("disabled")}>
+                    Disable
+                  </button>
+                  <button type="button" className="nm-btn nm-btn--sm nm-btn--danger" disabled={busy || selectedDeviceIds.size === 0} onClick={() => void deleteSelected()}>
+                    Delete
+                  </button>
+                </div>
+              </ToolbarPopover>
+            )}
             <div className="inv-search-box nm-search">
               <Search size={14} className="nm-search-icon" />
               <input
@@ -922,10 +917,32 @@ export function InventoryWorkspace({
                 onChange={(e) => setInventorySearch(e.target.value)}
               />
             </div>
+            {canWrite && (
+              <div className="nm-split">
+                <button type="button" className="nm-btn nm-btn--primary" aria-label="Add device" onClick={() => setShowDeviceForm(true)}>
+                  <Plus size={14} aria-hidden="true" />Device
+                </button>
+                {!phoneLayout && (
+                  <ToolbarPopover menu align="end" buttonClassName="nm-btn nm-btn--primary" panelClassName="nm-menu-panel" ariaLabel="More ways to add" label={<ChevronDown size={14} />}>
+                    <ToolbarMenuItem icon={<Upload size={14} aria-hidden="true" />} onClick={() => setShowImportModal(true)}>Import from a file</ToolbarMenuItem>
+                    {canManageDiscovery && <ToolbarMenuItem icon={<Radar size={14} aria-hidden="true" />} onClick={() => setShowScanModal(true)}>Scan the network</ToolbarMenuItem>}
+                  </ToolbarPopover>
+                )}
+              </div>
+            )}
+            {phoneLayout && canWrite && <button type="button" className="nm-btn" onClick={() => setShowImportModal(true)}>Import</button>}
+            {canManageDiscovery && (phoneLayout || !canWrite) && <button type="button" className="nm-btn" onClick={() => setShowScanModal(true)}>Scan</button>}
             </div>
+            )}
           </>}
           header={<>
-              <span aria-label="Device selection" />
+              {canWrite ? (
+                <span className="inventory-row-check">
+                  <input type="checkbox" aria-label="Select every device on this page" checked={pageSelectedCount > 0 && pageSelectedCount === paginatedDevices.length}
+                    ref={(input) => { if (input) input.indeterminate = pageSelectedCount > 0 && pageSelectedCount < paginatedDevices.length; }}
+                    onChange={togglePageSelection} />
+                </span>
+              ) : <span aria-label="Device selection" />}
               {INVENTORY_SORT_COLUMNS.map((key, i) => {
                 const labels = ["Device", "IP", "Device Type", "OS", "Status", "Latency", "VLAN / Group", "Location"];
                 const active = inventorySortKey === key;

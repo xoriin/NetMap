@@ -28,8 +28,8 @@
 
 /* Row 2 — quick filters */
 .inv-fav-filter { gap: 5px; }
-.nm-btn.nm-btn--secondary.inv-fav-filter--on,
-.nm-btn.nm-btn--secondary.inv-fav-filter--on:hover:not(:disabled) { border-color: var(--nm-favourite); }
+.nm-btn:is(.nm-btn--secondary, .nm-btn--icon).inv-fav-filter--on,
+.nm-btn:is(.nm-btn--secondary, .nm-btn--icon).inv-fav-filter--on:hover:not(:disabled) { border-color: var(--nm-favourite); }
 .inv-fav-filter--on svg { color: var(--nm-favourite); }
 
 /* Bulk selection context */
@@ -79,17 +79,6 @@
 .inv-bulk-menu {
   position: relative;
   flex: 0 0 auto;
-}
-
-.inv-bulk-menu summary {
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.inv-bulk-menu summary::-webkit-details-marker {
-  display: none;
 }
 
 

@@ -48,7 +48,8 @@ async function openScanModal(page: Page) {
   await page.clock.install({ time: START });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/inventory#devices");
-  await page.getByRole("button", { name: "Scan", exact: true }).click();
+  await page.getByRole("button", { name: "More ways to add" }).click();
+  await page.getByRole("menuitem", { name: "Scan the network" }).click();
   const dialog = page.getByRole("dialog", { name: "Discover devices" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Target").fill("192.168.50.0/24");

@@ -21,8 +21,8 @@ async function centerY(locator: Locator) {
 }
 
 const pages = [
-  { name: "Monitoring", path: "/monitoring", header: ".mon-device-window-header", title: ".mon-table-toolbar-meta", search: ".mon-search-wrap" },
-  { name: "Inventory", path: "/inventory", header: ".inventory-panel-header", title: ".inv-panel-title", search: ".inv-search-box" },
+  { name: "Monitoring", path: "/monitoring", header: ".mon-device-window-header", title: ".mon-table-toolbar-meta", beside: ".nm-phone-filters-btn", search: ".mon-search-wrap" },
+  { name: "Inventory", path: "/inventory", header: ".inventory-panel-header", title: ".inv-panel-title", beside: ".inv-fav-filter", search: ".inv-search-box" },
 ];
 
 for (const p of pages) {
@@ -42,12 +42,12 @@ for (const p of pages) {
       const header = page.locator(p.header);
       const search = header.locator(p.search);
       await expect(search).toBeVisible();
-      const filters = header.locator(".nm-phone-filters-btn");
+      const filters = header.locator(p.beside);
       expect(Math.abs(await centerY(search) - await centerY(filters))).toBeLessThanOrEqual(4);
       const headerBox = (await header.boundingBox())!;
       const overflow = await header.evaluate((el) => {
         const right = el.getBoundingClientRect().right;
-        return Array.from(el.querySelectorAll("button, .nm-search, .nm-swatch-select")).some((c) => c.getBoundingClientRect().right > right + 1);
+        return Array.from(el.querySelectorAll<HTMLElement>("button, .nm-search, .nm-swatch-select")).some((c) => c.getBoundingClientRect().right > right + 1);
       });
       expect(overflow).toBe(false);
       expect((await search.boundingBox())!.width).toBeGreaterThanOrEqual(120);
