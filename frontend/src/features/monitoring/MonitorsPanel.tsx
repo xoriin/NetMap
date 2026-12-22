@@ -518,7 +518,7 @@ export function MonitorsPanel({
               Showing {Math.min((page - 1) * pageSize + 1, filteredMonitors.length)}–{Math.min(page * pageSize, filteredMonitors.length)} of {filteredMonitors.length} endpoint{filteredMonitors.length !== 1 ? "s" : ""}
           </span>
           <div className="inv-pagination-controls">
-            <span style={{ fontSize: 11, opacity: 0.7 }}>Per page:</span>
+            <span className="inv-pagination-label">Per page:</span>
             <select
               className="inv-pagination-select"
               value={pageSize}
@@ -534,7 +534,7 @@ export function MonitorsPanel({
             >
               ‹ Prev
             </button>
-            <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+            <span className="inv-pagination-page">
               {page} / {Math.max(1, Math.ceil(filteredMonitors.length / pageSize))}
             </span>
             <button

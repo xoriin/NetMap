@@ -30,7 +30,7 @@
   flex: 0 0 auto;
   font-size: var(--nm-text-xs);
   font-family: ui-monospace, monospace;
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
 }
 
 /* Colour cell in the Admin -> Device icons device-type rows. */
@@ -1313,6 +1313,7 @@ body:not(.theme-dark) .admin-layout .admin-task-panel--nested > .admin-task-titl
   color: var(--nm-subhead-text);
 }
 body:not(.theme-dark) .admin-layout .admin-task-panel--nested > .admin-task-title svg { color: var(--nm-subhead-icon); }
+body:not(.theme-dark) .admin-layout .admin-task-panel--nested > .admin-task-title .admin-task-count { color: var(--nm-panel-head-muted); }
 
 /* In-page task modules share Overview's surfaces, including nested task sections.
    Popup sections keep their own palette outside Admin. */

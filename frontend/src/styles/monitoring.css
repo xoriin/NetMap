@@ -1259,7 +1259,7 @@ body.route-monitoring .dash-alert {
 
 .mon-device-ip {
   font-size: 11px;
-  color: #8aa0b0;
+  color: var(--nm-text-muted);
   font-family: monospace;
   margin-top: 1px;
   white-space: nowrap;
@@ -1489,7 +1489,7 @@ body.theme-dark .mon-mini-sparkline-line { stroke: #4db8cc; opacity: 0.75; }
   align-items: flex-end;
   font-size: 9.5px;
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
-  color: #7a96a8;
+  color: var(--nm-text-muted);
   padding-bottom: 16px;
   flex-shrink: 0;
   white-space: nowrap;
@@ -1541,7 +1541,7 @@ body.theme-dark .mon-mini-sparkline-line { stroke: #4db8cc; opacity: 0.75; }
   justify-content: space-between;
   font-size: 9.5px;
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
-  color: #7a96a8;
+  color: var(--nm-text-muted);
   margin-top: 4px;
 }
 
@@ -1834,7 +1834,7 @@ tr.mon-port-sort-row.is-drag-over > td:not(:last-child)::before { right: 0; bord
   display: grid;
   margin-top: 5px;
   font-size: 10.5px;
-  color: #8aa0b0;
+  color: var(--nm-text-muted);
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -2032,7 +2032,7 @@ tr.mon-port-sort-row.is-drag-over > td:not(:last-child)::before { right: 0; bord
 
 .mon-hero-sub {
   font-size: 12.5px;
-  color: #7a96a8;
+  color: var(--nm-text-muted);
   margin-top: 2px;
 }
 
@@ -2231,7 +2231,7 @@ body.theme-dark .mon-hero {
 }
 body.theme-dark .mon-hero-header { background: var(--nm-popup-section-bg); border-bottom-color: var(--nm-popup-section-border); }
 body.theme-dark .mon-hero-name { color: #d8eaf5; }
-body.theme-dark .mon-hero-sub { color: var(--nm-text-faint); }
+body.theme-dark .mon-hero-sub { color: var(--nm-text-muted); }
 body.theme-dark .mon-hero-stats { background: var(--nm-modal-section); border-color: var(--nm-border-strong); }
 body.theme-dark .mon-hero-stat { border-color: var(--nm-border-strong); }
 body.theme-dark .mon-hero-stat-val { color: #d8eaf5; }
@@ -2247,7 +2247,7 @@ body.theme-dark .ipam-modal-close:hover { background: color-mix(in srgb, var(--n
 body.theme-dark .mon-row { background: var(--nm-table-row-bg); }
 body.theme-dark .mon-row--active { background: var(--nm-accent-soft); }
 body.theme-dark .mon-device-name { color: #d8eaf5; }
-body.theme-dark .mon-device-ip { color: var(--nm-text-faint); }
+body.theme-dark .mon-device-ip { color: var(--nm-text-muted); }
 body.theme-dark .mon-cell-mono { color: var(--nm-text-muted); }
 body.theme-dark .mon-detail-stats { border-color: var(--nm-border-strong); }
 body.theme-dark .mon-detail-stat + .mon-detail-stat { border-color: var(--nm-border-strong); }
@@ -2263,10 +2263,10 @@ body.theme-dark .mon-uptime-bad  { background: rgba(224,80,80,0.15);  color: #e0
 body.theme-dark .mon-port-badge--open   { background: rgba(45,186,124,0.15); color: #4dcf96; }
 body.theme-dark .mon-port-badge--closed { background: color-mix(in srgb, var(--nm-text-muted) 8%, transparent); color: var(--nm-text-faint); }
 body.theme-dark .heartbeat-beat--unknown { background: var(--nm-text-faint); }
-body.theme-dark .heartbeat-legend { color: var(--nm-text-faint); }
-body.theme-dark .heartbeat-time-axis { color: var(--nm-text-faint); }
-body.theme-dark .mon-sparkline-yaxis { color: var(--nm-text-faint); }
-body.theme-dark .mon-sparkline-xaxis { color: var(--nm-text-faint); }
+body.theme-dark .heartbeat-legend { color: var(--nm-text-muted); }
+body.theme-dark .heartbeat-time-axis { color: var(--nm-text-muted); }
+body.theme-dark .mon-sparkline-yaxis { color: var(--nm-text-muted); }
+body.theme-dark .mon-sparkline-xaxis { color: var(--nm-text-muted); }
 body.theme-dark .mon-sparkline-grid { stroke: color-mix(in srgb, var(--nm-text-faint) 18%, transparent); }
 body.theme-dark .mon-sparkline-avg { stroke: rgba(86, 200, 216, 0.3); }
 body.theme-dark .mon-sparkline-line { stroke: #56c8d8; }
@@ -2274,7 +2274,7 @@ body.theme-dark .mon-sparkline-endpoint { fill: var(--nm-btn-secondary-bg); stro
 body.theme-dark .hb-tooltip-card { background: var(--nm-modal-header); border-color: var(--nm-border-strong); box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
 body.theme-dark .hb-tooltip-header { border-color: var(--nm-border-strong); }
 body.theme-dark .hb-tooltip-date { color: #d8eaf5; }
-body.theme-dark .hb-tooltip-time { color: var(--nm-text-faint); }
+body.theme-dark .hb-tooltip-time { color: var(--nm-text-muted); }
 body.theme-dark .hb-tooltip-rtt { background: color-mix(in srgb, var(--nm-border-strong) 70%, transparent); color: var(--nm-text-muted); }
 body.theme-dark .hb-tooltip-ports { border-color: var(--nm-border-strong); }
 body.theme-dark .incident-row { background: color-mix(in srgb, var(--nm-border-strong) 50%, transparent); }
@@ -2704,7 +2704,7 @@ body.theme-dark .ipam-dhcp-range-pill { background: var(--nm-shell); border: 1.5
 body.theme-dark .ipam-dhcp-range-pill code { color: var(--nm-text-muted); }
 body.theme-dark .device-form-col + .device-form-col { border-left-color: rgba(255,255,255,0.05); }
 body.theme-dark .device-form-section + .device-form-section { border-top-color: rgba(255,255,255,0.05); }
-body.theme-dark .device-form-section-title { color: var(--nm-text-faint); }
+body.theme-dark .device-form-section-title { color: var(--nm-text-muted); }
 body.theme-dark .device-form-actions { border-top-color: rgba(255,255,255,0.05); background: none; }
 
 /* ── IPAM subnet detail modal ────────────────────────────────────────────── */
@@ -2825,7 +2825,7 @@ body.theme-dark .device-form-actions { border-top-color: rgba(255,255,255,0.05);
 .ipam-modal-stat-label {
   font-size: 11px;
   font-weight: 600;
-  color: #8aa0b0;
+  color: var(--nm-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -2959,7 +2959,7 @@ body.theme-dark .ipam-modal-header { background: var(--nm-modal-header); border-
 body.theme-dark .ipam-modal-name { color: #d8eaf5; }
 body.theme-dark .ipam-modal-stats { background: var(--nm-modal-header); border-color: var(--nm-border-strong); }
 body.theme-dark .ipam-modal-stat { border-color: var(--nm-border-strong); }
-body.theme-dark .ipam-modal-stat-label { color: var(--nm-text-faint); }
+body.theme-dark .ipam-modal-stat-label { color: var(--nm-text-muted); }
 body.theme-dark .ipam-modal-stat-val { color: #d8eaf5; }
 body.theme-dark .ipam-modal-stat-of { color: var(--nm-text-faint); }
 

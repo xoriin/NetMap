@@ -1425,7 +1425,7 @@ export function MonitoringWorkspace({
                 Showing {Math.min((devicesPage - 1) * devicesPageSize + 1, filteredDevices.length)}–{Math.min(devicesPage * devicesPageSize, filteredDevices.length)} of {filteredDevices.length} device{filteredDevices.length !== 1 ? "s" : ""}
               </span>
               <div className="inv-pagination-controls">
-                <span style={{ fontSize: 11, opacity: 0.7 }}>Per page:</span>
+                <span className="inv-pagination-label">Per page:</span>
                 <select
                   className="inv-pagination-select"
                   value={devicesPageSize}
@@ -1441,7 +1441,7 @@ export function MonitoringWorkspace({
                 >
                   ‹ Prev
                 </button>
-                <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                <span className="inv-pagination-page">
                   {devicesPage} / {Math.max(1, Math.ceil(filteredDevices.length / devicesPageSize))}
                 </span>
                 <button

@@ -62,7 +62,7 @@
 }
 
 .vlan-panel-count {
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
 }
 
 .vlan-panel-count {

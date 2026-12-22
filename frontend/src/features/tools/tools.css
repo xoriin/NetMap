@@ -93,7 +93,7 @@ body.theme-dark .tools-workspace .tool-target-strip strong {
   margin: 0;
   padding: 14px 8px;
   color: var(--nm-text-muted);
-  font-size: var(--nm-text-xs);
+  font-size: var(--nm-text-md);
   line-height: 1.5;
 }
 

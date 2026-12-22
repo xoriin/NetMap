@@ -519,7 +519,9 @@
   color: #5b7c91;
   flex-shrink: 0;
 }
-.inv-pagination-info { flex: 1; white-space: nowrap; }
+.inv-pagination-info { flex: 1; color: var(--nm-text-muted); white-space: nowrap; }
+.inv-pagination-label { color: var(--nm-text-muted); font-size: var(--nm-text-xs); }
+.inv-pagination-page { color: var(--nm-text-muted); font-size: var(--nm-text-sm); white-space: nowrap; }
 .inv-pagination-controls { display: flex; align-items: center; gap: 6px; }
 .inv-pagination-btn {
   height: 28px;
@@ -631,7 +633,7 @@ body.theme-dark .inv-bulk-count { background: rgba(29,154,176,0.12); border-colo
 body.theme-dark .details-field-icon { color: var(--nm-text-faint); opacity: 1; }
 body.theme-dark .inv-bulk-row { background: color-mix(in srgb, var(--nm-bg) 70%, transparent); border-top-color: color-mix(in srgb, var(--nm-border-strong) 40%, transparent); }
 body.theme-dark .inv-pagination { background: color-mix(in srgb, var(--nm-surface-soft) 60%, transparent); border-top-color: color-mix(in srgb, var(--nm-border-strong) 40%, transparent); color: var(--nm-text-faint); }
-body.theme-dark .inv-pagination-btn { background: var(--nm-shell); border-color: color-mix(in srgb, var(--nm-border-strong) 70%, transparent); color: var(--nm-text-faint); }
+body.theme-dark .inv-pagination-btn { background: var(--nm-shell); border-color: color-mix(in srgb, var(--nm-border-strong) 70%, transparent); color: var(--nm-text-muted); }
 body.theme-dark .inv-pagination-btn:hover:not(:disabled) { background: var(--nm-btn-hover-bg); border-color: var(--nm-btn-hover-border); color: var(--nm-btn-hover-text); }
 
 /* ═══════════════════════════════════════════════════════════════════════════ */
@@ -1788,8 +1790,8 @@ body:not(.theme-dark) .inventory-row.active:hover {
 
 .inventory-empty {
   padding: 28px 18px;
-  color: #7a96a8;
-  font-size: 14px;
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-md);
 }
 
 .inventory-bulk-edit {
@@ -2099,7 +2101,7 @@ body:not(.theme-dark) .inventory-row.active:hover {
 
 .vlan-usable-count {
   font-size: 11px;
-  color: #7a96a8;
+  color: var(--nm-text-muted);
 }
 
 .vlan-id-badge {
@@ -2273,7 +2275,7 @@ body:not(.theme-dark) .inventory-row.active:hover {
 }
 .loc-item-sub {
   font-size: 11.5px;
-  color: #8aa0b0;
+  color: var(--nm-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2281,8 +2283,7 @@ body:not(.theme-dark) .inventory-row.active:hover {
 
 .loc-item-addr {
   font-size: 12px;
-  color: #5a7080;
-  font-family: monospace;
+  color: var(--nm-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2360,15 +2361,14 @@ body:not(.theme-dark) .inventory-row.active:hover {
 }
 .loc-card-sub {
   font-size: 11.5px;
-  color: #8aa0b0;
+  color: var(--nm-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .loc-card-addr {
   font-size: 11.5px;
-  color: #5a7080;
-  font-family: monospace;
+  color: var(--nm-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3348,7 +3348,8 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 .tool-result-empty,
 .tool-note {
   margin: 0;
-  color: #587183;
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-sm);
   line-height: 1.45;
 }
 
@@ -3776,7 +3777,8 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 
 .security-empty {
   padding: 24px;
-  color: #587183;
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-md);
 }
 
 .security-pagination {
@@ -4618,7 +4620,7 @@ textarea.details-inline-input {
 .ep-option-ip {
   flex-shrink: 0;
   font-size: 11.5px;
-  color: #587183;
+  color: var(--nm-text-muted);
   font-family: monospace;
 }
 
@@ -4673,7 +4675,7 @@ body.theme-dark .ep-option--selected.ep-option--hl { background: var(--nm-modal-
 body.theme-dark .ep-badge { background: var(--nm-modal-header); color: var(--nm-text-faint); }
 body.theme-dark .ep-option--selected .ep-badge { background: var(--nm-modal-header); color: #4ad4e8; }
 body.theme-dark .ep-option-name { color: inherit; }
-body.theme-dark .ep-option-ip { color: var(--nm-text-faint); }
+body.theme-dark .ep-option-ip { color: var(--nm-text-muted); }
 body.theme-dark .ep-option--selected .ep-option-ip { color: #3ab0c8; }
 body.theme-dark .ep-empty { color: var(--nm-text-faint); }
 
@@ -4837,7 +4839,7 @@ body.theme-dark .ep-empty { color: var(--nm-text-faint); }
 .obs-modal-hint {
   margin: 0;
   font-size: 13px;
-  color: #587183;
+  color: var(--nm-text-muted);
   line-height: 1.5;
   flex-shrink: 0;
 }
@@ -4853,7 +4855,7 @@ body.theme-dark .ep-empty { color: var(--nm-text-faint); }
 .obs-modal-empty {
   margin: 0;
   font-size: 13px;
-  color: #6a8a9a;
+  color: var(--nm-text-muted);
 }
 
 .obs-list {
@@ -4931,7 +4933,7 @@ body.theme-dark .ep-empty { color: var(--nm-text-faint); }
 .obs-row-meta {
   flex-shrink: 0;
   font-size: 11px;
-  color: #8aa0b0;
+  color: var(--nm-text-muted);
   white-space: nowrap;
 }
 
@@ -4949,14 +4951,14 @@ body.theme-dark .ep-empty { color: var(--nm-text-faint); }
 }
 
 /* dark mode */
-body.theme-dark .obs-modal-hint { color: var(--nm-text-faint); }
-body.theme-dark .obs-modal-empty { color: var(--nm-text-faint); }
+body.theme-dark .obs-modal-hint { color: var(--nm-text-muted); }
+body.theme-dark .obs-modal-empty { color: var(--nm-text-muted); }
 body.theme-dark .obs-list { border-color: color-mix(in srgb, var(--nm-border-strong) 60%, transparent); }
 body.theme-dark .obs-row { border-bottom-color: color-mix(in srgb, var(--nm-border-strong) 50%, transparent); }
 body.theme-dark .obs-row-detail strong { color: var(--nm-modal-label); }
 body.theme-dark .obs-row-detail span { color: var(--nm-text-faint); }
 body.theme-dark .obs-row-proposed { color: #4db8cc; }
-body.theme-dark .obs-row-meta { color: var(--nm-text-faint); }
+body.theme-dark .obs-row-meta { color: var(--nm-text-muted); }
 body.theme-dark .obs-row-acked { color: #45a875; }
 body.theme-dark .obs-row-type-badge { background: rgba(29,154,176,0.12); color: #4db8cc; }
 body.theme-dark .obs-row-type-badge--ip_change { background: rgba(200,150,40,0.12); color: #c4902a; }

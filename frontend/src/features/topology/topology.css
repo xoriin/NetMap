@@ -80,7 +80,7 @@ body.route-topology .dash-alert--announcement {
 }
 
 .topology-ribbon-count {
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
 }
 
 .topology-ribbon-count {
@@ -974,7 +974,7 @@ body.theme-dark .topo-bulkbar {
   padding: 6px 4px 0;
   border-top: 1px solid var(--nm-border);
 }
-.topo-linkquick__hint { font-size: var(--nm-text-xs); color: var(--nm-text-faint); }
+.topo-linkquick__hint { font-size: var(--nm-text-xs); color: var(--nm-text-muted); }
 
 .topo-bulkbar select,
 body.theme-dark .topo-bulkbar select {

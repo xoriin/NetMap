@@ -1202,7 +1202,7 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
 
 .nm-panel-meta {
   font-size: var(--nm-text-sm);
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
 }
 
 .nm-panel-body {
@@ -2092,7 +2092,7 @@ body.theme-dark .nm-pick-filter input {
 }
 .nm-chart-body { padding: var(--nm-space-4) 18px; align-content: start; }
 .nm-chart-body > .tool-note:not(.nm-chart-empty) { margin: 0 0 var(--nm-space-3); font-size: var(--nm-text-sm); }
-.nm-chart-empty { margin: 0; }
+.nm-chart-empty { margin: 0; font-size: var(--nm-text-md); }
 .nm-event-list { display: grid; align-content: start; margin: 0; padding: var(--nm-space-2) 18px var(--nm-space-4); list-style: none; }
 .nm-chart-body .nm-event-list { padding: 0; }
 .nm-event-list li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--nm-space-3); padding: var(--nm-space-3) 0; border-bottom: 1px solid var(--nm-border); }
