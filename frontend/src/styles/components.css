@@ -1049,7 +1049,7 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
   color: var(--nm-panel-head-link-hover);
 }
 
-:is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-device-sidebar-header, .security-results-meta, .tools-side-header) :is(.nm-btn:not(.nm-btn--ghost):not(.nm-btn--active):not(.nm-btn--icon), .nm-search, .nm-select, select, input, textarea, .nm-swatch-select, .nm-pick, .nm-status, .nm-pill, .inv-bulk-menu, [role="menu"], [role="listbox"], .toolbar-display-panel, .toolbar-groups-panel, .topo-search-results),
+:is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-device-sidebar-header, .security-results-meta, .tools-side-header) :is(.nm-btn:not(.nm-btn--ghost):not(.nm-btn--active):not(.nm-btn--icon), .nm-search, .nm-select, select, input, textarea, .nm-swatch-select, .nm-pick, .nm-status, .nm-pill, .inv-bulk-menu, .nm-menu-panel, [role="menu"], [role="listbox"], .toolbar-display-panel, .toolbar-groups-panel, .topo-search-results),
 .modal .modal-header :is(.nm-btn:not(.nm-btn--ghost):not(.nm-btn--active):not(.modal-close-btn), .nm-search, .nm-select, select, input, textarea, .nm-swatch-select, .nm-pick, .nm-status, .nm-pill, [role="menu"], [role="listbox"]),
 .topology-details-panel .details-heading :is(.nm-btn:not(.nm-btn--ghost):not(.nm-btn--active):not(.modal-close-btn), .nm-search, .nm-select, select, input, textarea, .nm-swatch-select, .nm-pick, .nm-status, .nm-pill, [role="menu"], [role="listbox"]) {
   --nm-modal-header: var(--nm-base-modal-header);
@@ -1061,6 +1061,98 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
   --nm-accent: var(--nm-base-accent);
   --nm-accent-soft: var(--nm-base-accent-soft);
   --nm-accent-strong: var(--nm-base-accent-strong);
+}
+
+/* Toolbar menus, popovers and the split Add button (components/ToolbarMenu.tsx). */
+.nm-menu {
+  position: relative;
+  z-index: 55;
+  flex: 0 0 auto;
+}
+
+.nm-menu-panel {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--nm-border-strong);
+  border-radius: var(--nm-radius-md);
+  background: var(--nm-modal-shell);
+  box-shadow: var(--nm-shadow-md);
+  color: var(--nm-text);
+}
+
+.nm-menu-panel--end {
+  right: 0;
+  left: auto;
+}
+
+.nm-menu-panel--fields {
+  display: grid;
+  gap: 10px;
+  width: 250px;
+  padding: 12px;
+}
+
+@media (max-width: 760px) {
+  .nm-menu { position: static; }
+  .nm-menu > :is(.inv-bulk-menu-panel, .toolbar-groups-panel, .toolbar-display-panel) { right: 10px; left: 10px; width: auto; }
+  .nm-menu > :is(.toolbar-groups-panel, .toolbar-display-panel)::before { display: none; }
+}
+
+.nm-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--nm-radius-sm);
+  background: none;
+  color: var(--nm-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nm-menu-item svg {
+  flex: 0 0 auto;
+  color: var(--nm-text-muted);
+}
+
+.nm-menu-item:hover:not(:disabled),
+.nm-menu-item:focus-visible {
+  outline: none;
+  background: var(--nm-row-hover);
+}
+
+.nm-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nm-split {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.nm-split:has(.nm-menu) > .nm-btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.nm-split .nm-menu > .nm-btn {
+  min-width: 0;
+  padding-inline: 7px;
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .nm-app-panel-header--copy {
