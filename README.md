@@ -88,7 +88,7 @@ Continuous background polling for every device in your inventory:
 - Conflict detection flags duplicate assignments before they cause problems
 
 ### Firewall logs
-- Receive syslog over UDP and TCP (port 5514 by default) from pfSense, OPNsense, Unifi, or any RFC-5424/3164-compatible source
+- Receive firewall events by syslog over UDP and TCP (port 5514 by default) from pfSense, OPNsense, UniFi gateways, MikroTik, and iptables-based firewalls such as OpenWrt
 - Live-tail the stream in the browser, search by IP, protocol, port, or action
 - Each event is matched against your device inventory and linked so you can jump straight to a device's topology card from a log line
 - Configurable sender allowlist so only your firewall can submit logs
@@ -459,7 +459,10 @@ System → Logging → Remote → add a new target with your NetMap host IP and 
 **Unifi / UnifiOS:**
 Settings → System → Remote Logging → enable syslog, set the server to your NetMap host and port `5514`.
 
-**Any RFC-5424 or RFC-3164 compatible source works.** Once logs are flowing they appear in the Security workspace where you can live-tail, search, and filter them. Each event is automatically matched against your device inventory by IP address so you can jump straight to a device record from a log entry.
+**MikroTik:**
+Send the `firewall` topic to a remote logging action pointing at your NetMap host and port `5514`, and turn on logging for the firewall rules you want to see. RouterOS doesn't log what a rule did, so put the action in the rule's log prefix (for example `drop-wan`) for NetMap to show it.
+
+**NetMap stores firewall events, not general syslog.** Messages without a source or destination IP, protocol, or action (system, DHCP or Wi-Fi logs, for example) are counted as **Unparsed packets** and not kept. Once firewall logs are flowing they appear in the **Security** workspace, where you can live-tail, search, and filter them. **Tools → Logs** is NetMap's own application log and doesn't show received syslog. Each event is automatically matched against your device inventory by IP address so you can jump straight to a device record from a log entry.
 
 To restrict which IPs can send logs:
 
