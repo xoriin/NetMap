@@ -281,8 +281,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(mix).toContainText("Traffic Mix");
     await expect(mix).toContainText("6 loaded events");
     await expect(mix.locator(".dash-donut-pct")).toHaveText("33%");
-    await expect(mix.locator(".security-mix-legend li").nth(0)).toContainText("Blocked2");
-    await expect(mix.locator(".security-mix-legend li").nth(1)).toContainText("Passed4");
+    await expect(mix.locator(".nm-chart-legend li").nth(0)).toContainText("Blocked2");
+    await expect(mix.locator(".nm-chart-legend li").nth(1)).toContainText("Passed4");
     const firstSource = page.locator(".security-source-row").first();
     await expect(firstSource).toContainText("10.0.0.24");
     await expect(firstSource).toContainText("4");

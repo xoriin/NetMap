@@ -177,6 +177,24 @@ test("a selectable pie opens the slice it shows", async ({ page }) => {
   await expect(page).toHaveURL(/\/monitoring\?status=offline/);
 });
 
+test("Traffic Mix draws each part in the colour its list uses, and an empty pie says so", async ({ page }) => {
+  const views: Record<string, unknown> = {};
+  let events = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, received_at: "2026-06-14T00:00:00Z", event_time: "2026-06-14T00:00:00Z", action: i < 5 ? "block" : i < 9 ? "pass" : "nat", src_ip: "10.0.0.1", dst_ip: "1.1.1.1", protocol: "tcp", raw_message: "" }));
+  await boot(page, { views });
+  await page.route("**/api/v1/syslog/events*", (route) => route.fulfill({ json: { retention_days: 7, total: events.length, offset: 0, limit: 100, events } }));
+  await page.goto("/security");
+  const chart = owner(page, "security.traffic-mix");
+  await expect(chart.locator(".dash-donut-pct")).toHaveText("50%");
+  await expect(slices(chart)).toHaveCount(3);
+  const ring = await slices(chart).evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).stroke));
+  const list = await chart.locator("li > span:first-child").evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
+  expect(ring).toEqual(list);
+  events = [];
+  views["security.traffic-mix"] = pie();
+  await page.reload();
+  await expect(chart.locator("svg")).toContainText("No data");
+});
+
 test("a pie on its own uses a list instead of cutting off long names or values", async ({ page }) => {
   const views: Record<string, unknown> = { "overview.device-types": pie({ values: "both" }) };
   await boot(page, { list: devices({ uninterruptible_power_supply_for_the_server_room: 3, switch: 2 }), views });

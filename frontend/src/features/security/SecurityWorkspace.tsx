@@ -13,7 +13,7 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { ClickableCell } from "../../components/ClickableCell";
 import { Modal } from "../../components/Modal";
 import { DashStat } from "../../components/DashStat";
-import { UsageRing } from "../../components/UsageRing";
+import { CountUp, DonutChart } from "../../components/Charts";
 
 /** The live log stream's close code for an expired, rejected or revoked token. */
 const WS_POLICY_VIOLATION = 1008;
@@ -460,16 +460,11 @@ export function SecurityWorkspace({
             <span className="security-panel-identity"><span className="security-panel-icon"><PieChart size={18} /></span><strong>Traffic Mix</strong><small>{events.length} loaded events</small></span>
             <ChartOptionsSlot />
           </div>
-          <PersonalChart id="security.traffic-mix" label="Traffic Mix" base="ring" data={{ kind: "parts", noun: "events", rows: [{ label: "Blocked", value: actionMix.blocked, color: "--dash-red" }, { label: "Passed", value: actionMix.passed, color: "--dash-green" }, { label: "Other", value: actionMix.other, color: "--nm-text-faint" }], series: [{ key: "value", label: "Events", color: "--dash-blue" }] }}>
-          <div className="security-mix-body">
-            <UsageRing pct={actionMix.pct} label="blocked" tone="danger" />
-            <ul className="security-mix-legend">
-              <li><span className="security-mix-swatch security-mix-swatch--blocked" aria-hidden="true" /><span>Blocked</span><strong>{actionMix.blocked}</strong></li>
-              <li><span className="security-mix-swatch security-mix-swatch--passed" aria-hidden="true" /><span>Passed</span><strong>{actionMix.passed}</strong></li>
-              <li><span className="security-mix-swatch security-mix-swatch--other" aria-hidden="true" /><span>Other</span><strong>{actionMix.other}</strong></li>
-            </ul>
-          </div>
-          </PersonalChart>
+          <DonutChart viewId="security.traffic-mix" viewNoun="events" label="Traffic Mix" breakdownBars={false} centre={<CountUp value={actionMix.pct} suffix="%" />} sub="blocked" items={[
+            { label: "Blocked", value: actionMix.blocked, color: "--dash-red" },
+            { label: "Passed", value: actionMix.passed, color: "--dash-green" },
+            { label: "Other", value: actionMix.other, color: "--nm-text-faint" },
+          ]} />
         </section></ChartPanel>
         <ChartPanel><section className="security-insight security-sources-panel nm-app-panel nm-hero-visual" aria-label="Top Sources">
           <div className="security-panel-header nm-app-panel-header">

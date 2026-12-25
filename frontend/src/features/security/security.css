@@ -29,47 +29,6 @@ body.route-security .security-layout {
   overflow: hidden;
 }
 
-.security-mix-body {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: var(--nm-space-5);
-  padding-top: 0;
-}
-
-.security-mix-legend {
-  display: grid;
-  flex: 1 1 auto;
-  margin: 0;
-  padding: 0;
-  gap: var(--nm-space-2);
-  list-style: none;
-}
-
-.security-mix-legend li {
-  display: grid;
-  align-items: center;
-  gap: var(--nm-space-2);
-  grid-template-columns: 10px minmax(0, 1fr) auto;
-  color: var(--nm-text-muted);
-  font-size: var(--nm-text-sm);
-}
-
-.security-mix-legend strong {
-  color: var(--nm-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.security-mix-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-.security-mix-swatch--blocked { background: var(--dash-red); }
-.security-mix-swatch--passed { background: var(--dash-green); }
-.security-mix-swatch--other { background: var(--nm-border-strong); }
-
 /* Rows share one column grid (subgrid) so every bar starts and ends at the same x. */
 .security-sources-body {
   display: grid;
