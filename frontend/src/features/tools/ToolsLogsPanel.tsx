@@ -64,12 +64,14 @@ export function ToolsLogsPanel({
   const [live, setLive] = useState(true);
   const [gap, setGap] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [pageHidden, setPageHidden] = useState(() => typeof document !== "undefined" && document.hidden);
 
   const sinceIdRef = useRef<number | null>(null);
   const beforeIdRef = useRef<number | null>(null);
+  const loadFailedRef = useRef(false);
   const liveRef = useRef(live);
   const filtersRef = useRef(filters);
   const generationRef = useRef(0);
@@ -84,41 +86,56 @@ export function ToolsLogsPanel({
     if (page.gap) setGap(true);
   }, []);
 
+  const applyFirstPage = useCallback((page: AppLogPage) => {
+    setEntries(page.entries);
+    sinceIdRef.current = page.next_since_id;
+    beforeIdRef.current = page.next_before_id;
+    setOlderAvailable(page.next_before_id != null);
+    applyMeta(page);
+  }, [applyMeta]);
+
   const loadInitial = useCallback(async () => {
     const generation = ++generationRef.current;
     setLoading(true);
     setError(null);
+    setRefreshError(null);
     setGap(false);
     setEntries([]);
+    loadFailedRef.current = false;
     setOlderAvailable(false);
     sinceIdRef.current = null;
     beforeIdRef.current = null;
     try {
       const page = await api.listAppLogs(accessToken, queryFromFilters(filtersRef.current));
       if (generation !== generationRef.current) return;
-      setEntries(page.entries);
-      sinceIdRef.current = page.next_since_id;
-      beforeIdRef.current = page.next_before_id;
-      setOlderAvailable(page.next_before_id != null);
-      applyMeta(page);
+      applyFirstPage(page);
     } catch (err) {
       if (generation !== generationRef.current) return;
       if (err instanceof ApiError && err.status === 403) {
         onForbidden();
         return;
       }
-      setError(formError(err));
+      loadFailedRef.current = true;
+      setRefreshError(formError(err));
     } finally {
       if (generation === generationRef.current) setLoading(false);
     }
-  }, [accessToken, applyMeta, onForbidden]);
+  }, [accessToken, applyFirstPage, onForbidden]);
 
   const pollNewer = useCallback(async () => {
     if (!liveRef.current || document.hidden) return;
     const generation = generationRef.current;
     let sinceId = sinceIdRef.current;
-    if (sinceId == null) return;
+    if (sinceId == null && !loadFailedRef.current) return;
     try {
+      if (sinceId == null) {
+        const page = await api.listAppLogs(accessToken, queryFromFilters(filtersRef.current));
+        if (generation !== generationRef.current) return;
+        loadFailedRef.current = false;
+        applyFirstPage(page);
+        setRefreshError(null);
+        return;
+      }
       let again = true;
       while (again) {
         if (generation !== generationRef.current || !liveRef.current || document.hidden) return;
@@ -133,15 +150,16 @@ export function ToolsLogsPanel({
         applyMeta(page);
         again = page.has_more;
       }
+      setRefreshError(null);
     } catch (err) {
       if (generation !== generationRef.current) return;
       if (err instanceof ApiError && err.status === 403) {
         onForbidden();
         return;
       }
-      setError(formError(err));
+      setRefreshError(formError(err));
     }
-  }, [accessToken, applyMeta, onForbidden]);
+  }, [accessToken, applyFirstPage, applyMeta, onForbidden]);
 
   const loadOlder = useCallback(async () => {
     const beforeId = beforeIdRef.current;
@@ -191,6 +209,8 @@ export function ToolsLogsPanel({
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
+  const shownError = error ?? refreshError;
+
   return (
     <>
       <form className="tool-form" onSubmit={(event) => event.preventDefault()}>
@@ -238,10 +258,10 @@ export function ToolsLogsPanel({
           )}
         </div>
       </form>
-      {error && <div className="form-error">{error}</div>}
+      {shownError && <div className="form-error">{shownError}</div>}
       {gap && <div className="nm-alert nm-alert--warning" role="status">Some entries were dropped</div>}
       {loading && entries.length === 0 && <p className="tool-note">Loading logs…</p>}
-      {!loading && entries.length === 0 && !error && <p className="tool-note">No log entries match the current filters.</p>}
+      {!loading && entries.length === 0 && !shownError && <p className="tool-note">No log entries match the current filters.</p>}
       {entries.length > 0 && (
         <div className="tool-result" aria-label="Application logs">
           {entries.map((entry) => {

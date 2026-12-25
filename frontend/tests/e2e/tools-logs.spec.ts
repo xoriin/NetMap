@@ -242,3 +242,33 @@ test("an exception row expands to show the traceback", async ({ page }) => {
   await row.locator("summary").click();
   await expect(row.locator("pre", { hasText: "RuntimeError: probe failed" })).toBeVisible();
 });
+
+test("a failed log refresh clears once refreshing works again", async ({ page }) => {
+  let polls = 0;
+  await page.route("**/api/v1/tools/logs**", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    if (!query(route.request()).has("since_id")) return route.fulfill({ json: pageOf([entry({ id: 1, message: "steady" })]) });
+    polls += 1;
+    if (polls === 1) return route.fulfill({ status: 500, json: { detail: "Refresh broke" } });
+    return route.fulfill({ json: pageOf([], { next_since_id: 1 }) });
+  });
+  await openLogs(page);
+  await expect(page.getByText("Refresh broke")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText("Refresh broke")).toHaveCount(0, { timeout: 8000 });
+  await expect(page.getByText("steady")).toBeVisible();
+});
+
+test("logs load by themselves after a failed first request", async ({ page }) => {
+  let broken = true;
+  await page.route("**/api/v1/tools/logs**", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    if (broken) return route.fulfill({ status: 500, json: { detail: "First load broke" } });
+    return route.fulfill({ json: pageOf([entry({ id: 1, message: "recovered" })]) });
+  });
+  await openLogs(page);
+  await expect(page.getByText("First load broke")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  broken = false;
+  await expect(page.getByText("recovered")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText("First load broke")).toHaveCount(0);
+});
