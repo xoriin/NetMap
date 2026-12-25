@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { setupCoreMocks } from "./helpers/api-mocks";
+import { setupCoreMocks, setupTopologyMocks } from "./helpers/api-mocks";
 
 test("production builds exclude internal visual preview routes", async ({ page }) => {
   await setupCoreMocks(page);
+  await setupTopologyMocks(page);
   await page.goto("/overview");
 
   await expect(page.getByText("Theme Preview", { exact: true })).toHaveCount(0);
