@@ -221,7 +221,7 @@ for (const shape of [1.5, 1.6, 1.75, 1.9, 2.1]) test(`one-device groups stay bes
   aspect = shape;
   cache.delete(groupLinkMap);
   const router = at(groupLinkMap, "OPNsense");
-  const far = ["Home Assistant", "proxmox host", "Google", "Oracle VM"].filter((name) => Math.hypot(at(groupLinkMap, name).x - router.x, at(groupLinkMap, name).y - router.y) > 480);
+  const far = ["Home Assistant", "proxmox host", "Google", "Oracle VM"].filter((name) => Math.hypot(at(groupLinkMap, name).x - router.x, at(groupLinkMap, name).y - router.y) > 580);
   cache.delete(groupLinkMap);
   aspect = 1.75;
   expect(far).toEqual([]);

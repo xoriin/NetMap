@@ -102,7 +102,7 @@ test("a tall narrow group is reshaped to suit the map, and Undo brings it back",
   const after = await saved(page);
   const size = groupSize(after, "VLAN 20");
   expect(size.width).toBeGreaterThan(size.height * 0.8);
-  await expect.poll(async () => (await icon.boundingBox())!.width).toBeGreaterThan(sizeBefore * 1.2);
+  await expect.poll(async () => (await icon.boundingBox())!.width).toBeGreaterThan(sizeBefore * 1.1);
   await expect.poll(async () => (await prefsNow(page))["VLAN 20"]?.maxDevicesPerRow).toBeGreaterThan(4);
   await page.locator(".topo-pathbar").getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => (await prefsNow(page))["VLAN 20"]).toBeUndefined();

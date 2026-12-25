@@ -1,13 +1,13 @@
 import type { Device, Relationship } from "../api/client";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "./relationship";
 import { compareGroupLabels, deviceHierarchyLevel } from "./sort";
-import { layoutGroupDevices } from "./groupTree";
+import { CELL_X, CELL_Y, ROOM, layoutGroupDevices } from "./groupTree";
 import { centeredOffset, groupId } from "./topology";
 
 export type Point = { x: number; y: number };
 type Size = { width: number; height: number };
-/** Each shape is one way the box may be laid out; the search picks one. A higher `lead` puts the box nearer the top. */
-export type ArrangeBox = { id: string; shapes: (Size & { mirrored?: boolean; devices?: Point[]; lines?: [Point, Point][] })[]; lead?: number };
+/** Each shape is one way the box may be laid out; the search picks one, and `drawn` is its size once placed. A higher `lead` puts the box nearer the top. */
+export type ArrangeBox = { id: string; shapes: (Size & { drawn?: Size; mirrored?: boolean; devices?: Point[]; lines?: [Point, Point][] })[]; lead?: number };
 /** Offsets are where the link meets each box, measured from its centre, one per shape of that box.
  * `aWhole`/`bWhole` mark a link drawn from the edge of the box itself rather than from a device. */
 export type ArrangeLink = { a: string; b: string; count: number; aOffsets: Point[]; bOffsets: Point[]; aWhole?: boolean; bWhole?: boolean };
@@ -137,12 +137,12 @@ function seededRandom(seed: number) {
  * share a column. Searches for the order and box shapes that put boxes below the
  * one they hang off, with short links, few links behind other boxes, few
  * crossings, and an overall shape close to `aspect`. The same input always gives
- * the same result. Returns box centres and the shape chosen for each.
+ * the same result. `drawnGap` spaces the finished map without changing how it is arranged. Returns box centres and the shape chosen for each.
  */
 export function arrangeGroupBoxes(
   boxes: ArrangeBox[],
   links: ArrangeLink[],
-  { aspect, gap }: { aspect: number; gap: number | Size },
+  { aspect, gap, drawnGap }: { aspect: number; gap: number | Size; drawnGap?: Size },
 ): Record<string, Point & { shape: number }> {
   const count = boxes.length;
   if (count === 0) return {};
@@ -311,12 +311,14 @@ export function arrangeGroupBoxes(
     }
   }
 
-  place(best.rows, best.shapes);
+  const chosen = boxes.map((box, index) => box.shapes[best.shapes[index]]);
+  placeRows(best.rows, chosen.map((shape) => shape.drawn ?? shape), drawnGap ?? space, at);
   return Object.fromEntries(boxes.map((box, index) => [box.id, { x: Math.round(at[index].x), y: Math.round(at[index].y), shape: best.shapes[index] }]));
 }
 
 const GROUP_GAP = 100;
 const GROUP_GAPS: Size = { width: 160, height: 160 };
+const DRAWN_GAPS: Size = { width: 236, height: 218 };
 const GROUP_PADDING = 52;
 const MAX_SEPARATE_LINKS = 4;
 const MAX_LINKS_IN_DETAIL = 40;
@@ -328,10 +330,10 @@ type GroupStyle = { spacingScale: number; radial: boolean; gateway: string | nul
 /** One way to lay out a group: device positions around the box centre. */
 /** From this many devices a group is only offered shapes near a square, never a slab or a tower. */
 const LARGE_GROUP = 12;
-type Variant = Size & { mirrored?: boolean; devices: Point[]; lines?: [Point, Point][]; perRow: number | null; places: Map<string, Point> };
+type Variant = Size & { mirrored?: boolean; devices: Point[]; lines?: [Point, Point][]; perRow: number | null; places: Map<string, Point>; drawn: Size; room: number };
 type Block = { id: string; names: Set<string>; devices: Device[]; style: GroupStyle };
 
-function measure(points: Map<string, Point>, reach: number, perRow: number | null): Variant & { centre: Point } {
+function measure(points: Map<string, Point>, reach: number, perRow: number | null, room = 1): Variant & { centre: Point } {
   const xs = [...points.values()].map((point) => point.x);
   const ys = [...points.values()].map((point) => point.y);
   const centre = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
@@ -341,8 +343,10 @@ function measure(points: Map<string, Point>, reach: number, perRow: number | nul
     centre,
     places,
     devices: [...places.values()],
+    room,
     width: Math.max(...xs) - Math.min(...xs) + reach * 2,
     height: Math.max(...ys) - Math.min(...ys) + reach * 2,
+    drawn: { width: (Math.max(...xs) - Math.min(...xs)) * room + reach * 2, height: (Math.max(...ys) - Math.min(...ys)) * room + reach * 2 },
   };
 }
 
@@ -351,7 +355,7 @@ function groupVariants(devices: Device[], relationships: Relationship[], style: 
   const add = (points: Map<string, Point>, perRow: number, mirrored: boolean) => {
     const key = [...points].map(([id, point]) => `${id}:${Math.round(point.x)}:${Math.round(point.y)}`).sort().join();
     if (variants.has(key)) return;
-    const variant = measure(points, reach, perRow);
+    const variant = measure(points, reach, perRow, ROOM);
     const lines = relationships.flatMap((link): [Point, Point][] => {
       const from = variant.places.get(`device-${link.source_device_id}`);
       const to = variant.places.get(`device-${link.target_device_id}`);
@@ -361,7 +365,7 @@ function groupVariants(devices: Device[], relationships: Relationship[], style: 
   };
   for (let perRow = MIN_DEVICES_PER_ROW; perRow <= MAX_DEVICES_PER_ROW; perRow++) {
     for (const mirrored of [false, true]) {
-      add(layoutGroupDevices({ devices, relationships, perRow, spacingScale: style.spacingScale, gateway: style.gateway, mirrored }), perRow, mirrored);
+      add(layoutGroupDevices({ devices, relationships, perRow, spacingScale: style.spacingScale / ROOM, gateway: style.gateway, mirrored }), perRow, mirrored);
     }
   }
   const all = [...variants.values()];
@@ -453,7 +457,7 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
   const arranged = arrangeGroupBoxes(
     visible.map((block) => ({ id: block.id, shapes: variants.get(block.id)!, lead: leadOf(block) })),
     [...links.values()],
-    { aspect, gap: GROUP_GAPS },
+    { aspect, gap: GROUP_GAPS, drawnGap: DRAWN_GAPS },
   );
   const next = { ...positions };
   const devicesPerRow: Record<string, number> = {};
@@ -461,13 +465,14 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
   for (const block of visible) {
     const { x, y, shape } = arranged[block.id];
     const variant = variants.get(block.id)![shape];
-    const { width, height, places, perRow } = variant;
+    const { places, perRow, room } = variant;
+    const { width, height } = variant.drawn;
     next[block.id] = { x, y };
-    for (const [id, place] of places) next[id] = { x: Math.round(x + place.x), y: Math.round(y + place.y) };
+    for (const [id, place] of places) next[id] = { x: Math.round(x + place.x * room), y: Math.round(y + place.y * room) };
     block.devices.filter((device) => device.status === "disabled").forEach((device, index, all) => {
       next[`device-${device.id}`] = {
-        x: Math.round(x + centeredOffset(index, all.length, 126 * block.style.spacingScale)),
-        y: Math.round(y + height / 2 - reachOf(block) + 112 * block.style.spacingScale),
+        x: Math.round(x + centeredOffset(index, all.length, CELL_X * block.style.spacingScale)),
+        y: Math.round(y + height / 2 - reachOf(block) + CELL_Y * block.style.spacingScale),
       };
     });
     if (perRow !== null) for (const name of block.names) devicesPerRow[name] = perRow;

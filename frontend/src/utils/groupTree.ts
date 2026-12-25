@@ -7,9 +7,11 @@ type Point = { x: number; y: number };
 /** Positions around a lead device at 0,0, with how far they reach either side of it. */
 type Branch = { left: number; right: number; bottom: number; places: Map<string, Point> };
 
-export const CELL_X = 126;
-export const CELL_Y = 112;
-const TIER_Y = 142;
+/** How much wider a group is drawn than the pitch the whole-map search was tuned with. */
+export const ROOM = 1.22;
+export const CELL_X = 126 * ROOM;
+export const CELL_Y = 112 * ROOM;
+const TIER_Y = 142 * ROOM;
 const MIN_LABEL_WIDTH = 86;
 const MAX_LABEL_WIDTH = 170;
 const LABEL_CHAR_WIDTH = 8;
@@ -45,6 +47,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   gateway: string | null;
   mirrored?: boolean;
 }): Map<string, Point> {
+  const labelScale = (ROOM * spacingScale) / 1.2;
   const cellX = CELL_X * spacingScale;
   const cellY = CELL_Y * spacingScale;
   const tierY = TIER_Y * spacingScale;
@@ -99,7 +102,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   }
 
   const width = Math.max(1, perRow - 1) * cellX;
-  const stepFor = (labels: number[]) => Math.max(cellX, (2 * (Math.max(MIN_LABEL_WIDTH, ...labels) + LABEL_GAP) * spacingScale) / 1.2);
+  const stepFor = (labels: number[]) => Math.max(cellX, 2 * (Math.max(MIN_LABEL_WIDTH, ...labels) + LABEL_GAP) * labelScale);
 
   const inRows = (list: Device[], step: number, rowY: number, limit: number, onColumns = false): Branch => {
     const places = new Map<string, Point>();
@@ -145,7 +148,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
       const step = stepFor(labels);
       const parts = inOrder(forks);
       if (leaves.length > 0) {
-        const pairReach = ((Math.max(...labels) + LABEL_CLEARANCE) * spacingScale) / 1.2;
+        const pairReach = (Math.max(...labels) + LABEL_CLEARANCE) * labelScale;
         const fits = (leaves.length - 1) * step <= Math.max(width, step);
         parts.splice(Math.ceil(forks.length / 2), 0, leaves.length > MANY_LEAVES
           ? inRows(inOrder(leaves), cellX, cellY, perRow)
