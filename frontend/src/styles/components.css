@@ -1429,6 +1429,8 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
   border-color: color-mix(in srgb, var(--nm-danger) 25%, transparent);
 }
 
+body.theme-dark .nm-pill--offline { color: color-mix(in srgb, var(--nm-danger) 62%, var(--nm-text)); }
+
 .nm-pill--warning {
   background: var(--nm-warning-soft);
   color: var(--nm-warning);

@@ -25,3 +25,36 @@ for (const width of [1280, 1366]) {
     expect(list.x).toBeGreaterThanOrEqual(ring.x + ring.width);
   });
 }
+
+for (const name of ["light", "slate", "zinc"] as const) {
+  test(`red pills are readable in ${name}`, async ({ page }) => {
+    await theme(page, name);
+    await setupCoreMocks(page);
+    await setupTopologyMocks(page);
+    await page.goto("/inventory");
+    await expect(page.locator(".inventory-layout")).toBeVisible();
+    const ratios = await page.evaluate(() => {
+      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const paint = (...colours: string[]) => {
+        canvas.clearRect(0, 0, 1, 1);
+        for (const colour of colours) { canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1); }
+        return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const light = (rgb: number[]) => rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      return ["--nm-modal-section", "--nm-row-hover"].map((surface) => {
+        const host = document.createElement("div");
+        host.style.background = `linear-gradient(var(${surface}), var(${surface}))`;
+        host.style.backgroundColor = `var(${surface})`;
+        host.innerHTML = '<span class="nm-pill nm-pill--offline">Error</span>';
+        document.body.append(host);
+        const pill = getComputedStyle(host.firstElementChild!);
+        const base = getComputedStyle(document.body).backgroundColor;
+        const back = paint(base, getComputedStyle(host).backgroundColor, pill.backgroundColor);
+        const [a, b] = [light(paint(pill.color)), light(back)].sort((x, y) => y - x);
+        host.remove();
+        return Number(((a + 0.05) / (b + 0.05)).toFixed(2));
+      });
+    });
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
