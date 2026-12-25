@@ -2281,11 +2281,12 @@ body.theme-dark .nm-pick-filter input {
 @media (prefers-reduced-motion: no-preference) {
   .nm-pie-slice { transition: opacity .15s ease; }
 }
-.nm-personal-ring { position: relative; flex: 0 0 116px; width: 116px; height: 116px; }
-.nm-personal-ring svg { width: 100%; height: 100%; overflow: visible; }
-.nm-personal-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.nm-personal-ring-centre strong { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.nm-personal-ring-centre span { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; color: var(--nm-text-muted); font-size: var(--nm-text-xs); }
+.nm-personal-ring { position: relative; flex: 0 0 116px; width: 116px; }
+.nm-personal-ring svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
+.nm-personal-ring-centre { position: absolute; inset: 0 0 auto; aspect-ratio: 1; line-height: 1.3; white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.nm-personal-ring-centre strong { line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nm-personal-ring-centre span, .nm-personal-ring-caption { text-transform: uppercase; color: var(--nm-text-muted); font-size: var(--nm-text-xs); }
+.nm-personal-ring-caption { display: block; margin-top: var(--nm-space-2); text-align: center; overflow-wrap: anywhere; }
 .nm-personal-treemap { position: relative; height: 180px; }
 .nm-personal-treemap > div { position: absolute; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: var(--nm-space-2); padding: 0; background: color-mix(in srgb, var(--nm-chart-paint) 26%, var(--nm-surface)); overflow-wrap: anywhere; }
 .nm-personal-treemap span { padding: 4px 6px 0; font-size: var(--nm-text-sm); }
@@ -2310,7 +2311,7 @@ body.theme-dark .nm-pick-filter input {
   .nm-chart-display-options { grid-template-columns: minmax(0, 1fr); }
   .nm-chart-settings-footer > span { width: 100%; margin: 0; order: 3; }
   .nm-chart-settings-footer > :first-child { margin-right: auto; }
-  .nm-personal-ring { width: 100px; height: 100px; flex-basis: 100px; }
+  .nm-personal-ring { width: 100px; flex-basis: 100px; }
   .nm-personal-ring-layout > .nm-chart-pair-visual { width: var(--nm-round-size, 100px); }
   .nm-chart-pair.nm-personal-ring-layout[data-legend-position="right"] { grid-template-columns: var(--nm-round-size, 100px) minmax(0, 1fr); }
   .nm-chart-pair.nm-personal-ring-layout[data-legend-position="left"] { grid-template-columns: minmax(0, 1fr) var(--nm-round-size, 100px); }

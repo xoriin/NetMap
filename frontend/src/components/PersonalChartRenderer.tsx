@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AreaChart, BarList, ChartLegend, ChartValueLabel, ChartTooltip, useTip, paint, smoothPath } from './ChartPrimitives';
+import { AreaChart, BarList, ChartLegend, ChartValueLabel, ChartTooltip, compactNumber, useTip, paint, smoothPath } from './ChartPrimitives';
 import { PieChart } from './PieChart';
+import { RingCentre } from './RingCentre';
 import { groupSmallSlices, tintRepeats } from '../utils/pieGeometry';
 import type { ChartData } from './PersonalChart';
 import { chartLegendPosition, composeChartView, type ChartViewOptions } from '../utils/chartViews';
@@ -77,12 +78,13 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
     const radius = 40, circumference = 2 * Math.PI * radius;
     let offset = 0;
     const segments = rows.filter(d => totalOf(d) > 0);
+    const share = `${fmt(pct(categoryValue))}%`;
     content = <div className="nm-personal-ring"><svg viewBox="0 0 100 100" role="group" aria-label={`${label}: ${rows.map(row => `${row.label} ${fmt(totalOf(row))}${unit}`).join(', ')}`}>
       {segments.map(row => {
         const length = totalOf(row) / total * circumference, start = offset; offset += length;
         return <circle key={row.label} cx={50} cy={50} r={radius} fill="none" stroke={paint(colour(row))} strokeWidth={10} strokeDasharray={`${Math.max(.5, length - (segments.length > 1 ? 1.5 : 0))} ${circumference}`} strokeDashoffset={-start} transform="rotate(-90 50 50)" {...markEvents(row)} />;
       })}
-    </svg>{options.labels && <div className="nm-personal-ring-centre">{readout(categoryValue, categoryLabel)}</div>}</div>;
+    </svg>{options.labels && <RingCentre value={options.values === 'percent' ? share : `${compactNumber(categoryValue)}${unit}`} share={options.values === 'both' ? share : undefined} caption={category?.label ?? (data.noun && data.noun.toLowerCase() !== unit.trim().toLowerCase() ? data.noun : 'Total')} />}</div>;
   } else if (options.type === 'bars') {
     content = bars;
   } else if (options.type === 'stacked') {

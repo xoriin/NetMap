@@ -207,6 +207,54 @@ test("a very large ring total stays inside the ring", async ({ page }) => {
   await expect(page.locator(".dash-stat", { hasText: "Monitored services" })).toContainText("2,727,796");
 });
 
+/** Ring text must be complete, inside the hole and clear of the other lines. */
+const ringProblems = (chart: Locator) => chart.evaluate((el) => {
+  const ring = el.querySelector(".nm-personal-ring, .nm-donut-ring")!, svg = ring.querySelector("svg")!.getBoundingClientRect(), found: string[] = [];
+  const hole = svg.width * 0.35 - 2, cx = svg.x + svg.width / 2, cy = svg.y + svg.height / 2;
+  const lines = [...ring.querySelectorAll(":is(strong, small, span)")].filter((node) => !node.childElementCount).map((node) => { const range = document.createRange(); range.selectNodeContents(node); return { node, r: range.getBoundingClientRect() }; });
+  lines.forEach(({ node, r }, i) => {
+    if (node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflow !== "visible") found.push(`${node.textContent} is cut off`);
+    const trim = r.height * 0.2, below = r.top >= svg.bottom - 1;
+    if (!below && [r.left, r.right].some((x) => [r.top + trim, r.bottom - trim].some((y) => Math.hypot(x - cx, y - cy) > hole))) found.push(`${node.textContent} touches the ring`);
+    lines.slice(i + 1).forEach(({ node: other, r: o }) => { if (r.left < o.right && o.left < r.right && r.top + trim < o.bottom - trim && o.top + trim < r.bottom - trim) found.push(`${node.textContent} overlaps ${other.textContent}`); });
+  });
+  return found;
+});
+
+for (const theme of THEMES) {
+  test(`ring text is never cut off for any Values choice in ${theme}`, async ({ page }) => {
+    const views: Record<string, unknown> = {};
+    const list = statuses({ online: 78, offline: 3, unknown: 5 }).map((d, i) => ({ ...d, device_type: i < 60 ? "access_point" : "uninterruptible_power_supply" }));
+    await boot(page, { theme, list, views });
+    for (const [id, url, category] of [["overview.health-ring", "/overview", null], ["overview.health-ring", "/overview", "Online"], ["inventory.device-types", "/inventory", "Access_point"], ["inventory.device-types", "/inventory", "uninterruptible_power_supply"]] as const) {
+      for (const values of ["value", "percent", "both"]) {
+        delete views["overview.health-ring"];
+        views[id] = pie({ type: "ring", values, category });
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 1000 });
+          await page.goto(url);
+          await expect(owner(page, id).locator(".nm-personal-ring strong, .nm-donut-ring .dash-donut-pct")).toBeVisible();
+          await expect.poll(() => ringProblems(owner(page, id)), { message: `${id} ${category} ${values} at ${width}px` }).toEqual([]);
+        }
+      }
+    }
+  });
+}
+
+test("a ring value with a unit clears the ring on a phone", async ({ page }) => {
+  await boot(page, { views: { "admin.system.storage": pie({ type: "ring", values: "both" }) } });
+  const size = (n: number) => ({ exists: true, bytes: n, wal_bytes: 0, shm_bytes: 0, total_bytes: n });
+  const cache = { cached: true, age_seconds: 4, hits: 1, misses: 1 };
+  await page.route("**/api/v1/system/diagnostics", (route) => route.fulfill({ json: { generated_at: "2026-10-24T09:41:00Z", database: { main: size(51300000), firewall: size(212600000) }, monitoring: { last_checked_at: null, device_status_counts: {}, cache: { ttl_seconds: 30, fleet_summary: cache, device_summaries: cache } }, syslog: { total_events: 1, retention_last_run_at: null, retention_last_deleted: 0, retention_last_error: null, last_event_received_at: null }, process: { pid: 1 } } }));
+  await page.route("**/api/v1/admin/settings", (route) => route.fulfill({ json: { app_name: "NetMap", login_message: "", announcement: "", support_email: "", support_url: "", live_ping_enabled: true, monitor_interval_seconds: 120, idle_timeout_minutes: 15, ip_reservation_reminder_channels: [], backup_schedule_enabled: true, backup_schedule_interval_hours: 24, backup_retention_count: 7 } }));
+  await page.route("**/api/v1/syslog/status", (route) => route.fulfill({ json: { enabled: true, udp_enabled: true, tcp_enabled: true, tls_enabled: false, udp_port: 1514, tcp_port: 1514, tls_port: 6514, retention_days: 7, allowlist_enabled: false, total_events: 1, retention_last_run_at: null, retention_last_deleted: 0, retention_last_error: null, last_event_received_at: null, received_packets: 1, stored_events: 1, dropped_unparsed: 0, denied_senders: 0 } }));
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await page.goto("/admin#system");
+  const chart = owner(page, "admin.system.storage");
+  await expect(chart.locator(".nm-personal-ring strong")).toHaveText("263.9 MB");
+  await expect.poll(() => ringProblems(chart)).toEqual([]);
+});
+
 test("a pie on its own uses a list instead of cutting off long names or values", async ({ page }) => {
   const views: Record<string, unknown> = { "overview.device-types": pie({ values: "both" }) };
   await boot(page, { list: devices({ uninterruptible_power_supply_for_the_server_room: 3, switch: 2 }), views });
