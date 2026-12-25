@@ -18,7 +18,7 @@
   </div>
   <div>
     <br>
-    <a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="45"></a>
+    <a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="28"></a>
   </div>
 </div>
 
@@ -625,7 +625,7 @@ The OpenAPI schema is available at `/api/openapi.json` if you want to generate a
 
 NetMap is free and open source. If you find it useful and would like to support my work on it, you can buy me a coffee.
 
-<a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="45"></a>
+<a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="28"></a>
 
 ---
 
