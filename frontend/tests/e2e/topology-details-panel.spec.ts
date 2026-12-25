@@ -58,3 +58,15 @@ test("device labels keep their width at the edge of the map", async ({ page }) =
   });
   expect(await size()).toEqual(before);
 });
+
+for (const width of [390, 700]) {
+  test(`the stacked details panel fits a ${width}px screen`, async ({ page }) => {
+    await boot(page, width, "light");
+    await openDetails(page);
+    const map = await box(page, ".graph-surface");
+    const panel = await box(page, ".topology-details-panel");
+    expect(Math.abs(panel.width - map.width)).toBeLessThanOrEqual(0.5);
+    const pause = await box(page, ".topology-details-panel .details-heading .nm-btn");
+    expect(pause.x + pause.width).toBeLessThanOrEqual(map.x + map.width - 12);
+  });
+}

@@ -1032,7 +1032,8 @@ body.theme-dark .topo-bulkbar select {
     flex-direction: column;
   }
 
-  .topology-content.details-open .topology-details-panel.details-panel {
+  body.theme-dark .topology-content.details-open .topology-details-panel.details-panel,
+  body:not(.theme-dark) .topology-content.details-open .topology-details-panel.details-panel {
     width: 100%;
     max-width: none;
     min-height: 400px;
