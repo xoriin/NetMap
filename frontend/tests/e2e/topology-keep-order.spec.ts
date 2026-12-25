@@ -74,3 +74,15 @@ test("moving Spacing away and back leaves devices where they were", async ({ pag
     return Math.max(...placed.map((id) => Math.hypot(now[id].x - start[id].x, now[id].y - start[id].y)));
   }).toBeLessThanOrEqual(1);
 });
+
+for (const width of [1000, 1100, 1180]) {
+  test(`the Display menu stays on screen at ${width}px`, async ({ page }) => {
+    await boot(page, "ISPs");
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("button", { name: "Display" }).click();
+    const box = (await page.locator(".toolbar-display-panel").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 4);
+  });
+}

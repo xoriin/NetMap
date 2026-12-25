@@ -28,7 +28,14 @@ export function ToolbarPopover({
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!open || !panel) return;
-    const fit = () => panel.style.setProperty("--nm-menu-space", `${Math.max(200, window.innerHeight - panel.getBoundingClientRect().top - 28)}px`);
+    const fit = () => {
+      panel.style.marginLeft = "";
+      const box = panel.getBoundingClientRect();
+      panel.style.setProperty("--nm-menu-space", `${Math.max(200, window.innerHeight - box.top - 28)}px`);
+      const over = Math.max(0, Math.ceil(box.right - (document.documentElement.clientWidth - 8)));
+      panel.style.setProperty("--nm-menu-shift", `${over}px`);
+      if (over > 0) panel.style.marginLeft = `-${over}px`;
+    };
     fit();
     if (menu) panel.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
     window.addEventListener("resize", fit);

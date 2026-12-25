@@ -151,7 +151,7 @@
   content: "";
   position: absolute;
   top: -5px;
-  left: 16px;
+  left: calc(16px + var(--nm-menu-shift, 0px));
   width: 8px;
   height: 8px;
   background: var(--nm-shell);
