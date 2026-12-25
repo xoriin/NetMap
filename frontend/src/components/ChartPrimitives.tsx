@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** A chart colour is the name of an existing token, e.g. "--dash-blue". */
@@ -10,6 +10,12 @@ export type ChartItem = { label: string; value: number; color: ChartPaint };
 export const paint = (color?: ChartPaint) => (color?.startsWith("--") ? `var(${color})` : color ?? "var(--dash-blue)");
 
 const fmt = (n: number) => n.toLocaleString();
+
+/** 100,000 and up shorten to 1.3M style, for places too small for the full number. */
+export const compactNumber = (n: number) => Math.abs(n) >= 1e5
+  ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n)
+  : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+const CompactCount = createContext(false);
 
 /** Measure an element's width now and whenever it later resizes, so charts do not wait on a late ResizeObserver. */
 export function useHostWidth(host: { current: HTMLElement | null }) {
@@ -134,7 +140,7 @@ export function DonutChart({ items, centre, sub, unit = "", label, legend = true
             );
           })}
         </svg>
-        <div className="dash-donut-center"><span className="dash-donut-pct">{centre}</span><span className="dash-donut-label">{sub}</span></div>
+        <div className="dash-donut-center"><span className="dash-donut-pct"><CompactCount.Provider value>{centre}</CompactCount.Provider></span><span className="dash-donut-label">{sub}</span></div>
       </div>
       {legend && <ChartLegend items={items} unit={unit} show={legendShow} bars={legendBars} />}
       <ChartTooltip tip={tip} />
@@ -467,6 +473,7 @@ export function SparkBars({ values, label }: { values: number[]; label: string }
 
 /** Counts a number up once on mount; renders the final text under reduced motion. */
 export function CountUp({ value, decimals = 0, prefix = "", suffix = "" }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
+  const compact = useContext(CompactCount);
   const [shown, setShown] = useState(value);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
@@ -480,6 +487,7 @@ export function CountUp({ value, decimals = 0, prefix = "", suffix = "" }: { val
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [value]);
+  if (compact && Math.abs(value) >= 1e5) return <>{prefix}{compactNumber(Math.round(shown))}{suffix}</>;
   return <>{prefix}{shown.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</>;
 }
 

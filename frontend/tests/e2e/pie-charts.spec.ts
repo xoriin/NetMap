@@ -195,6 +195,18 @@ test("Traffic Mix draws each part in the colour its list uses, and an empty pie 
   await expect(chart.locator("svg")).toContainText("No data");
 });
 
+test("a very large ring total stays inside the ring", async ({ page }) => {
+  await boot(page);
+  await page.route("**/api/v1/status-pages", (route) => route.fulfill({ json: [{ id: 1, name: "C", slug: "c", visibility: "public", heartbeat_window: "24h", updated_at: "2026-10-25T00:00:00Z", created_at: "2026-10-25T00:00:00Z", title: null }] }));
+  await page.route("**/api/v1/status-pages/1/preview?*", (route) => route.fulfill({ json: { summary: { counts: { operational: 1284221, degraded: 803455, down: 640120, maintenance: 0, unknown: 0 } } } }));
+  await page.goto("/monitoring#status-pages");
+  const centre = owner(page, "status-pages.services").locator(".dash-donut-pct");
+  await expect(centre).toBeVisible();
+  await expect(centre).toHaveText("2.7M");
+  expect(await centre.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(80);
+  await expect(page.locator(".dash-stat", { hasText: "Monitored services" })).toContainText("2,727,796");
+});
+
 test("a pie on its own uses a list instead of cutting off long names or values", async ({ page }) => {
   const views: Record<string, unknown> = { "overview.device-types": pie({ values: "both" }) };
   await boot(page, { list: devices({ uninterruptible_power_supply_for_the_server_room: 3, switch: 2 }), views });
