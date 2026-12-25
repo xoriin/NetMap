@@ -121,7 +121,7 @@ test("Topology details and floating controls remain integrated with the canvas",
   const details = page.locator(".topology-details-panel");
   await expect(details).toBeVisible();
   await expect(details).toHaveCSS("background-image", "none");
-  await expect(details.locator(".details-heading")).toHaveCSS("min-height", "44px");
+  await expect(details.locator(".details-heading")).toHaveCSS("min-height", "52px");
   await expect(details.locator(".device-detail-tabs")).toBeVisible();
 
   await page.getByRole("button", { name: "Path" }).click();

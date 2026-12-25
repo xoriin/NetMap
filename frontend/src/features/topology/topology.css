@@ -178,11 +178,11 @@ body:not(.theme-dark) .topology-content.details-open .topology-details-panel.det
 }
 
 .topology-details-panel .details-heading {
-  min-height: 44px;
+  min-height: 52px;
   box-sizing: border-box;
   gap: 10px;
   margin: 0;
-  padding: 6px 14px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -199,7 +199,7 @@ body.theme-dark .topology-details-panel .details-heading h3 {
 
 .topology-details-panel .device-detail-tabs {
   margin: 0;
-  padding: 0 14px;
+  padding: 0 16px;
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }

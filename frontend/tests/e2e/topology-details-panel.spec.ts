@@ -40,3 +40,10 @@ test("the stacked phone layout has no gap either", async ({ page }) => {
   const panel = await box(page, ".topology-details-panel");
   expect(Math.abs(panel.y - (map.y + map.height))).toBeLessThanOrEqual(0.5);
 });
+
+test("the details panel header and tabs have room to breathe", async ({ page }) => {
+  await boot(page, 1600);
+  await openDetails(page);
+  expect((await box(page, ".topology-details-panel .details-heading")).height).toBeGreaterThanOrEqual(52);
+  expect((await box(page, ".topology-details-panel .device-detail-tab.active")).height).toBeGreaterThanOrEqual(40);
+});

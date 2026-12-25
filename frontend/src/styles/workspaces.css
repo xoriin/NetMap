@@ -2920,6 +2920,7 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 }
 .device-detail-tab {
   flex: 1;
+  min-height: 40px;
   padding: 7px 12px;
   font-size: 12px;
   font-weight: 600;
