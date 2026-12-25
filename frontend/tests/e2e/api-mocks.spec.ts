@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { setupCoreMocks } from "./helpers/api-mocks";
 import { ApiMockGuard } from "./helpers/api-guard";
@@ -56,4 +58,23 @@ test("unmocked reads and writes fail the guard while explicit mocks take precede
   } finally {
     await context.close();
   }
+});
+
+test("the guard fails a test in the second file a worker loads", async ({}, info) => {
+  const config = fileURLToPath(new URL("./helpers/guard-files/playwright.config.ts", import.meta.url));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(TEST_|PLAYWRIGHT_|PW_)/.test(name)
+    || name === "PLAYWRIGHT_BROWSERS_PATH"));
+  const output = await new Promise<string>(resolve => {
+    execFile(process.execPath, ["node_modules/@playwright/test/cli.js", "test", "--config", config, "--reporter=json",
+      "--output", info.outputPath("nested")], { env, maxBuffer: 20_000_000 }, (_error, stdout) => resolve(stdout));
+  });
+  const report = JSON.parse(output) as { suites: { file: string; specs: { tests: { results: {
+    status: string; workerIndex: number; errors: { message: string }[];
+  }[] }[] }[] }[] };
+  const results = report.suites.map(suite => ({ file: suite.file, ...suite.specs[0].tests[0].results[0] }));
+  expect(results.map(({ file, status, workerIndex }) => ({ file, status, workerIndex }))).toEqual([
+    { file: "first.guard.ts", status: "passed", workerIndex: 0 },
+    { file: "second.guard.ts", status: "failed", workerIndex: 0 },
+  ]);
+  expect(results[1].errors.map(error => error.message).join("\n")).toContain("GET /api/v1/missing");
 });
