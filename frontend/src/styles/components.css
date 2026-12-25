@@ -2354,5 +2354,12 @@ body.theme-dark .nm-pick-filter input {
   .nm-personal-ring-layout[data-chart-pair="bars"][data-legend-position] > [data-chart-element="bars"] { max-height: none; }
 }
 
+/* A summary ring keeps its list beside it, so a long list never sets the height of the row. */
+@media (min-width: 1280px) {
+  .nm-bento--four:not(.nm-bento--chart) > :first-child:not(:has(.nm-personal-chart--editing)) .nm-chart-pair.nm-personal-ring-layout[data-chart-pair="bars"][data-legend-position="right"] { grid-template-columns: var(--nm-round-size, 116px) minmax(0, 1fr); }
+  .nm-bento--four:not(.nm-bento--chart) > :first-child:not(:has(.nm-personal-chart--editing)) .nm-chart-pair.nm-personal-ring-layout[data-chart-pair="bars"][data-legend-position="left"] { grid-template-columns: minmax(0, 1fr) var(--nm-round-size, 116px); }
+  .nm-bento--four:not(.nm-bento--chart) > :first-child:not(:has(.nm-personal-chart--editing)) .nm-personal-ring-layout[data-chart-pair="bars"]:is([data-legend-position="left"], [data-legend-position="right"]) > [data-chart-element="bars"]:has(li:nth-child(5)) { max-height: var(--nm-round-size, 116px); }
+}
+
 /* Shared horizontal/stacked bars gain restrained depth only through light theme tokens. */
 .nm-bar-list-track, .nm-chart-legend-track, .nm-stackbar { box-shadow: var(--nm-chart-bar-shadow-box); }
