@@ -33,6 +33,7 @@ body.route-topology .dash-alert--announcement {
 }
 
 .topology-workspace-frame > .topology-content {
+  gap: 0;
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
