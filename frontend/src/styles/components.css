@@ -2053,7 +2053,7 @@ body.theme-dark .nm-pick-filter input {
 .nm-chart-legend-track { height: 8px; margin-left: var(--nm-space-2); overflow: hidden; border-radius: 99px; background: var(--nm-track-bg); }
 .nm-chart-legend-track > i { display: block; height: 100%; border-radius: 99px; transform-origin: left; }
 .nm-chart-legend li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; color: var(--nm-text-muted); font-size: var(--nm-text-sm); }
-.nm-chart-legend-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-chart-legend-label { min-width: 0; overflow-wrap: anywhere; }
 .nm-chart-legend strong { justify-self: end; padding-left: var(--nm-space-3); color: var(--nm-text); font-variant-numeric: tabular-nums; }
 .nm-chart-legend-pct { justify-self: end; color: var(--nm-text-muted); font-variant-numeric: tabular-nums; }
 .nm-chart-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
@@ -2134,7 +2134,7 @@ body.theme-dark .nm-pick-filter input {
   .nm-bento--four:not(.nm-bento--chart) > :first-child:has(> .nm-chart-body > .nm-bar-list) { display: flex; flex-direction: column; row-gap: 0; contain: size; }
   .nm-bento--four:not(.nm-bento--chart) > :first-child > .nm-chart-body:has(> .nm-bar-list) { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 }
-.nm-bento .nm-donut-chart:not(.nm-donut-chart--below) .nm-chart-legend { max-height: 116px; overflow-y: auto; }
+.nm-bento .nm-donut-chart:not(.nm-donut-chart--below) .nm-chart-legend:has(li:nth-child(5)) { max-height: 116px; overflow-y: auto; }
 
 .nm-console {
   display: grid;
@@ -2192,14 +2192,15 @@ body.theme-dark .nm-pick-filter input {
 
 /* BarList (components/Charts.tsx) */
 /* Rows share one column grid (subgrid) so every track starts and ends at the same x, whatever the label or value width. */
-.nm-bar-list { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 1.6fr) auto; column-gap: var(--nm-space-3); row-gap: 9px; margin: 0; padding: 0; list-style: none; }
+.nm-bar-list { container-type: inline-size; display: grid; width: 100%; box-sizing: border-box; grid-template-columns: minmax(auto, 1fr) minmax(0, 1.6fr) auto; column-gap: var(--nm-space-3); row-gap: 9px; margin: 0; padding: 0; list-style: none; }
 .nm-bar-list > :not(li) { grid-column: 1 / -1; }
 .nm-bar-list li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; font-size: var(--nm-text-sm); outline: none; cursor: default; }
 .nm-bar-list li:focus-visible { box-shadow: 0 0 0 2px var(--nm-focus-border); border-radius: 4px; }
-.nm-bar-list-label { overflow: hidden; color: var(--nm-chart-label, var(--nm-text)); text-overflow: ellipsis; white-space: nowrap; }
+/* Names longer than their 1fr share take room from the bar, then wrap; they are never shortened. */
+.nm-bar-list-label { width: max-content; min-width: 90px; max-width: max(90px, min(50cqi, 100cqi - 160px)); color: var(--nm-chart-label, var(--nm-text)); overflow-wrap: anywhere; }
 .nm-bar-list-track { height: 8px; overflow: hidden; border-radius: 99px; background: var(--nm-track-bg); }
 .nm-bar-list-track > i { display: block; height: 100%; border-radius: 99px; transform-origin: left; }
-.nm-bar-list strong { min-width: 32px; color: var(--nm-text); font-variant-numeric: tabular-nums; text-align: right; }
+.nm-bar-list strong { min-width: 32px; white-space: nowrap; color: var(--nm-text); font-variant-numeric: tabular-nums; text-align: right; }
 @media (prefers-reduced-motion: no-preference) {
   .nm-motion .nm-chart-legend-track > i,
   .nm-motion .nm-bar-list-track > i { animation: nm-grow-x .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(350ms + var(--nm-chart-i, 0) * 70ms); }
@@ -2347,6 +2348,8 @@ body.theme-dark .nm-pick-filter input {
   scrollbar-gutter: stable;
   overflow-y: auto;
 }
+/* Up to four rows always show in full, even when long names wrap. */
+.nm-personal-ring-layout[data-chart-pair="bars"]:is([data-legend-position="left"], [data-legend-position="right"]) > [data-chart-element="bars"]:not(:has(li:nth-child(5))) { max-height: none; }
 @container (max-width: 360px) {
   .nm-personal-ring-layout[data-chart-pair="bars"][data-legend-position] > [data-chart-element="bars"] { max-height: none; }
 }
