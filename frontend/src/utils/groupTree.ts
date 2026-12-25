@@ -7,8 +7,8 @@ type Point = { x: number; y: number };
 /** Positions around a lead device at 0,0, with how far they reach either side of it. */
 type Branch = { left: number; right: number; bottom: number; places: Map<string, Point> };
 
-const CELL_X = 126;
-const CELL_Y = 112;
+export const CELL_X = 126;
+export const CELL_Y = 112;
 const TIER_Y = 142;
 const MIN_LABEL_WIDTH = 86;
 const MAX_LABEL_WIDTH = 170;

@@ -25,7 +25,8 @@ import { deviceLabel, statusColor } from "../../utils/format";
 import { isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceIconUrl, deviceIconPath, resolveDeviceIcon } from "../../icons";
 import { arrangeTopologyGroups, keepGroupsApart } from "../../utils/groupArrange";
-import { layoutGroupDevices } from "../../utils/groupTree";
+import { straightenRows } from "../../utils/groupRows";
+import { CELL_X, CELL_Y, layoutGroupDevices } from "../../utils/groupTree";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
 import { DeviceForm } from "../devices/DeviceForm";
 import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
@@ -199,7 +200,7 @@ export function TopologyWorkspace({
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
   const [removedLinks, setRemovedLinks] = useState<Relationship[] | null>(null);
-  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number }; groupPrefs: Record<string, GroupDisplayPref>; allGroupsChange?: string } | null>(null);
+  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number }; groupPrefs: Record<string, GroupDisplayPref>; change?: { key: string; label: string } } | null>(null);
   const [minimapNodes, setMinimapNodes] = useState<MiniMapNode[]>([]);
   const [minimapExtent, setMinimapExtent] = useState<MiniMapExtent | null>(null);
   const deviceTapRef = useRef<(deviceId: number, point: ScreenPoint | null) => void>(() => {});
@@ -1884,7 +1885,7 @@ export function TopologyWorkspace({
   }
 
   /** Lays out the given groups where they stand. With All groups selected, groups move apart as they grow. */
-  function layoutGroups(names: string[], displayOf: (name: string) => GroupDisplayPref) {
+  function layoutGroups(names: string[], displayOf: (name: string) => GroupDisplayPref, keepOrder: (name: string) => boolean = () => false) {
     const cy = cyRef.current;
     if (!cy) return;
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
@@ -1901,13 +1902,19 @@ export function TopologyWorkspace({
         for (const { id, x, y } of computeRadialPositions(groupDevices, cx, middle, display.spacingScalePercent, display.maxRings ?? 1)) next[id] = { x, y };
         continue;
       }
+      const spacingScale = Math.max(0.8, Math.min(2.2, display.spacingScalePercent / 100));
+      if (keepOrder(name)) {
+        const places = Object.fromEntries(groupDevices.map((device, index) => [`device-${device.id}`, current[index]]));
+        Object.assign(next, straightenRows(places, { cellX: CELL_X * spacingScale, cellY: CELL_Y * spacingScale }));
+        continue;
+      }
       const centreX = (Math.min(...current.map((p) => p.x)) + Math.max(...current.map((p) => p.x))) / 2;
       const top = Math.min(...current.map((p) => p.y));
       const places = layoutGroupDevices({
         devices: groupDevices,
         relationships: liveGraph.relationships,
         perRow: display.maxDevicesPerRow,
-        spacingScale: Math.max(0.8, Math.min(2.2, display.spacingScalePercent / 100)),
+        spacingScale,
         gateway: groupGateway(name),
       });
       const xs = [...places.values()].map((place) => place.x);
@@ -1926,17 +1933,18 @@ export function TopologyWorkspace({
     });
   }
 
-  /** Runs a Display change. With All groups selected it can be undone, one Undo for each run of the same change. */
+  /** Runs a Display change that can be undone, one Undo for each run of the same change to the same groups. */
   function changeDisplay(change: string, run: () => void) {
     const cy = cyRef.current;
-    if (!allGroupsSelected || !cy) {
+    if (!cy) {
       run();
       return;
     }
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
-    const undo = arrangeUndo?.allGroupsChange === change
+    const key = `${selectedGroupForDisplay}:${change}`;
+    const undo = arrangeUndo?.change?.key === key
       ? arrangeUndo
-      : { positions: layoutPositionsRef.current, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs, allGroupsChange: change };
+      : { positions: layoutPositionsRef.current, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs, change: { key, label: allGroupsSelected ? "All groups changed" : `${selectedGroupForDisplay} changed` } };
     run();
     setArrangeUndo(undo);
   }
@@ -1950,7 +1958,7 @@ export function TopologyWorkspace({
       arrangeGroups();
       return;
     }
-    layoutGroups(displayGroups, groupDisplay);
+    changeDisplay("arrange", () => layoutGroups(displayGroups, groupDisplay));
   }
 
   function changeLayoutShape(shape: GroupLayoutShape) {
@@ -1958,7 +1966,7 @@ export function TopologyWorkspace({
     // positions instead of briefly restoring the previous layout geometry.
     const displayOf = (name: string) => ({ ...groupDisplay(name), layoutShape: shape });
     changeDisplay("shape", () => {
-      layoutGroups(displayGroups, displayOf);
+      layoutGroups(displayGroups, displayOf, (name) => shape === "grid" && groupDisplay(name).layoutShape !== "radial");
       saveGroupDisplay(displayOf);
     });
   }
@@ -2004,13 +2012,15 @@ export function TopologyWorkspace({
       changeDisplay("reset", () => applyPositions(spaceOut(cy, before, reflowed)));
       return;
     }
-    const sanitizedPositions = sanitizeTopologyLayoutPositions(nextPositions);
-    layoutPositionsRef.current = sanitizedPositions;
-    window.localStorage.setItem(savedTopologyLayoutKey(userId), JSON.stringify(sanitizedPositions));
-    writeSavedTopologyLayoutMeta(userId, { savedAt: Date.now() });
-    serverSaveLayoutRef.current(sanitizedPositions, true);
-    skipPersistOnNextRenderRef.current = true;
-    setLayoutRevision((c) => c + 1);
+    changeDisplay("reset", () => {
+      const sanitizedPositions = sanitizeTopologyLayoutPositions(nextPositions);
+      layoutPositionsRef.current = sanitizedPositions;
+      window.localStorage.setItem(savedTopologyLayoutKey(userId), JSON.stringify(sanitizedPositions));
+      writeSavedTopologyLayoutMeta(userId, { savedAt: Date.now() });
+      serverSaveLayoutRef.current(sanitizedPositions, true);
+      skipPersistOnNextRenderRef.current = true;
+      setLayoutRevision((c) => c + 1);
+    });
   }
 
   // --- Callbacks handed to the extracted child components. Children never see
@@ -2295,7 +2305,7 @@ export function TopologyWorkspace({
           )}
           {arrangeUndo && !linkMode && !pathMode && !removedLinks && (
             <div className="topo-pathbar" role="status">
-              <span>{arrangeUndo.allGroupsChange ? "All groups changed" : "Groups arranged"}</span>
+              <span>{arrangeUndo.change?.label ?? "Groups arranged"}</span>
               <button type="button" className="nm-btn nm-btn--sm" onClick={undoArrangeGroups}>Undo</button>
               <button type="button" className="nm-btn nm-btn--sm nm-btn--ghost" onClick={() => setArrangeUndo(null)}>Dismiss</button>
             </div>
