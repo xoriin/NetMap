@@ -529,7 +529,8 @@ def import_scan_results(
     scan = db.get(DiscoveryScan, payload.scan_id)
     if scan is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
-    if scan.status != "completed":
+    timed_out_with_results = scan.status == "failed" and scan.result_count > 0
+    if scan.status != "completed" and not timed_out_with_results:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Scan is not completed")
 
     selected = set(payload.ip_addresses)

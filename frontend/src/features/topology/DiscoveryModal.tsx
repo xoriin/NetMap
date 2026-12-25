@@ -597,7 +597,7 @@ export function DiscoveryModal({
                       )}
                       {scan.scan_type !== "ping" && (
                         <span className="scan-cell-sub">
-                          {host.open_ports.length ? `Open ${host.open_ports.join(", ")}` : "No open ports"}
+                          {host.open_ports.length ? `Open ${host.open_ports.join(", ")}` : host.ports_timed_out ? "Port check timed out" : "No open ports"}
                         </span>
                       )}
                     </span>

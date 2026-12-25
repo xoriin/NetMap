@@ -367,3 +367,40 @@ def test_discovery_config_is_visible_only_to_users_who_can_scan(factory) -> None
         "discovery_max_hosts": 4096,
     }
     assert denied.status_code == 403
+
+
+def test_a_timed_out_scan_stores_its_partial_results_and_can_be_imported(factory, submitted, monkeypatch) -> None:
+    from app.services.discovery import scanner
+
+    user = _admin(factory)
+    found = DiscoveryHost(ip_address="192.168.1.5", hostname="nas", status="online", open_ports=[22])
+
+    def timed_out(*args, **kwargs):
+        raise scanner.ScanTimedOut("Scan timed out after 1m for 16 hosts", [found])
+
+    monkeypatch.setattr(scheduled, "run_nmap_scan", timed_out)
+    with real_app_client(factory, user) as client:
+        scan_id = client.post("/api/v1/discovery/scans", json={"target": "192.168.1.0/28", "scan_type": "basic_ports"}).json()["id"]
+        manual.run_manual_scan(submitted[0])
+        body = client.get(f"/api/v1/discovery/scans/{scan_id}").json()
+        assert body["status"] == "failed"
+        assert body["error"] == "Scan timed out after 1m for 16 hosts"
+        assert body["result_count"] == 1
+        assert [host["ip_address"] for host in body["results"]] == ["192.168.1.5"]
+        imported = client.post("/api/v1/discovery/import", json={"scan_id": scan_id, "ip_addresses": ["192.168.1.5"]})
+    assert imported.status_code == 200, imported.text
+    assert imported.json()["created"] == 1
+
+
+def test_a_failed_scan_without_results_cannot_be_imported(factory, submitted, monkeypatch) -> None:
+    user = _admin(factory)
+
+    def failed(*args, **kwargs):
+        raise RuntimeError("Nmap scan failed")
+
+    monkeypatch.setattr(scheduled, "run_nmap_scan", failed)
+    with real_app_client(factory, user) as client:
+        scan_id = client.post("/api/v1/discovery/scans", json={"target": "192.168.1.0/28"}).json()["id"]
+        manual.run_manual_scan(submitted[0])
+        imported = client.post("/api/v1/discovery/import", json={"scan_id": scan_id, "ip_addresses": []})
+    assert imported.status_code == 400

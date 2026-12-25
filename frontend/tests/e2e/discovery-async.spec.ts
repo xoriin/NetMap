@@ -271,3 +271,18 @@ test("a failed Stop request reports the error and can be retried", async ({ page
   await expect(dialog.locator(".nm-alert--error")).toContainText("Discovery management is not permitted for your role");
   await expect(dialog.getByRole("button", { name: "Stop scan" })).toBeEnabled();
 });
+
+test("a timed-out port scan shows the hosts it found and which were not fully checked", async ({ page }) => {
+  const error = "Scan timed out after 7m for 254 hosts; try a smaller range or raise DISCOVERY_SCAN_TIMEOUT_SECONDS";
+  await mockScans(page, { status: 202, json: scanRecord({ scan_type: "basic_ports" }) }, [
+    scanRecord({ scan_type: "basic_ports", status: "failed", error, started_at: at(1), completed_at: at(6), result_count: 2,
+      results: [{ ...hosts[0], open_ports: [22] }, { ...hosts[1], ports_timed_out: true }] }),
+  ]);
+  const dialog = await openScanModal(page);
+  await dialog.getByRole("button", { name: "Start scan" }).click();
+  await page.clock.fastForward(3_000);
+  await expect(dialog.getByText(error)).toBeVisible();
+  await expect(dialog.getByText("Open 22")).toBeVisible();
+  await expect(dialog.getByText("Port check timed out")).toBeVisible();
+  await expect(dialog.getByText("No open ports")).toHaveCount(0);
+});

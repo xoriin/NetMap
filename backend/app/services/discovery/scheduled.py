@@ -21,6 +21,7 @@ from app.services.audit.service import write_audit
 from app.services.discovery.scanner import (
     DiscoveryTarget,
     ScanCancelled,
+    ScanTimedOut,
     deserialize_results,
     enrich_hosts_from_snmp_arp,
     ensure_private_address,
@@ -186,6 +187,9 @@ def run_discovery_scan(
             raise ScanCancelled()
     except ScanCancelled:
         cancelled = True
+    except ScanTimedOut as exc:
+        error = str(exc)
+        results = exc.hosts
     except Exception as exc:
         error = str(exc)
 
@@ -211,6 +215,9 @@ def run_discovery_scan(
     else:
         scan.status = "failed"
         scan.error = error
+        if results:
+            scan.result_count = len(results)
+            scan.results_json = serialize_results(results)
         write_audit(
             db,
             action="discovery.scan_failed" if manual else "discovery.scheduled_scan_failed",

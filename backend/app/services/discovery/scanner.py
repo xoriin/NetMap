@@ -30,10 +30,24 @@ logger = logging.getLogger(__name__)
 
 CANCEL_POLL_SECONDS = 0.5
 STOP_GRACE_SECONDS = 5
+# Firewalled hosts drop probes silently, so a subnet needs many probes in flight (#73).
+PORT_SCAN_MIN_PARALLELISM = 64
+PORT_SCAN_SUBNET_HOST_TIMEOUT_SECONDS = 90
+# nmap writes hosts one batch at a time; smaller batches leave results behind at a deadline.
+PORT_SCAN_MAX_HOSTGROUP = 64
 
 
 class ScanCancelled(Exception):
     pass
+
+
+class ScanTimedOut(RuntimeError):
+    """The scan hit its deadline; `hosts` holds the hosts nmap had finished."""
+
+    def __init__(self, message: str, hosts: list[DiscoveryHost]) -> None:
+        super().__init__(message)
+        self.hosts = hosts
+
 
 # Reverse DNS runs after nmap (-n), in parallel and within its own budget, so a
 # subnet with no PTR zone no longer eats the nmap process timeout (#36).
@@ -191,7 +205,13 @@ def run_nmap_scan(
     elif scan_type == "basic_ports":
         command.extend(
             [
-                "-T2",
+                "-T3",
+                "--max-rtt-timeout",
+                "1s",
+                "--min-parallelism",
+                str(PORT_SCAN_MIN_PARALLELISM),
+                "--max-hostgroup",
+                str(PORT_SCAN_MAX_HOSTGROUP),
                 "--host-timeout",
                 f"{port_scan_host_timeout_seconds(target)}s",
                 "-sT",
@@ -208,7 +228,8 @@ def run_nmap_scan(
     try:
         completed = _run_nmap_process(command, timeout_seconds, on_progress, cancel_event)
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(discovery_timeout_message(timeout_seconds, target.host_count)) from exc
+        hosts = enrich_hosts_from_neighbor_table(resolve_hostnames(parse_partial_nmap_xml(exc.output or "")))
+        raise ScanTimedOut(discovery_timeout_message(timeout_seconds, target.host_count), hosts) from exc
     complete_xml = "</nmaprun>" in completed.stdout
     # nmap can exit 1 after writing complete results; only a run without them failed.
     if completed.returncode not in {0, 1} or (completed.returncode != 0 and not complete_xml):
@@ -272,9 +293,10 @@ def _run_nmap_process(
                 _stop_process(process)
                 raise ScanCancelled() from None
             if remaining <= 0:
-                process.kill()
-                process.wait()
-                raise subprocess.TimeoutExpired(command, timeout_seconds) from None
+                _stop_process(process)
+                for reader in readers:
+                    reader.join(timeout=STOP_GRACE_SECONDS)
+                raise subprocess.TimeoutExpired(command, timeout_seconds, output="".join(stdout_lines)) from None
     for reader in readers:
         reader.join()
     return subprocess.CompletedProcess(command, process.returncode, "".join(stdout_lines), "".join(stderr_chunks))
@@ -342,7 +364,7 @@ def port_scan_host_timeout_seconds(target: DiscoveryTarget) -> int:
     base_timeout = max(10, settings.discovery_scan_timeout_seconds)
     if target.host_count <= 1:
         return base_timeout
-    return min(base_timeout, 20)
+    return max(base_timeout, PORT_SCAN_SUBNET_HOST_TIMEOUT_SECONDS)
 
 
 def discovery_timeout_message(timeout_seconds: float, host_count: int) -> str:
@@ -361,7 +383,7 @@ def discovery_process_timeout_seconds(target: DiscoveryTarget, scan_type: str) -
     scales with host count:
 
     * ping: ``max(base + 10, 30 + ceil(hosts / 32) * 20)``
-    * port: ``max(base + 15, 45 + ceil(hosts / 16) * 25)``
+    * port: ``max(host limit + 30, 45 + ceil(hosts / 16) * 25)``
 
     The result is capped at about 4 hours (14400s). Raising
     ``DISCOVERY_SCAN_TIMEOUT_SECONDS`` above that also raises the cap, so the
@@ -377,8 +399,18 @@ def discovery_process_timeout_seconds(target: DiscoveryTarget, scan_type: str) -
         scaled = max(base_timeout + 10, 30 + (parallel_groups * 20))
     else:
         parallel_groups = max(1, math.ceil(target.host_count / 16))
-        scaled = max(base_timeout + 15, 45 + (parallel_groups * 25))
+        scaled = max(port_scan_host_timeout_seconds(target) + 30, 45 + (parallel_groups * 25))
     return min(cap, scaled)
+
+
+def parse_partial_nmap_xml(xml_output: str) -> list[DiscoveryHost]:
+    """Hosts nmap had fully written before it was stopped."""
+    finished = re.findall(r"<host[ >].*?</host>", xml_output, re.DOTALL)
+    try:
+        return parse_nmap_xml(f"<nmaprun>{''.join(finished)}</nmaprun>")
+    except ElementTree.ParseError:
+        logger.exception("Could not read the partial results of a timed-out scan")
+        return []
 
 
 def parse_nmap_xml(xml_output: str) -> list[DiscoveryHost]:
@@ -412,6 +444,7 @@ def parse_nmap_xml(xml_output: str) -> list[DiscoveryHost]:
                 vendor=mac_node.attrib.get("vendor") if mac_node is not None else None,
                 status="online",
                 open_ports=open_ports,
+                ports_timed_out=host.attrib.get("timedout") == "true",
             )
         )
     return hosts

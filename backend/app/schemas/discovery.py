@@ -35,6 +35,7 @@ class DiscoveryHost(BaseModel):
     os: str | None = None
     status: str = "unknown"
     open_ports: list[int] = Field(default_factory=list)
+    ports_timed_out: bool = False
     existing_device_id: int | None = None
     import_status: Literal["new", "existing", "changed"] = "new"
     proposed_updates: list[str] = Field(default_factory=list)

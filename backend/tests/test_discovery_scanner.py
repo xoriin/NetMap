@@ -98,11 +98,11 @@ class DiscoveryScannerTests(unittest.TestCase):
         )
         self.assertEqual(timeout_seconds, 12)
 
-    def test_port_host_timeout_is_trimmed_for_multi_host_scans(self) -> None:
+    def test_port_host_timeout_allows_for_firewalled_hosts_in_subnet_scans(self) -> None:
         timeout_seconds = port_scan_host_timeout_seconds(
             DiscoveryTarget(nmap_target="10.30.20.0/24", host_count=256)
         )
-        self.assertEqual(timeout_seconds, 20)
+        self.assertEqual(timeout_seconds, 90)
 
     @patch("app.core.capabilities.shutil.which", return_value="/usr/bin/nmap")
     @patch("app.services.discovery.scanner._run_nmap_process")

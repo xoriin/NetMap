@@ -348,6 +348,7 @@ export type DiscoveryHost = {
   os: string | null;
   status: string;
   open_ports: number[];
+  ports_timed_out?: boolean;
   existing_device_id: number | null;
   import_status: "new" | "existing" | "changed";
   proposed_updates: Array<"ip_address" | "hostname" | "mac_address" | "vendor" | "os">;
