@@ -15,8 +15,9 @@
     <a href="https://github.com/xoriin/netmap/commits/main"><img alt="Last Commit" src="https://img.shields.io/github/last-commit/xoriin/netmap?logo=github&amp;logoColor=white&amp;color=1d9ab0"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-091420"></a>
     <a href="https://docs.netmap.dev"><img alt="Docs" src="https://img.shields.io/badge/docs-view-1d9ab0?logo=readthedocs&amp;logoColor=white"></a>
-    <a href="https://buymeacoffee.com/xoriin"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/buy%20me%20a%20coffee-support-1d9ab0?logo=buymeacoffee&amp;logoColor=white"></a>
   </div>
+  <br>
+  <a href="https://buymeacoffee.com/xoriin"><img alt="Buy Me a Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="45"></a>
 </div>
 
 ---
@@ -620,7 +621,9 @@ The OpenAPI schema is available at `/api/openapi.json` if you want to generate a
 
 ## ☕ Support NetMap
 
-NetMap is free and open source. If you find it useful and would like to support my work on it, you can [buy me a coffee](https://buymeacoffee.com/xoriin).
+NetMap is free and open source. If you find it useful and would like to support my work on it, you can buy me a coffee.
+
+<a href="https://buymeacoffee.com/xoriin"><img alt="Buy Me a Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="45"></a>
 
 ---
 
