@@ -18,13 +18,14 @@ import { deviceLabel, formatMs } from "../../utils/format";
 import { prefixToMask, wildcardMask, ipClass, ipType } from "../../utils/ip";
 import { ToolsLogsPanel } from "./ToolsLogsPanel";
 
-function ToolPanelHeader({ icon, title }: { icon: ReactNode; title: string }) {
+function ToolPanelHeader({ icon, title, actions }: { icon: ReactNode; title: string; actions?: ReactNode }) {
   return (
     <div className="tool-card-header nm-app-panel-header">
       <span className="tool-panel-identity">
         <span className="tool-panel-icon" aria-hidden="true">{icon}</span>
         <span className="tool-panel-title">{title}</span>
       </span>
+      {actions}
     </div>
   );
 }
@@ -99,8 +100,8 @@ const TOOL_DEFINITIONS = [
     description: "Follow the application log",
     Icon: ScrollText,
     passive: true,
-    guide: "Reads the rolling in-memory application log. Filter by level, source, text or time, follow new entries live, and expand a row to read a stored exception.",
-    steps: ["Choose filters if you want a narrower view.", "Leave live tail on to append new entries as they arrive.", "Expand a row to read its exception, or load older entries to page backwards."],
+    guide: "Reads the rolling in-memory application log. Filter by level, source, text or time, follow new entries live, and click a row for its full message, logger and any traceback.",
+    steps: ["Choose filters if you want a narrower view.", "Leave live tail on to append new entries as they arrive.", "Click a row to read its details, or load older entries at the end of the list."],
   },
 ] as const;
 
@@ -1087,12 +1088,12 @@ export function ToolsWorkspace({
             )}
           </section>}
 
-          {activeTool === "logs" && <section className="tool-card nm-app-panel">
-            <ToolPanelHeader
-              icon={<ScrollText size={18} />}
-              title="Logs"
+          {activeTool === "logs" && <section className="tool-card nm-app-panel tool-card--logs">
+            <ToolsLogsPanel
+              accessToken={accessToken}
+              onForbidden={hideLogs}
+              renderHeader={(actions) => <ToolPanelHeader icon={<ScrollText size={18} />} title="Logs" actions={actions} />}
             />
-            <ToolsLogsPanel accessToken={accessToken} onForbidden={hideLogs} />
           </section>}
           {activeTool === "lldp" && <section className="tool-card">
             <form onSubmit={async (e) => {

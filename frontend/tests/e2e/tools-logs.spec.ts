@@ -98,12 +98,13 @@ test("filters are passed as query params", async ({ page }) => {
   });
   await openLogs(page);
   await expect(page.getByText("listener started")).toBeVisible();
-  const form = page.locator("form.tool-form");
-  await form.getByRole("combobox", { name: "Level", exact: true }).selectOption("WARNING");
-  await form.getByRole("combobox", { name: "Source", exact: true }).selectOption("api");
-  await form.getByLabel("Text", { exact: true }).fill("timeout");
-  await form.getByLabel("Since", { exact: true }).fill("2026-11-20T10:00");
-  await form.getByLabel("Until", { exact: true }).fill("2026-11-20T11:00");
+  const toolbar = page.locator(".logs-toolbar");
+  await toolbar.getByRole("combobox", { name: "Level", exact: true }).selectOption("WARNING");
+  await toolbar.getByRole("combobox", { name: "Source", exact: true }).selectOption("api");
+  await toolbar.getByLabel("Text", { exact: true }).fill("timeout");
+  await toolbar.getByRole("button", { name: "Any time", exact: true }).click();
+  await toolbar.getByLabel("Since", { exact: true }).fill("2026-11-20T10:00");
+  await toolbar.getByLabel("Until", { exact: true }).fill("2026-11-20T11:00");
   const hasFilters = (params: URLSearchParams) =>
     params.get("level") === "WARNING"
     && params.get("source") === "api"
@@ -236,11 +237,110 @@ test("an exception row expands to show the traceback", async ({ page }) => {
     });
   });
   await openLogs(page);
-  const row = page.locator("details.dns-detail-row", { hasText: "probe failed" });
-  await expect(row).toBeVisible();
-  await expect(row.locator("pre")).toBeHidden();
-  await row.locator("summary").click();
-  await expect(row.locator("pre", { hasText: "RuntimeError: probe failed" })).toBeVisible();
+  const toggle = page.locator(".log-row", { hasText: "probe failed" }).getByRole("button");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".log-trace")).toHaveCount(0);
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".log-trace")).toContainText("RuntimeError: probe failed");
+  await toggle.click();
+  await expect(page.locator(".log-trace")).toHaveCount(0);
+});
+
+const LONG = `Endpoint check for https://inventory.warehouse.example.net/api/v2/health?${"component=database&".repeat(14)} returned 503 END-OF-MESSAGE`;
+const MIXED = [
+  entry({ id: 5, message: "Endpoint is up", source: "monitors", logger: "app.services.monitors" }),
+  entry({ id: 4, message: LONG, level: "WARNING", source: "a_very_long_source_name_here" }),
+  entry({ id: 3, message: "Alert delivery failed", level: "ERROR", source: "notifications", exception: "Traceback\nTimeoutError: slow" }),
+  entry({ id: 2, message: "", level: "CRITICAL", source: "root", logger: "root" }),
+  entry({ id: 1, message: "Checkpointed", level: "DEBUG", source: "database" }),
+];
+
+async function serve(page: Page, rows: Entry[], extra: Record<string, unknown> = {}) {
+  await page.route("**/api/v1/tools/logs**", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const polling = query(route.request()).has("since_id");
+    return route.fulfill({ json: pageOf(polling ? [] : rows, { next_since_id: 5, ...extra }) });
+  });
+}
+
+test("log rows line up under Time, Level, Source and Message", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  await expect(page.locator(".log-row")).toHaveCount(5);
+  await expect(page.locator(".logs-table thead th")).toHaveText(["Time", "Level", "Source", "Message"]);
+  const lefts = await page.locator(".logs-table").evaluate((table) =>
+    [...table.querySelectorAll("thead tr, tr.log-row")].map((row) => [...row.children].map((cell) => Math.round(cell.getBoundingClientRect().left))));
+  for (const row of lefts) expect(row).toEqual(lefts[0]);
+  expect(new Set(lefts[0]).size).toBe(4);
+});
+
+test("log levels are labelled, with an icon from Warning up", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  await expect(page.locator(".log-row .nm-pill")).toHaveText(["Info", "Warning", "Error", "Critical", "Debug"]);
+  const icons = await page.locator(".log-row .nm-pill").evaluateAll((pills) => pills.map((pill) => pill.querySelectorAll("svg").length));
+  expect(icons).toEqual([0, 1, 1, 1, 0]);
+});
+
+test("a long log message is shortened until its row is opened", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  const row = page.locator(".log-row", { hasText: "Endpoint check for" });
+  expect((await row.boundingBox())!.height).toBeLessThan(70);
+  await row.locator(".log-text").click();
+  const detail = page.locator(".log-detail");
+  await expect(detail).toContainText("END-OF-MESSAGE");
+  await expect(detail).toContainText("app.api.v1.app_logs");
+});
+
+for (const width of [1440, 1024]) {
+  test(`log filters stay on one row above the entries at ${width}px`, async ({ page }) => {
+    await serve(page, MIXED, { has_more: true, next_before_id: 1 });
+    await openLogs(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole("combobox", { name: "Level", exact: true }).selectOption("WARNING");
+    await expect(page.getByRole("button", { name: "Clear filters", exact: true })).toBeVisible();
+    await expect(page.locator(".log-row").first()).toBeVisible();
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    expect((await box(".logs-toolbar")).height).toBeLessThan(64);
+    expect((await box(".log-row")).y - (await box(".tool-card")).y).toBeLessThan(180);
+    const older = (await page.getByRole("button", { name: "Load older", exact: true }).boundingBox())!;
+    const last = (await page.locator(".log-row").last().boundingBox())!;
+    expect(older.y).toBeGreaterThan(last.y + last.height - 1);
+    await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Level", exact: true })).toHaveValue("");
+  });
+}
+
+test("the log time menu is not cut off when the list is empty", async ({ page }) => {
+  await serve(page, []);
+  await openLogs(page);
+  await expect(page.getByText("No log entries match the current filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Any time", exact: true }).click();
+  const reachable = await page.getByLabel("Until", { exact: true }).evaluate((input) => {
+    const box = input.getBoundingClientRect();
+    return document.elementFromPoint(box.left + 20, box.bottom - 4) === input;
+  });
+  expect(reachable).toBe(true);
+});
+
+test("logs become cards on a phone, with every filter behind Filters", async ({ page }) => {
+  await serve(page, MIXED);
+  await openTools(page);
+  await page.getByRole("tab", { name: "Logs", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".logs-table thead")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Level", exact: true })).toBeHidden();
+  await page.locator(".logs-toolbar").getByRole("button", { name: /^Filters/ }).click();
+  for (const name of ["Level", "Source", "Since", "Until"]) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+  const fits = await page.locator(".tool-card").evaluate((card) => {
+    const right = card.getBoundingClientRect().right;
+    const parts = [...card.querySelectorAll(".log-row, .logs-toolbar *, .logs-foot")].filter((item) => item.getClientRects().length);
+    return document.documentElement.scrollWidth <= window.innerWidth && parts.length > 0 && parts.every((item) => item.getBoundingClientRect().right <= right + 1);
+  });
+  expect(fits).toBe(true);
 });
 
 test("a failed log refresh clears once refreshing works again", async ({ page }) => {
@@ -273,6 +373,12 @@ test("logs load by themselves after a failed first request", async ({ page }) =>
   await expect(page.getByText("First load broke")).toHaveCount(0);
 });
 
+test("placeholder rows show while logs load", async ({ page }) => {
+  await page.route("**/api/v1/tools/logs**", () => {});
+  await openLogs(page);
+  await expect(page.locator(".tool-card").getByRole("status", { name: "Loading" })).toBeVisible();
+});
+
 test("redrawing the page does not reload the log", async ({ page }) => {
   let loads = 0;
   await page.route("**/api/v1/tools/logs**", (route) => {
@@ -289,4 +395,30 @@ test("redrawing the page does not reload the log", async ({ page }) => {
   await expect(page.locator("body")).not.toHaveClass(/theme-dark/);
   await page.waitForTimeout(500);
   expect(loads).toBe(before);
+});
+
+test("level pills stay compact and level with the time", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  await expect(page.locator(".log-row")).toHaveCount(5);
+  const rows = await page.locator(".log-row").evaluateAll((items) => items.map((row) => {
+    const pill = row.querySelector(".nm-pill")!.getBoundingClientRect();
+    const time = row.querySelector("time")!.getBoundingClientRect();
+    return { height: pill.height, offset: Math.abs(pill.top + pill.height / 2 - (time.top + time.height / 2)) };
+  }));
+  for (const row of rows) {
+    expect(row.height).toBeLessThanOrEqual(24);
+    expect(row.offset).toBeLessThanOrEqual(1.5);
+  }
+});
+
+test("an opened log card on a phone has no patches behind its text", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".log-row").first().getByRole("button").click();
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".log-row.is-open")).toHaveCount(1);
+  const fills = await page.locator(".log-row.is-open > td").evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor));
+  expect(new Set(fills)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
 });
