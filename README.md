@@ -462,7 +462,7 @@ Settings → System → Remote Logging → enable syslog, set the server to your
 **MikroTik:**
 Send the `firewall` topic to a remote logging action pointing at your NetMap host and port `5514`, and turn on logging for the firewall rules you want to see. The CEF remote format is the best choice, since it includes what the rule did. The other formats don't, so put the action in the rule's log prefix (for example `drop-wan`) for NetMap to show it.
 
-**NetMap stores firewall events, not general syslog.** Messages without a source or destination IP, protocol, or action (system, DHCP or Wi-Fi logs, for example) are counted as **Unparsed packets** and not kept. Once firewall logs are flowing they appear in the **Security** workspace, where you can live-tail, search, and filter them. **Tools → Logs** is NetMap's own application log and doesn't show received syslog. Each event is automatically matched against your device inventory by IP address so you can jump straight to a device record from a log entry.
+**NetMap stores firewall events, not general syslog.** Messages without a source or destination IP, protocol, or action (system, DHCP or Wi-Fi logs, for example) are counted as **Unparsed packets** and not kept. Once firewall logs are flowing they appear in the **Security** workspace, where you can live-tail, search, and filter them. **Admin → Logs** is NetMap's own application log and doesn't show received syslog. Each event is automatically matched against your device inventory by IP address so you can jump straight to a device record from a log entry.
 
 To restrict which IPs can send logs:
 

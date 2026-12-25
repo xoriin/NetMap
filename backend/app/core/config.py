@@ -177,7 +177,7 @@ class Settings(BaseSettings):
     oidc_mfa_max_auth_age_seconds: int = Field(default=300, alias="OIDC_MFA_MAX_AUTH_AGE_SECONDS")
     app_url: str = Field(default="", alias="APP_URL")
     log_level: str = Field(default="info", alias="LOG_LEVEL")
-    # Tools → Logs (#47): in-memory ring of recent application log records. Bounded by
+    # Admin → Logs (#47): in-memory ring of recent application log records. Bounded by
     # entry count and per-message length; nothing is written to disk.
     app_log_capacity: int = Field(default=5000, ge=100, le=100_000, alias="APP_LOG_CAPACITY")
     app_log_level: str = Field(default="INFO", alias="APP_LOG_LEVEL")

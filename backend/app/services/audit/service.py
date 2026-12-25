@@ -21,7 +21,7 @@ def write_audit(
         detail=detail,
     )
     db.add(event)
-    # Tools → Logs shows configuration changes alongside service events (#47). The
+    # Admin → Logs shows configuration changes alongside service events (#47). The
     # detail stays in the audit log only; the action and target carry no secrets.
     logger.info("Audit: %s%s (user %s)", action, f" {target}" if target else "", actor_user_id or "system")
     return event

@@ -1,4 +1,4 @@
-"""Tools → Logs (#47): read the rolling in-memory application log."""
+"""Admin → Logs (#47): read the rolling in-memory application log."""
 
 from datetime import datetime, timezone
 from typing import Annotated, Literal

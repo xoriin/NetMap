@@ -1,4 +1,4 @@
-import { Settings, Shield } from "lucide-react";
+import { ScrollText, Settings, Shield } from "lucide-react";
 import type { User } from "../../api/client";
 import { userHasPermission } from "../../utils/permissions";
 import {
@@ -21,7 +21,8 @@ export type AdminTabId =
   | "notifications"
   | "alerts"
   | "automation"
-  | "security";
+  | "security"
+  | "logs";
 
 export const adminTabs = [
   { id: "system", label: "System", Icon: Settings, permissions: ["diagnostics_view", "backup_manage"] },
@@ -36,6 +37,7 @@ export const adminTabs = [
   { id: "alerts", label: "Alerts", Icon: IconAlertCircle, permissions: ["alert_write"] },
   { id: "automation", label: "Automation", Icon: IconCalendarClock, permissions: ["automation_manage", "discovery_manage"] },
   { id: "security", label: "Security", Icon: Shield, permissions: ["audit_view"] },
+  { id: "logs", label: "Logs", Icon: ScrollText, permissions: ["diagnostics_view"] },
 ] as const;
 
 export function availableAdminTabs(user: User) {

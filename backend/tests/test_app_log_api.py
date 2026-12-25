@@ -1,4 +1,4 @@
-"""Tools → Logs (#47): GET /api/v1/tools/logs filters, polling, paging and permissions."""
+"""Admin → Logs (#47): GET /api/v1/tools/logs filters, polling, paging and permissions."""
 
 import logging
 import time

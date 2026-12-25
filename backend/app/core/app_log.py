@@ -1,4 +1,4 @@
-"""Rolling in-memory application log for Tools → Logs (#47).
+"""Rolling in-memory application log for Admin → Logs (#47).
 
 A logging.Handler keeps the most recent records in a bounded ring. Every message and
 traceback is redacted before it is stored, so the buffer never holds a password,

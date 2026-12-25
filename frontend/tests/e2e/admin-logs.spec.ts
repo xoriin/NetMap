@@ -56,36 +56,70 @@ function query(request: Request) {
   return new URL(request.url()).searchParams;
 }
 
-async function openTools(page: Page) {
+async function boot(page: Page, user?: Record<string, unknown>) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     localStorage.setItem("netmap.theme", "dark");
     localStorage.setItem("netmap.dark_style", "slate");
-    localStorage.removeItem("netmap.tools.recent_v1");
-    localStorage.removeItem("netmap.tools.saved_v1");
   });
   await setupCoreMocks(page);
   await setupTopologyMocks(page);
+  await page.route("**/api/v1/auth/users", (route) => route.fulfill({ json: [] }));
+  if (user) await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: user }));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/tools");
-  await page.locator(".tools-workspace").waitFor({ state: "visible" });
 }
 
 async function openLogs(page: Page) {
-  await openTools(page);
-  await page.getByRole("tab", { name: "Logs", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Logs", exact: true }).or(page.locator(".tool-panel-title", { hasText: "Logs" }))).toBeVisible();
+  await boot(page);
+  await page.goto("/admin#logs");
+  await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
 }
 
-test("the Logs tab is hidden after a 403", async ({ page }) => {
-  await page.route("**/api/v1/tools/logs**", (route) =>
-    route.fulfill({ status: 403, contentType: "application/json", json: { detail: "System diagnostics access" } }),
-  );
-  await openTools(page);
-  await expect(page.getByRole("tab", { name: "Logs", exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Logs", exact: true }).click();
+test("Logs is an Admin section and no longer a tool", async ({ page }) => {
+  await serve(page, MIXED);
+  await boot(page);
+  await page.goto("/admin#credentials");
+  await page.locator(".sidebar-admin-link", { hasText: /^Logs$/ }).click();
+  await expect(page).toHaveURL(/\/admin#logs$/);
+  await expect(page.locator(".log-row")).toHaveCount(5);
+  await page.goto("/tools");
+  await expect(page.getByRole("tab", { name: "DNS Lookup", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Logs", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "DNS Lookup", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+for (const [allowed, permissions] of [[true, ["diagnostics_view"]], [false, ["backup_manage"]]] as const) {
+  test(`Admin ${allowed ? "shows" : "hides"} Logs for a user with only ${permissions[0]}`, async ({ page }) => {
+    let requests = 0;
+    await page.route("**/api/v1/tools/logs**", (route) => { requests += 1; return route.fulfill({ json: pageOf(MIXED, { next_since_id: 5 }) }); });
+    await boot(page, { ...mockUser, role: "NetworkAdmin", permissions: [...permissions] });
+    await page.goto("/admin#logs");
+    await expect(page.locator(".sidebar-admin-link", { hasText: /^System$/ })).toBeVisible();
+    await expect(page.locator(".sidebar-admin-link", { hasText: /^Logs$/ })).toHaveCount(allowed ? 1 : 0);
+    await expect(page.locator(".log-row")).toHaveCount(allowed ? 5 : 0);
+    if (!allowed) expect(requests).toBe(0);
+  });
+}
+
+test("the log uses the full page width", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  await expect(page.locator(".log-row")).toHaveCount(5);
+  const [panel, content] = await page.locator(".admin-logs-panel").evaluate((el) => [el.getBoundingClientRect().width, el.closest(".admin-purpose-content")!.getBoundingClientRect().width]);
+  expect(content - panel).toBeLessThanOrEqual(1);
+});
+
+test("losing access explains itself and stops asking for entries", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/api/v1/tools/logs**", (route) => {
+    requests += 1;
+    return route.fulfill({ status: 403, json: { detail: "System diagnostics access" } });
+  });
+  await boot(page);
+  await page.goto("/admin#logs");
+  await expect(page.getByRole("alert")).toHaveText("You no longer have permission to view logs.");
+  const before = requests;
+  await page.waitForTimeout(3500);
+  expect(requests).toBe(before);
 });
 
 test("filters are passed as query params", async ({ page }) => {
@@ -305,7 +339,7 @@ for (const width of [1440, 1024]) {
     await expect(page.locator(".log-row").first()).toBeVisible();
     const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
     expect((await box(".logs-toolbar")).height).toBeLessThan(64);
-    expect((await box(".log-row")).y - (await box(".tool-card")).y).toBeLessThan(180);
+    expect((await box(".log-row")).y - (await box(".admin-logs-panel")).y).toBeLessThan(180);
     const older = (await page.getByRole("button", { name: "Load older", exact: true }).boundingBox())!;
     const last = (await page.locator(".log-row").last().boundingBox())!;
     expect(older.y).toBeGreaterThan(last.y + last.height - 1);
@@ -328,19 +362,26 @@ test("the log time menu is not cut off when the list is empty", async ({ page })
 
 test("logs become cards on a phone, with every filter behind Filters", async ({ page }) => {
   await serve(page, MIXED);
-  await openTools(page);
-  await page.getByRole("tab", { name: "Logs", exact: true }).click();
+  await openLogs(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".logs-table thead")).toBeHidden();
   await expect(page.getByRole("combobox", { name: "Level", exact: true })).toBeHidden();
   await page.locator(".logs-toolbar").getByRole("button", { name: /^Filters/ }).click();
   for (const name of ["Level", "Source", "Since", "Until"]) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
-  const fits = await page.locator(".tool-card").evaluate((card) => {
+  const fits = await page.locator(".admin-logs-panel").evaluate((card) => {
     const right = card.getBoundingClientRect().right;
     const parts = [...card.querySelectorAll(".log-row, .logs-toolbar *, .logs-foot")].filter((item) => item.getClientRects().length);
     return document.documentElement.scrollWidth <= window.innerWidth && parts.length > 0 && parts.every((item) => item.getBoundingClientRect().right <= right + 1);
   });
   expect(fits).toBe(true);
+});
+
+test("the log title, Live and Pause share one row on a phone", async ({ page }) => {
+  await serve(page, MIXED);
+  await openLogs(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const middle = async (selector: string) => { const b = (await page.locator(selector).boundingBox())!; return b.y + b.height / 2; };
+  expect(Math.abs(await middle(".admin-logs-panel h2") - await middle(".logs-header-actions .nm-btn"))).toBeLessThanOrEqual(2);
 });
 
 test("a failed log refresh clears once refreshing works again", async ({ page }) => {
@@ -376,7 +417,7 @@ test("logs load by themselves after a failed first request", async ({ page }) =>
 test("placeholder rows show while logs load", async ({ page }) => {
   await page.route("**/api/v1/tools/logs**", () => {});
   await openLogs(page);
-  await expect(page.locator(".tool-card").getByRole("status", { name: "Loading" })).toBeVisible();
+  await expect(page.locator(".admin-logs-panel").getByRole("status", { name: "Loading" })).toBeVisible();
 });
 
 test("redrawing the page does not reload the log", async ({ page }) => {

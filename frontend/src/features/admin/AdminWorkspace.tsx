@@ -14,6 +14,7 @@ import { SecurityTab } from "./tabs/SecurityTab";
 import { NotificationsTab } from "./tabs/NotificationsTab";
 import { AlertsTab } from "./tabs/AlertsTab";
 import { GroupsTab } from "./tabs/GroupsTab";
+import { LogsTab } from "./tabs/LogsTab";
 import { CredentialsTab } from "./tabs/CredentialsTab";
 import { AutomationTab } from "./tabs/AutomationTab";
 import { DeviceIconsTab } from "./tabs/DeviceIconsTab";
@@ -130,6 +131,7 @@ export function AdminWorkspace({
             showSensitivePanels={user.role === "SuperAdmin"}
           />
         )}
+        {activeTab === "logs" && <LogsTab accessToken={accessToken} />}
         {activeTab === "notifications" && (
           <NotificationsTab accessToken={accessToken} onError={setError} onSuccess={showSuccess} canManageBranding={user.role === "SuperAdmin"} />
         )}

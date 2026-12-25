@@ -1,4 +1,4 @@
-"""Tools → Logs (#47): ring buffer, redaction and handler wiring."""
+"""Admin → Logs (#47): ring buffer, redaction and handler wiring."""
 
 import logging
 import threading

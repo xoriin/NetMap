@@ -1,4 +1,4 @@
-"""Tools → Logs (#47): status changes, check misses and audit writes are logged for the ring."""
+"""Admin → Logs (#47): status changes, check misses and audit writes are logged for the ring."""
 
 import logging
 from unittest.mock import MagicMock

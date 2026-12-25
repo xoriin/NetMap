@@ -1,9 +1,9 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ChevronRight, CircleX, Clock3, OctagonAlert, Pause, Play, Search, SlidersHorizontal, TriangleAlert } from "lucide-react";
-import { TableSkeleton } from "../../components/Skeleton";
-import { ToolbarPopover } from "../../components/ToolbarMenu";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { ApiError, api, type AppLogEntry, type AppLogLevel, type AppLogPage, type AppLogQuery } from "../../api/client";
+import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { ChevronRight, CircleX, Clock3, OctagonAlert, Pause, Play, ScrollText, Search, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { TableSkeleton } from "../../../components/Skeleton";
+import { ToolbarPopover } from "../../../components/ToolbarMenu";
+import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { ApiError, api, type AppLogEntry, type AppLogLevel, type AppLogPage, type AppLogQuery } from "../../../api/client";
 
 const POLL_MS = 3000;
 const DEFAULT_LEVELS: AppLogLevel[] = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"];
@@ -86,20 +86,13 @@ function formError(err: unknown): string {
   return "Unable to load logs.";
 }
 
-export function ToolsLogsPanel({
-  accessToken,
-  onForbidden,
-  renderHeader,
-}: {
-  accessToken: string;
-  onForbidden: () => void;
-  renderHeader: (actions: ReactNode) => ReactNode;
-}) {
+export function LogsTab({ accessToken }: { accessToken: string }) {
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [entries, setEntries] = useState<AppLogEntry[]>([]);
   const [sources, setSources] = useState<string[]>([]);
   const [levels, setLevels] = useState<AppLogLevel[]>(DEFAULT_LEVELS);
   const [live, setLive] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
   const [gap, setGap] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -153,7 +146,7 @@ export function ToolsLogsPanel({
     } catch (err) {
       if (generation !== generationRef.current) return;
       if (err instanceof ApiError && err.status === 403) {
-        onForbidden();
+        setForbidden(true);
         return;
       }
       loadFailedRef.current = true;
@@ -161,7 +154,7 @@ export function ToolsLogsPanel({
     } finally {
       if (generation === generationRef.current) setLoading(false);
     }
-  }, [accessToken, applyFirstPage, onForbidden]);
+  }, [accessToken, applyFirstPage]);
 
   const pollNewer = useCallback(async () => {
     if (!liveRef.current || document.hidden) return;
@@ -195,12 +188,12 @@ export function ToolsLogsPanel({
     } catch (err) {
       if (generation !== generationRef.current) return;
       if (err instanceof ApiError && err.status === 403) {
-        onForbidden();
+        setForbidden(true);
         return;
       }
       setRefreshError(formError(err));
     }
-  }, [accessToken, applyFirstPage, applyMeta, onForbidden]);
+  }, [accessToken, applyFirstPage, applyMeta]);
 
   const loadOlder = useCallback(async () => {
     const beforeId = beforeIdRef.current;
@@ -221,14 +214,14 @@ export function ToolsLogsPanel({
     } catch (err) {
       if (generation !== generationRef.current) return;
       if (err instanceof ApiError && err.status === 403) {
-        onForbidden();
+        setForbidden(true);
         return;
       }
       setError(formError(err));
     } finally {
       if (generation === generationRef.current) setLoadingOlder(false);
     }
-  }, [accessToken, applyMeta, loadingOlder, onForbidden]);
+  }, [accessToken, applyMeta, loadingOlder]);
 
   useEffect(() => {
     void loadInitial();
@@ -241,10 +234,10 @@ export function ToolsLogsPanel({
   }, []);
 
   useEffect(() => {
-    if (!live || pageHidden) return;
+    if (!live || pageHidden || forbidden) return;
     const timer = window.setInterval(() => { void pollNewer(); }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [live, pageHidden, pollNewer, filters]);
+  }, [live, pageHidden, forbidden, pollNewer, filters]);
 
   function updateFilter<K extends keyof Filters>(key: K, value: Filters[K]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -277,17 +270,27 @@ export function ToolsLogsPanel({
   );
   let lastDay = "";
 
+  if (forbidden) {
+    return (
+      <div className="admin-tab-content">
+        <div className="form-error" role="alert">You no longer have permission to view logs.</div>
+      </div>
+    );
+  }
+
   return (
-    <>
-      {renderHeader(
+    <div className="admin-tab-content">
+    <section className="panel admin-panel nm-app-panel admin-logs-panel nm-motion-item" aria-label="Logs">
+      <div className="nm-app-panel-header">
+        <h2 className="admin-section-title"><ScrollText size={16} />Logs</h2>
         <span className="logs-header-actions">
           <span className={`nm-pill nm-pill--${live ? "online" : "neutral"}`}>{live ? "Live" : "Paused"}</span>
           <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" onClick={() => setLive((current) => !current)}>
             {live ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
             {live ? "Pause" : "Resume"}
           </button>
-        </span>,
-      )}
+        </span>
+      </div>
       <div className="nm-toolbar logs-toolbar">
         <button
           type="button"
@@ -405,6 +408,7 @@ export function ToolsLogsPanel({
           </div>
         </>
       )}
-    </>
+    </section>
+    </div>
   );
 }

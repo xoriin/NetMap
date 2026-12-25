@@ -104,7 +104,7 @@ for (const style of ["light", "slate", "zinc"] as const) {
       expect(header).toBe("rgb(22, 32, 51)");
       expect(body).toBe("rgb(15, 23, 42)");
     }
-    for (const section of ["system", "devices-icons", "cloud-providers", "users", "groups", "credentials", "notifications", "alerts", "automation", "security"]) {
+    for (const section of ["system", "devices-icons", "cloud-providers", "users", "groups", "credentials", "notifications", "alerts", "automation", "security", "logs"]) {
       await page.setViewportSize({ width: 1600, height: 1000 });
       await page.goto(`/admin#${section}`);
       await expect(page.locator(".admin-tab-content .nm-app-panel").first()).toBeVisible();
@@ -468,6 +468,10 @@ async function setupAdminMocks(page: Page) {
     }),
   );
   await page.route("**/api/v1/tools/snmp/profiles", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/tools/logs**", (route) => route.fulfill({ json: {
+    entries: [], order: "desc", count: 0, has_more: false, next_since_id: 0, next_before_id: null, oldest_id: null, latest_id: null,
+    capacity: 5000, dropped: 0, wrapped: false, gap: false, sources: [], loggers: [], levels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+  } }));
   await page.route("**/api/v1/discovery/schedules", (route) => route.fulfill({ json: [{
     id: 11,
     owner_user_id: mockUser.id,
@@ -526,6 +530,7 @@ const tabs = [
   ["Alerts", "Alert Rules", "alerts"],
   ["Automation", "Scheduled scans", "automation"],
   ["Security", "Single Sign-On (OIDC)", "security"],
+  ["Logs", "Logs", "logs"],
 ] as const;
 
 test("email branding uses the approved banner and saves only controlled fields", async ({ page }) => {
@@ -884,8 +889,8 @@ for (const theme of ["light", "dark"] as const) {
     }
 
     await page.goBack();
-    await expect(adminNav.getByRole("link", { name: "Automation", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".admin-section-title", { hasText: "Scheduled scans" }).first()).toBeVisible();
+    await expect(adminNav.getByRole("link", { name: "Security", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".admin-section-title", { hasText: "Single Sign-On (OIDC)" }).first()).toBeVisible();
 
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
     await expect(adminNav).toBeHidden();
