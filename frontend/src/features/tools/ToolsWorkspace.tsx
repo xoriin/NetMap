@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent, type ReactNode } from "react";
+import { useCallback, useState, useEffect, type FormEvent, type ReactNode } from "react";
 import "./tools.css";
 import { Activity, BookOpen, Bookmark, CheckCircle2, Clock3, Copy, Download, History, Network, RotateCcw, ScrollText, Search, Trash2 } from "lucide-react";
 import { IconWifi, IconServer, IconWorld, IconLayoutDashboard, IconRouter } from "@tabler/icons-react";
@@ -212,6 +212,7 @@ export function ToolsWorkspace({
 
   const activeTarget = selectedDevice?.ip_address ?? "";
   const [logsForbidden, setLogsForbidden] = useState(false);
+  const hideLogs = useCallback(() => setLogsForbidden(true), []);
   const canViewLogs = canViewDiagnostics && !logsForbidden;
   const availableTools = TOOL_DEFINITIONS.filter((tool) => {
     if (tool.id === "logs") return canViewLogs;
@@ -1091,7 +1092,7 @@ export function ToolsWorkspace({
               icon={<ScrollText size={18} />}
               title="Logs"
             />
-            <ToolsLogsPanel accessToken={accessToken} onForbidden={() => setLogsForbidden(true)} />
+            <ToolsLogsPanel accessToken={accessToken} onForbidden={hideLogs} />
           </section>}
           {activeTool === "lldp" && <section className="tool-card">
             <form onSubmit={async (e) => {

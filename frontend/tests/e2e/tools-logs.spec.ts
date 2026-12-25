@@ -272,3 +272,21 @@ test("logs load by themselves after a failed first request", async ({ page }) =>
   await expect(page.getByText("recovered")).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("First load broke")).toHaveCount(0);
 });
+
+test("redrawing the page does not reload the log", async ({ page }) => {
+  let loads = 0;
+  await page.route("**/api/v1/tools/logs**", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const polling = query(route.request()).has("since_id");
+    if (!polling) loads += 1;
+    return route.fulfill({ json: pageOf(polling ? [] : [entry({ id: 1, message: "steady" })], { next_since_id: 1 }) });
+  });
+  await openLogs(page);
+  await expect(page.getByText("steady")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const before = loads;
+  await page.getByRole("button", { name: "Light mode", exact: true }).click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-dark/);
+  await page.waitForTimeout(500);
+  expect(loads).toBe(before);
+});
