@@ -47,3 +47,14 @@ test("the details panel header and tabs have room to breathe", async ({ page }) 
   expect((await box(page, ".topology-details-panel .details-heading")).height).toBeGreaterThanOrEqual(52);
   expect((await box(page, ".topology-details-panel .device-detail-tab.active")).height).toBeGreaterThanOrEqual(40);
 });
+
+test("device labels keep their width at the edge of the map", async ({ page }) => {
+  await boot(page, 1600);
+  const label = page.locator(".topology-overlay-node").filter({ hasText: "Rhys-s-S25-Ultra" }).locator(".topology-overlay-label");
+  const size = () => label.evaluate((el: HTMLElement) => ({ width: el.offsetWidth, height: el.offsetHeight }));
+  const before = await size();
+  await page.locator(".topology-overlay-node").filter({ hasText: "Rhys-s-S25-Ultra" }).evaluate((el: HTMLElement) => {
+    el.style.left = `${el.parentElement!.clientWidth - 20}px`;
+  });
+  expect(await size()).toEqual(before);
+});

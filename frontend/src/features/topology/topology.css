@@ -601,6 +601,7 @@ body.theme-dark .topology-details-panel dd {
 /* Device marks zoom with Cytoscape instead of behaving like fixed-size HUD
    elements. The frame stays neutral; status is carried by the icon and dot. */
 .topology-overlay-node {
+  width: max-content;
   transform: translate(-50%, -50%) scale(var(--topology-device-zoom, 1));
   transform-origin: center;
 }
