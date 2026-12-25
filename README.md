@@ -17,7 +17,7 @@
     <a href="https://docs.netmap.dev"><img alt="Docs" src="https://img.shields.io/badge/docs-view-1d9ab0?logo=readthedocs&amp;logoColor=white"></a>
   </div>
   <br>
-  <a href="https://buymeacoffee.com/xoriin"><img alt="Buy Me a Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="45"></a>
+  <a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="45"></a>
 </div>
 
 ---
@@ -623,7 +623,7 @@ The OpenAPI schema is available at `/api/openapi.json` if you want to generate a
 
 NetMap is free and open source. If you find it useful and would like to support my work on it, you can buy me a coffee.
 
-<a href="https://buymeacoffee.com/xoriin"><img alt="Buy Me a Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="45"></a>
+<a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="45"></a>
 
 ---
 
