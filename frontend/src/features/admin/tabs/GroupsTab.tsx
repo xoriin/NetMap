@@ -134,7 +134,7 @@ export function GroupsTab({
         {showNewGroupForm && (
           <div className="rbac-new-group-form">
             <input
-              className="rbac-new-group-input"
+              className="nm-input rbac-new-group-input"
               type="text"
               placeholder="Group name (e.g. ReadOnly)"
               maxLength={40}

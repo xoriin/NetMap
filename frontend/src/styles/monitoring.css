@@ -2501,23 +2501,13 @@ body.theme-dark .import-ref-table th, body.theme-dark .import-ref-table td { bor
   border: 1px solid color-mix(in srgb, var(--nm-accent) 15%, transparent);
   border-radius: 8px;
 }
-.rbac-new-group-input {
-  flex: 1;
-  min-width: 180px;
-  padding: 7px 10px;
-  border: 1px solid color-mix(in srgb, var(--nm-accent) 30%, transparent);
-  border-radius: 6px;
-  font-size: 13px;
-  background: var(--nm-input-surface);
-  color: inherit;
-}
+.rbac-new-group-input { flex: 1; min-width: 180px; }
 .rbac-name-error { font-size: 12px; color: var(--dash-red); }
 /* Dark theme */
 body.theme-dark .rbac-role-name { color: var(--nm-accent); border-color: rgba(29,154,176,0.2); }
 body.theme-dark .rbac-perm-label-text strong { color: var(--nm-modal-label); }
 body.theme-dark .rbac-perm-desc { color: var(--nm-text-muted); }
 body.theme-dark .rbac-new-group-form { background: rgba(29,154,176,0.06); border-color: rgba(29,154,176,0.2); }
-body.theme-dark .rbac-new-group-input { background: color-mix(in srgb, var(--nm-modal-header) 80%, transparent); border-color: rgba(29,154,176,0.3); color: var(--nm-modal-label); }
 
 /* ── Favourite star button ───────────────────────────────────────────────── */
 .fav-btn {
