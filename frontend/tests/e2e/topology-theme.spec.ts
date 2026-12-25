@@ -74,10 +74,11 @@ for (const theme of ["light", "dark"] as const) {
     const linkLabel = graph.locator(".topology-link-label");
     await expect(linkLabel).toContainText("uplink");
     await expect(linkLabel.locator("strong")).toHaveText("2.5 Gbps");
-    const frameBorders = await graph.locator(".topology-device-icon-frame").evaluateAll((elements) =>
+    const frameBorders = await graph.locator(".topology-overlay-node:not(.is-down) .topology-device-icon-frame").evaluateAll((elements) =>
       elements.map((element) => getComputedStyle(element).borderColor),
     );
     expect(new Set(frameBorders).size).toBe(1);
+    await expect(graph.locator(".topology-overlay-node.is-down")).toHaveCount(1);
     await expect(graph.locator(".topology-overlay-label").first()).toHaveCSS("border-top-style", "solid");
 
     const entityPanel = page.locator(".topo-entity-panel");

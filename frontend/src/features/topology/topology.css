@@ -599,7 +599,7 @@ body.theme-dark .topology-details-panel dd {
 }
 
 /* Device marks zoom with Cytoscape instead of behaving like fixed-size HUD
-   elements. The frame stays neutral; status is carried by the icon and dot. */
+   elements. Status is carried by the icon and dot; only a device that is down tints its frame. */
 .topology-overlay-node {
   width: max-content;
   transform: translate(-50%, -50%) scale(var(--topology-device-zoom, 1));
@@ -664,6 +664,17 @@ body.theme-dark .topology-details-panel dd {
   box-shadow: none;
 }
 
+/* A small box shows only the number of devices that are down, so the group name still fits. */
+.topology-group-header { container-type: inline-size; }
+.topology-group-header__counts { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 10px; }
+.topology-group-header .nm-pill { gap: 0; margin-block: -5px; padding-inline: 8px; text-shadow: none; white-space: pre; }
+@container (max-width: 130px) {
+  .topology-group-header__counts > .nm-pill + .topology-group-header__count,
+  .topology-group-header__counts > .nm-pill > span { display: none; }
+  .topology-group-header__counts > .nm-pill { padding-inline: 6px; }
+  .topology-group-header__identity { gap: 4px; }
+}
+
 .topology-link-label {
   position: absolute;
   display: flex;
@@ -724,10 +735,6 @@ body.theme-dark .topology-details-panel dd {
 
 .topology-overlay-node.status-online .topology-device-icon-frame::after {
   background: var(--nm-success);
-}
-
-.topology-overlay-node.status-offline .topology-device-icon-frame::after {
-  background: var(--nm-danger);
 }
 
 .topology-overlay-node.status-warning .topology-device-icon-frame::after {
@@ -1090,6 +1097,13 @@ body.theme-dark .topology-overlay-node.panel-glow .topology-device-icon-frame {
   background: var(--nm-modal-header);
 }
 body.theme-dark .topology-overlay-node.selected .topology-device-icon-frame { border-color: var(--nm-text-muted); }
+/* A device that is down keeps its red tint in every theme, also while hovered or selected. */
+body:is(.theme-dark, :not(.theme-dark)) .topology-overlay-node.is-down .topology-device-icon-frame {
+  border-color: var(--nm-danger);
+  background: color-mix(in srgb, var(--nm-danger) 24%, var(--nm-surface));
+  color: color-mix(in srgb, var(--nm-danger) 62%, var(--nm-text));
+}
+.topology-overlay-node.is-down .topology-device-icon-frame::after { display: none; }
 body.theme-dark .topology-overlay-label {
   border-color: var(--nm-border-strong);
   background: color-mix(in srgb, var(--nm-bg) 94%, transparent);

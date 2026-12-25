@@ -60,6 +60,7 @@ import { topologyPalette } from "../../utils/topologyPalette";
 const DEFAULT_EDGE_LABEL_FONT_SIZE = 15;
 const DEFAULT_NODE_LABEL_FONT_SIZE = 13;
 const DEFAULT_GROUP_ZONE_OPACITY_PERCENT = 10;
+const isUnexpectedlyDown = (device: Device, status: string) => status === "offline" && device.expected_status !== "offline";
 const spacingScaleOf = (display: { spacingScalePercent: number }) => Math.max(0.8, Math.min(2.2, display.spacingScalePercent / 100));
 const DEFAULT_GROUP_DISPLAY = { nodeScalePercent: DEFAULT_NODE_SCALE_PERCENT, spacingScalePercent: 120, maxDevicesPerRow: 4 };
 const BASE_DEVICE_ICON_SIZE = 38;
@@ -170,10 +171,10 @@ export function TopologyWorkspace({
   const [chosenDisplayGroup, setChosenDisplayGroup] = useState(ALL_GROUPS);
   const [groupDisplayPrefs, setGroupDisplayPrefs] = useState<Record<string, GroupDisplayPref>>({});
   const [overlayNodes, setOverlayNodes] = useState<
-    Array<{ id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string }>
+    Array<{ id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string; down: boolean }>
   >([]);
   const [overlayGroups, setOverlayGroups] = useState<
-    Array<{ id: string; label: string; x: number; y: number; width: number; online: number; kind: "network" | "cloud"; provider: string | null }>
+    Array<{ id: string; label: string; x: number; y: number; width: number; online: number; down: number; kind: "network" | "cloud"; provider: string | null }>
   >([]);
   const [overlayLinks, setOverlayLinks] = useState<
     Array<{ id: number; x: number; y: number; label: string; speed: string | null }>
@@ -993,20 +994,24 @@ export function TopologyWorkspace({
           size: Math.round(BASE_DEVICE_ICON_SIZE * nodeScale),
           labelFontSize,
           status: liveStatus,
+          down: isUnexpectedlyDown(device, liveStatus),
         };
       })
-      .filter((row): row is { id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string } => row !== null);
+      .filter((row): row is { id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string; down: boolean } => row !== null);
     setOverlayNodes((current) => (sameOverlayRows(current, nextNodes) ? current : nextNodes));
     const nextGroups = cy.$("node.zone").map((zone) => {
       const label = String(zone.data("label") ?? "Ungrouped");
       const bounds = zone.renderedBoundingBox();
-      const online = filteredGraph.devices.reduce((count, device) => {
-        if ((device.topology_group ?? "Ungrouped") !== label) return count;
+      let online = 0;
+      let down = 0;
+      for (const device of filteredGraph.devices) {
+        if ((device.topology_group ?? "Ungrouped") !== label) continue;
         const liveStatus = isDeviceMonitoringPaused(device)
           ? "paused"
           : (liveStatusByDeviceId.get(device.id)?.status ?? device.monitor_status ?? device.status);
-        return count + (liveStatus === "online" ? 1 : 0);
-      }, 0);
+        if (liveStatus === "online") online++;
+        else if (isUnexpectedlyDown(device, liveStatus)) down++;
+      }
       const meta = groupMetaByName.get(label);
       return {
         id: zone.id(),
@@ -1015,6 +1020,7 @@ export function TopologyWorkspace({
         y: bounds.y1 + 10,
         width: Math.max(80, bounds.w - 24),
         online,
+        down,
         kind: meta?.kind === "cloud" ? "cloud" as const : "network" as const,
         provider: meta?.provider ?? null,
       };
@@ -2240,9 +2246,12 @@ export function TopologyWorkspace({
                   {group.kind === "cloud" ? <Cloud size={14} aria-hidden="true" /> : <Network size={14} aria-hidden="true" />}
                   <span>{group.label}</span>
                 </span>
-                <span className={`topology-group-header__count${group.online === 0 ? " is-empty" : ""}`}>
-                  <span aria-hidden="true" />
-                  {group.online}
+                <span className="topology-group-header__counts">
+                  {group.down > 0 && <span className="nm-pill nm-pill--offline">{group.down}<span> down</span></span>}
+                  <span className={`topology-group-header__count${group.online === 0 ? " is-empty" : ""}`}>
+                    <span aria-hidden="true" />
+                    {group.online}
+                  </span>
                 </span>
               </div>
             ))}
@@ -2268,7 +2277,7 @@ export function TopologyWorkspace({
               <button
                 key={`overlay-${node.id}`}
                 type="button"
-                className={`topology-overlay-node status-${node.status}${selectedDeviceId === node.id ? " selected" : ""}${panelHoveredDeviceId === node.id ? " panel-glow" : ""}${canvasHoveredDeviceId === node.id ? " canvas-hover" : ""}${linkSource?.deviceId === node.id && selectedDeviceId !== node.id ? " selected" : ""}${flashDeviceId === node.id ? " search-flash" : ""}${recentlyChangedIds.has(node.id) ? " status-changed" : ""}${pathNodeIds !== null ? (pathNodeIds.has(node.id) ? " path-glow" : " path-dimmed") : ""}`}
+                className={`topology-overlay-node status-${node.status}${node.down ? " is-down" : ""}${selectedDeviceId === node.id ? " selected" : ""}${panelHoveredDeviceId === node.id ? " panel-glow" : ""}${canvasHoveredDeviceId === node.id ? " canvas-hover" : ""}${linkSource?.deviceId === node.id && selectedDeviceId !== node.id ? " selected" : ""}${flashDeviceId === node.id ? " search-flash" : ""}${recentlyChangedIds.has(node.id) ? " status-changed" : ""}${pathNodeIds !== null ? (pathNodeIds.has(node.id) ? " path-glow" : " path-dimmed") : ""}`}
                 style={{
                   left: `${node.x}px`,
                   top: `${node.y}px`,
