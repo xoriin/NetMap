@@ -15,6 +15,7 @@
     <a href="https://github.com/xoriin/netmap/commits/main"><img alt="Last Commit" src="https://img.shields.io/github/last-commit/xoriin/netmap?logo=github&amp;logoColor=white&amp;color=1d9ab0"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-091420"></a>
     <a href="https://docs.netmap.dev"><img alt="Docs" src="https://img.shields.io/badge/docs-view-1d9ab0?logo=readthedocs&amp;logoColor=white"></a>
+    <a href="https://buymeacoffee.com/xoriin"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/buy%20me%20a%20coffee-support-1d9ab0?logo=buymeacoffee&amp;logoColor=white"></a>
   </div>
 </div>
 
@@ -59,6 +60,7 @@ Everything runs in a single container. The web UI, API, database, and syslog rec
 - [How it works](#️-how-it-works)
 - [Tech stack](#-tech-stack)
 - [API](#-api)
+- [Support NetMap](#-support-netmap)
 - [License](#license)
 
 ---
@@ -613,6 +615,12 @@ flowchart LR
 The full REST API is documented at `/api/docs` (Swagger UI) once the container is running. Every operation available in the UI is also available through the API with the same authentication — log in via `/api/v1/auth/login` to get a session token and use it in the `Authorization: Bearer <token>` header.
 
 The OpenAPI schema is available at `/api/openapi.json` if you want to generate a client in another language.
+
+---
+
+## ☕ Support NetMap
+
+NetMap is free and open source. If you find it useful and would like to support my work on it, you can [buy me a coffee](https://buymeacoffee.com/xoriin).
 
 ---
 
