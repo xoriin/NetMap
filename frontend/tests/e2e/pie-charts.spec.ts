@@ -43,6 +43,26 @@ const labelProblems = (chart: Locator) => chart.evaluate((el) => {
 });
 
 for (const theme of THEMES) {
+  test(`the Overview pie never runs into the columns or the panel edge in ${theme}`, async ({ page }) => {
+    const views: Record<string, unknown> = { "overview.health-ring": pie() };
+    await boot(page, { theme, list: statuses({ online: 46, offline: 50, unknown: 1 }), views });
+    for (const position of ["left", "right", "top", "bottom"]) {
+      views["overview.health-layout"] = pie({ type: "default", position });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto("/overview");
+      for (const width of [1440, 820, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await expect(slices(owner(page, "overview.health-ring"))).toHaveCount(3);
+        await expect.poll(() => page.locator(".overview-health-combo").evaluate((el) => {
+          const round = el.querySelector('[data-pair-slot="0"] svg')!.getBoundingClientRect(), columns = el.querySelector('[data-pair-slot="1"] svg')!.getBoundingClientRect(), box = el.getBoundingClientRect();
+          const apart = round.right <= columns.left + 1 || columns.right <= round.left + 1 || round.bottom <= columns.top + 1 || columns.bottom <= round.top + 1;
+          return { apart, inside: round.left >= box.left - 1 && round.right <= box.right + 1 && columns.right <= box.right + 1, columns: columns.width > 160, page: document.documentElement.scrollWidth <= innerWidth };
+        }), { message: `${position} at ${width}px` }).toEqual({ apart: true, inside: true, columns: true, page: true });
+        await expect.poll(() => labelProblems(owner(page, "overview.health-ring")), { message: `${position} at ${width}px` }).toEqual([]);
+      }
+    }
+  });
+
   test(`a pie on its own names every slice without covering any in ${theme}`, async ({ page }) => {
     const views = { "overview.health-ring": pie(), "overview.health-layout": pie({ type: "default", position: "top" }) };
     await boot(page, { theme, list: statuses({ online: 46, offline: 50, unknown: 1 }), views });
@@ -83,6 +103,20 @@ for (const theme of THEMES) {
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test("the Overview columns keep every status name beside a ring or a pie", async ({ page }) => {
+  const views: Record<string, unknown> = {};
+  await boot(page, { list: statuses({ online: 46, offline: 50, unknown: 1 }), views });
+  for (const view of [undefined, pie()]) {
+    if (view) views["overview.health-ring"] = view;
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto("/overview");
+      await expect(owner(page, "overview.health-ring").locator(view ? ".nm-pie" : ".nm-donut-ring")).toBeVisible();
+      for (const name of ["Online", "Offline", "Unknown"]) await expect(owner(page, "overview.health-status").locator("svg text").filter({ hasText: new RegExp(`^${name}$`) })).toBeVisible();
+    }
+  }
+});
 
 test("a total under a pie says what it counts", async ({ page }) => {
   await boot(page, { list: devices({ router: 3, switch: 2 }), views: { "overview.device-types": pie({ bars: true }) } });
