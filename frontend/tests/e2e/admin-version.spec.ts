@@ -56,6 +56,7 @@ async function versionMocks(page: Page, info: VersionInfo) {
   await setupTopologyMocks(page);
   await page.route("**/api/v1/admin/settings", route => route.fulfill({ json: settings }));
   await page.route("**/api/v1/syslog/status", route => route.fulfill({ json: syslogStatus }));
+  await page.route("**/api/v1/system/diagnostics", route => route.fulfill({ json: null }));
   await page.route("**/api/v1/exports/scheduled-backups", route => route.fulfill({ json: [] }));
   await page.route("**/api/v1/admin/notification-profiles", route => route.fulfill({ json: [] }));
   await page.route("**/api/v1/admin/status-page-default-css", route => route.fulfill({ json: { css: null } }));
