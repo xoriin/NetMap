@@ -381,7 +381,7 @@ test("the log title, Live and Pause share one row on a phone", async ({ page }) 
   await openLogs(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const middle = async (selector: string) => { const b = (await page.locator(selector).boundingBox())!; return b.y + b.height / 2; };
-  await expect.poll(async () => Math.abs(await middle(".admin-logs-panel h2") - await middle(".logs-header-actions .nm-btn"))).toBeLessThanOrEqual(2);
+  await expect.poll(async () => Math.abs(await middle(".admin-logs-panel h2") - await middle(".logs-header-actions button"))).toBeLessThanOrEqual(2);
 });
 
 test("a failed log refresh clears once refreshing works again", async ({ page }) => {

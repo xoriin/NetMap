@@ -234,6 +234,7 @@ export function DashboardView({
           onOpenWhatsNew={onOpenWhatsNew}
           versionInfo={versionInfo}
           user={user}
+          onNavigate={onNavigate}
         />
       )}
       {currentRoute === "/profile" && accessToken && (

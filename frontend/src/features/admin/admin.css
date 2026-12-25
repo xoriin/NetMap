@@ -1247,6 +1247,7 @@ body.theme-dark .admin-layout .admin-task-panel--nested > .admin-task-title {
 }
 
 @media (max-width: 760px) {
+  .logs-header-actions .logs-security-link { display: none; }
   .logs-toolbar.nm-toolbar { flex-wrap: wrap; padding: 12px; }
   .logs-toolbar .nm-phone-filters-btn { order: -1; margin-left: 0; }
   .logs-toolbar .nm-search--toolbar { min-width: 0; order: -1; }

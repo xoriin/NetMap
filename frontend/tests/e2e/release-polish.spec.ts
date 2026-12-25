@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockDevice, setupCoreMocks, setupTopologyMocks } from "./helpers/api-mocks";
+import { mockDevice, mockUser, setupCoreMocks, setupTopologyMocks } from "./helpers/api-mocks";
 
 async function theme(page: Page, name: "light" | "slate" | "zinc") {
   await page.addInitScript((value) => {
@@ -58,3 +58,27 @@ for (const name of ["light", "slate", "zinc"] as const) {
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+const logs = { entries: [], order: "desc", count: 0, has_more: false, next_since_id: 0, next_before_id: null, oldest_id: null, latest_id: null, capacity: 5000, dropped: 0, wrapped: false, gap: false, sources: ["syslog"], loggers: [], levels: ["INFO"] };
+
+async function openLogs(page: Page, user?: object) {
+  await setupCoreMocks(page);
+  await setupTopologyMocks(page);
+  await page.route("**/api/v1/auth/users", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/tools/logs**", (route) => route.fulfill({ json: logs }));
+  if (user) await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: user }));
+  await page.goto("/admin#logs");
+  await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
+}
+
+test("Logs points to Security for firewall events", async ({ page }) => {
+  await page.route("**/api/v1/syslog/**", (route) => route.fulfill({ json: [] }));
+  await openLogs(page);
+  await page.locator(".admin-logs-panel").getByRole("link", { name: "Firewall events" }).click();
+  await expect(page).toHaveURL(/\/security$/);
+});
+
+test("Logs does not point to Security without access to it", async ({ page }) => {
+  await openLogs(page, { ...mockUser, role: "Viewer", permissions: ["diagnostics_view"] });
+  await expect(page.getByRole("link", { name: "Firewall events" })).toHaveCount(0);
+});

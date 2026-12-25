@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { ChevronRight, CircleX, Clock3, OctagonAlert, Pause, Play, ScrollText, Search, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { TableSkeleton } from "../../../components/Skeleton";
+import { IconArrowRight } from "@tabler/icons-react";
+import { SpaLink } from "../../../components/SpaLink";
 import { ToolbarPopover } from "../../../components/ToolbarMenu";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { ApiError, api, type AppLogEntry, type AppLogLevel, type AppLogPage, type AppLogQuery } from "../../../api/client";
@@ -86,7 +88,7 @@ function formError(err: unknown): string {
   return "Unable to load logs.";
 }
 
-export function LogsTab({ accessToken }: { accessToken: string }) {
+export function LogsTab({ accessToken, onOpenSecurity }: { accessToken: string; onOpenSecurity?: () => void }) {
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [entries, setEntries] = useState<AppLogEntry[]>([]);
   const [sources, setSources] = useState<string[]>([]);
@@ -284,6 +286,11 @@ export function LogsTab({ accessToken }: { accessToken: string }) {
       <div className="nm-app-panel-header">
         <h2 className="admin-section-title"><ScrollText size={16} />Logs</h2>
         <span className="logs-header-actions">
+          {onOpenSecurity && (
+            <SpaLink href="/security" className="nm-btn nm-btn--sm nm-btn--ghost logs-security-link" title="Events your firewall sends to NetMap are in Security" onNavigate={onOpenSecurity}>
+              Firewall events <IconArrowRight size={12} />
+            </SpaLink>
+          )}
           <span className={`nm-pill nm-pill--${live ? "online" : "neutral"}`}>{live ? "Live" : "Paused"}</span>
           <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" onClick={() => setLive((current) => !current)}>
             {live ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}

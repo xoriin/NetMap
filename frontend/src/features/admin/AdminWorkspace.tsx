@@ -27,6 +27,7 @@ import {
   readAdminTabFromLocation,
   type AdminTabId,
 } from "./adminNavigation";
+import { type AppRoute } from "../../routes";
 import { userHasPermission } from "../../utils/permissions";
 
 export function AdminWorkspace({
@@ -36,6 +37,7 @@ export function AdminWorkspace({
   onOpenWhatsNew,
   versionInfo,
   user,
+  onNavigate,
 }: {
   accessToken: string;
   graph: TopologyGraph;
@@ -43,6 +45,7 @@ export function AdminWorkspace({
   onOpenWhatsNew: () => void;
   versionInfo: VersionInfo | null;
   user: User;
+  onNavigate: (route: AppRoute) => void;
 }) {
   const allowedTabs = useMemo(() => availableAdminTabs(user), [user]);
   const [activeTab, setActiveTab] = useState<AdminTabId>(() => {
@@ -131,7 +134,7 @@ export function AdminWorkspace({
             showSensitivePanels={user.role === "SuperAdmin"}
           />
         )}
-        {activeTab === "logs" && <LogsTab accessToken={accessToken} />}
+        {activeTab === "logs" && <LogsTab accessToken={accessToken} onOpenSecurity={userHasPermission(user, "security_view") ? () => onNavigate("/security") : undefined} />}
         {activeTab === "notifications" && (
           <NotificationsTab accessToken={accessToken} onError={setError} onSuccess={showSuccess} canManageBranding={user.role === "SuperAdmin"} />
         )}
