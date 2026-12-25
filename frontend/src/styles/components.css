@@ -2257,11 +2257,30 @@ body.theme-dark .nm-pick-filter input {
 .nm-chart-composition { container-type: inline-size; }
 .nm-chart-element { width: 100%; min-width: 0; }
 .nm-chart-element--round { display: grid; justify-items: center; }
-.nm-personal-ring-layout--pie { --nm-round-size: 180px; }
-.nm-personal-ring.nm-personal-pie { width: 180px; height: 180px; }
-.nm-personal-pie-label { pointer-events: none; }
-.nm-personal-pie-label rect { fill: var(--nm-surface); }
-.nm-personal-pie-label text { fill: var(--nm-text); font-size: 6.5px; font-weight: 600; }
+.nm-personal-ring-layout--pie { --nm-round-size: 152px; }
+
+/* PieChart (components/PieChart.tsx): labels sit beside the pie, never on a box over a slice. */
+.nm-pie { width: 100%; min-width: 0; }
+.nm-pie > svg { display: block; margin-inline: auto; overflow: visible; }
+.nm-pie-slice { stroke: var(--nm-chart-gap); stroke-width: 2; stroke-linejoin: round; cursor: pointer; outline: none; }
+.nm-pie-slice--whole { stroke: none; }
+.nm-pie.has-active .nm-pie-slice:not(.is-active) { opacity: .55; }
+.nm-pie-target { fill: transparent; cursor: pointer; }
+.nm-pie-focus { fill: none; stroke: var(--nm-text); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.nm-pie-share { fill: var(--nm-on-deep); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.nm-pie-share--dark { fill: var(--nm-on-bright); }
+.nm-pie-leader { fill: none; stroke: var(--nm-border-strong); stroke-width: 1; pointer-events: none; }
+.nm-pie-name { fill: var(--nm-chart-label); font-size: 12px; }
+.nm-pie-value { fill: var(--nm-text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nm-pie-empty { fill: none; stroke: var(--nm-border); stroke-width: 10; }
+.nm-pie-total { margin: var(--nm-space-1) 0 0; color: var(--nm-text-muted); font-size: var(--nm-text-sm); text-align: center; }
+.nm-pie > .nm-chart-legend { margin-top: var(--nm-space-3); }
+.nm-pie--key { display: grid; grid-template-columns: 152px minmax(0, 1fr); align-items: center; gap: var(--nm-space-5); }
+.nm-pie--key > .nm-chart-legend { margin-top: 0; }
+:is(.nm-chart-legend, .nm-bar-list) li.is-active { border-radius: 4px; background: var(--nm-row-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .nm-pie-slice { transition: opacity .15s ease; }
+}
 .nm-personal-ring { position: relative; flex: 0 0 116px; width: 116px; height: 116px; }
 .nm-personal-ring svg { width: 100%; height: 100%; overflow: visible; }
 .nm-personal-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
@@ -2291,9 +2310,7 @@ body.theme-dark .nm-pick-filter input {
   .nm-chart-display-options { grid-template-columns: minmax(0, 1fr); }
   .nm-chart-settings-footer > span { width: 100%; margin: 0; order: 3; }
   .nm-chart-settings-footer > :first-child { margin-right: auto; }
-  .nm-personal-ring-layout--pie { --nm-round-size: 160px; }
-  .nm-personal-ring.nm-personal-pie { width: 160px; height: 160px; }
-  .nm-personal-ring:not(.nm-personal-pie) { width: 100px; height: 100px; flex-basis: 100px; }
+  .nm-personal-ring { width: 100px; height: 100px; flex-basis: 100px; }
   .nm-personal-ring-layout > .nm-chart-pair-visual { width: var(--nm-round-size, 100px); }
   .nm-chart-pair.nm-personal-ring-layout[data-legend-position="right"] { grid-template-columns: var(--nm-round-size, 100px) minmax(0, 1fr); }
   .nm-chart-pair.nm-personal-ring-layout[data-legend-position="left"] { grid-template-columns: minmax(0, 1fr) var(--nm-round-size, 100px); }

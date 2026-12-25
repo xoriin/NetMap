@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import "./theme-preview.css";
 import { ColumnChart, DonutChart, SparkBars, StackBar } from "../../components/Charts";
+import { PieChart } from "../../components/PieChart";
 import { useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 const DEFAULT_TABLE_COL_WIDTHS = [190, 260, 130, 130, 120, 100];
@@ -644,7 +645,7 @@ export function ThemePreviewWorkspace() {
       <section className="theme-lab-review-section">
         <div className="theme-lab-section-heading">
           <div><span className="theme-lab-step">20</span><h3>Charts</h3></div>
-          <p>Shared chart components: a multi-segment ring, a stacked column chart, a part-of-whole bar and row sparklines. Colours come from the dashboard tokens; hover or focus a mark for its value. Personal chart options expose direct relative-position buttons. Bars include their own labels, so they suppress duplicate legends. Ring and Number readouts follow the selected category and Values format. Ring breakdowns start with independently toggleable labelled bars, retaining the native centre readout; plain legends fill the available panel width with values aligned at the far edge; bar-only panels use a compact top inset while retaining standard track height and row spacing. All column charts show non-zero totals by default on subtle rectangular backgrounds with small rounded corners; dark readouts use a lighter fill. Light chart bars have restrained shadows, and Admin visual headers share the standard dark blue header band. Show values can hide the readouts.</p>
+          <p>Shared chart components: a multi-segment ring, a pie that names its slices beside it (or prints only shares when bars or a legend already name them), a stacked column chart, a part-of-whole bar and row sparklines. Colours come from the dashboard tokens; hover or focus a mark for its value. Personal chart options expose direct relative-position buttons. Bars include their own labels, so they suppress duplicate legends. Ring and Number readouts follow the selected category and Values format. Ring breakdowns start with independently toggleable labelled bars, retaining the native centre readout; plain legends fill the available panel width with values aligned at the far edge; bar-only panels use a compact top inset while retaining standard track height and row spacing. All column charts show non-zero totals by default on subtle rectangular backgrounds with small rounded corners; dark readouts use a lighter fill. Light chart bars have restrained shadows, and Admin visual headers share the standard dark blue header band. Show values can hide the readouts.</p>
         </div>
         <div className="theme-lab-panel theme-lab-panel--shadow">
           <PreviewHeader icon={Server} title="Chart Components" />
@@ -652,6 +653,8 @@ export function ThemePreviewWorkspace() {
             <DonutChart label="Example storage" unit=" MB" centre="264" sub="MB" items={[{ label: "Firewall database", value: 212.6, color: "--dash-blue" }, { label: "Main database", value: 48.2, color: "--dash-amber" }, { label: "Write-ahead log", value: 3.1, color: "--dash-purple" }]} />
             <ColumnChart label="Example deliveries per day" height={140} series={[{ key: "sent", label: "Sent", color: "--dash-green" }, { key: "failed", label: "Failed", color: "--dash-red" }]} rows={[12, 9, 14, 11, 18, 7, 6].map((sent, i) => ({ label: `Day ${i + 1}`, sent, failed: i === 2 ? 1 : 0 }))} />
             <StackBar label="Example intake" items={[{ label: "Stored", value: 17960, color: "--dash-green" }, { label: "Dropped unparsed", value: 380, color: "--dash-amber" }, { label: "Denied senders", value: 80, color: "--dash-red" }]} />
+            <PieChart label="Example pie with callouts" noun="devices" items={[{ label: "Online", value: 46, color: "var(--dash-green)" }, { label: "Offline", value: 50, color: "var(--dash-red)" }, { label: "Unknown", value: 1, color: "var(--dash-muted)" }]} />
+            <PieChart label="Example pie beside bars" noun="devices" listed items={[{ label: "Online", value: 46, color: "var(--dash-green)" }, { label: "Offline", value: 50, color: "var(--dash-red)" }, { label: "Unknown", value: 1, color: "var(--dash-muted)" }]} />
             <SparkBars label="Example sends per day" values={[5, 4, 6, 5, 8, 3, 2, 6, 7, 10, 7, 4, 9, 6]} />
             <InsightPanel hero title="Personal Chart Views" icon={<Server size={18} />}><DonutChart viewId="preview.personal-chart" label="Personal chart example" centre="42" sub="Services" items={[{ label: "Healthy", value: 34, color: "--dash-green" }, { label: "Degraded", value: 3, color: "--dash-amber" }, { label: "Unavailable", value: 1, color: "--dash-red" }, { label: "Maintenance", value: 2, color: "--dash-blue" }, { label: "No data", value: 2, color: "--nm-text-faint" }]} /></InsightPanel>
           </div>

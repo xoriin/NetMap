@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AreaChart, BarList, ChartLegend, ChartValueLabel, ChartTooltip, useTip, paint, smoothPath } from './ChartPrimitives';
+import { PieChart } from './PieChart';
+import { groupSmallSlices, tintRepeats } from '../utils/pieGeometry';
 import type { ChartData } from './PersonalChart';
 import { chartLegendPosition, composeChartView, type ChartViewOptions } from '../utils/chartViews';
 
@@ -12,6 +14,7 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
   const visualHost = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const { tip, show, hide } = useTip();
+  const [activeSlice, setActiveSlice] = useState<string | null>(null);
   useLayoutEffect(() => {
     const measured = visualHost.current ?? host.current;
     if (!measured) return;
@@ -37,12 +40,15 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
   const pct = (v: number) => total ? v / total * 100 : 0;
   const display = (v: number) => parts && options.values === 'percent' ? `${fmt(pct(v))}%` : `${fmt(v)}${unit}${parts && options.values === 'both' ? ` · ${fmt(pct(v))}%` : ''}`;
   const colour = (row: typeof rows[number], si = 0) => data.series.length === 1 ? row.color ?? data.series[si].color : data.series[si].color;
+  const pie = parts && options.type === 'pie' && options.chart;
   const items = rows.map(d => ({ label: d.label, value: totalOf(d), color: colour(d) }));
+  const pieItems = pie ? tintRepeats(groupSmallSlices(items.map(item => ({ ...item, color: paint(item.color) })))) : [];
+  const sliceOf = (name: string) => pieItems.find(item => item.label === name || item.parts?.some(part => part.label === name));
   const category = rows.find(row => row.label === options.category);
   const categoryValue = category ? totalOf(category) : total;
   const categoryLabel = category?.label ?? (data.noun ? `Total ${data.noun}` : 'Total');
   const readout = (value: number, caption: string) => <><strong>{parts && options.values === 'percent' ? `${fmt(pct(value))}%` : `${fmt(value)}${unit}`}</strong>{parts && options.values === 'both' && <small>{fmt(pct(value))}%</small>}<span title={caption}>{caption}</span></>;
-  const partLegend = options.legend && <ChartLegend items={items} unit={unit} show={parts ? options.values : 'value'} hideValues={!options.labels} />;
+  const partLegend = options.legend && <ChartLegend items={pie ? pieItems : items} unit={unit} show={parts ? options.values : 'value'} hideValues={!options.labels} activeLabel={activeSlice} />;
   const seriesLegend = options.legend && <ChartLegend items={data.series.map(s => ({ label: s.label, value: 0, color: s.color }))} hideValues />;
   const paired = (visual: ReactNode, companion: ReactNode, position: string, kind: 'bars' | 'legend', round = false) => {
     if (!visual) return companion;
@@ -54,41 +60,29 @@ export function PersonalChartRenderer({ data, options: requested, label }: { dat
   };
   const onEnter = (el: Element, row: typeof rows[number]) => show(el, row.label, data.series.map((s, si) => ({ color: colour(row, si), label: s.label, value: display(number(row[s.key])) })));
   const markEvents = (row: typeof rows[number]) => ({
-    tabIndex: 0, role: data.onSelect ? 'button' as const : undefined,
+    tabIndex: 0, role: data.onSelect ? 'button' as const : options.type === 'ring' ? 'img' as const : undefined,
     'aria-label': `${row.label}: ${data.series.map(s => `${s.label} ${display(number(row[s.key]))}`).join(', ')}`,
     onPointerEnter: (e: { currentTarget: Element }) => onEnter(e.currentTarget, row), onFocus: (e: { currentTarget: Element }) => onEnter(e.currentTarget, row),
     onPointerLeave: hide, onBlur: hide,
     onClick: (e: { currentTarget: Element }) => { if (data.onSelect) { hide(); data.onSelect(row.label); } else onEnter(e.currentTarget, row); },
     onKeyDown: (e: { key: string; preventDefault: () => void }) => { if (data.onSelect && ['Enter', ' '].includes(e.key)) { e.preventDefault(); hide(); data.onSelect(row.label); } },
   });
-  const bars = <BarList label={label} max={data.maximum} showValues={options.labels} unit={unit} formatValue={parts && options.values !== 'value' ? display : undefined} onSelect={data.onSelect ? value => data.onSelect?.(rows.find(row => data.series.some(s => `${row.label} · ${s.label}` === value))?.label ?? value) : undefined} items={rows.flatMap(row => data.series.map((s, si) => ({ label: data.series.length > 1 ? `${row.label} · ${s.label}` : row.label, value: number(row[s.key]), color: colour(row, si), hint: s.label })))} />;
+  const bars = <BarList label={label} activeLabels={activeSlice ? sliceOf(activeSlice)?.parts?.map(part => part.label) ?? [activeSlice] : undefined} max={data.maximum} showValues={options.labels} unit={unit} formatValue={parts && options.values !== 'value' ? display : undefined} onSelect={data.onSelect ? value => data.onSelect?.(rows.find(row => data.series.some(s => `${row.label} · ${s.label}` === value))?.label ?? value) : undefined} items={rows.flatMap(row => data.series.map((s, si) => ({ label: data.series.length > 1 ? `${row.label} · ${s.label}` : row.label, value: number(row[s.key]), color: pie ? sliceOf(row.label)?.color : colour(row, si), hint: s.label })))} />;
   let content: ReactNode;
   if (!rows.length || !data.series.length) content = <p className="tool-note nm-chart-empty">No data to display.</p>;
-  else if (parts && total <= 0 && ['ring', 'pie', 'stacked', 'treemap', 'gauge'].includes(options.type)) content = <p className="tool-note nm-chart-empty">No data to display.</p>;
+  else if (pie) content = <PieChart items={pieItems} label={label} noun={data.noun} unit={unit} values={options.values} showValues={options.labels} listed={options.bars || options.legend} onActive={setActiveSlice} onSelect={data.onSelect} />;
+  else if (parts && total <= 0 && ['ring', 'stacked', 'treemap', 'gauge'].includes(options.type)) content = <p className="tool-note nm-chart-empty">No data to display.</p>;
   else if (data.zoomable && ['area', 'line'].includes(options.type)) content = <AreaChart label={label} rows={rows.map(row => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as { label: string } & Record<string, number | string>)} series={data.series} unit={unit} zoomable reference={data.reference} filled={options.type === 'area'} height={220} />;
-  else if ((options.type === 'ring' || options.type === 'pie') && total > 0) {
+  else if (options.type === 'ring' && total > 0) {
     const radius = 40, circumference = 2 * Math.PI * radius;
     let offset = 0;
     const segments = rows.filter(d => totalOf(d) > 0);
-    let angle = -Math.PI / 2;
-    const pieLabels: { label: string; value: number; x: number; y: number }[] = [];
-    const visual = <div className={`nm-personal-ring${options.type === 'pie' ? ' nm-personal-pie' : ''}`}><svg viewBox="0 0 100 100" role="img" aria-label={label}>
+    content = <div className="nm-personal-ring"><svg viewBox="0 0 100 100" role="group" aria-label={`${label}: ${rows.map(row => `${row.label} ${fmt(totalOf(row))}${unit}`).join(', ')}`}>
       {segments.map(row => {
-        const value = totalOf(row), arc = value / total * 2 * Math.PI;
-        if (options.type === 'pie') {
-          const start = angle; angle += arc;
-          if (options.labels && value / total >= .14) {
-            const mid = start + arc / 2;
-            pieLabels.push({ label: row.label, value, x: segments.length === 1 ? 50 : 50 + 28 * Math.cos(mid), y: segments.length === 1 ? 50 : 50 + 28 * Math.sin(mid) });
-          }
-          return segments.length === 1 ? <circle key={row.label} cx={50} cy={50} r={46} fill={paint(colour(row))} {...markEvents(row)} /> : <path key={row.label} d={`M50,50 L${50 + 46 * Math.cos(start)},${50 + 46 * Math.sin(start)} A46,46 0 ${arc > Math.PI ? 1 : 0},1 ${50 + 46 * Math.cos(angle)},${50 + 46 * Math.sin(angle)} Z`} fill={paint(colour(row))} {...markEvents(row)} />;
-        }
-        const length = value / total * circumference, start = offset; offset += length;
+        const length = totalOf(row) / total * circumference, start = offset; offset += length;
         return <circle key={row.label} cx={50} cy={50} r={radius} fill="none" stroke={paint(colour(row))} strokeWidth={10} strokeDasharray={`${Math.max(.5, length - (segments.length > 1 ? 1.5 : 0))} ${circumference}`} strokeDashoffset={-start} transform="rotate(-90 50 50)" {...markEvents(row)} />;
       })}
-      {pieLabels.map(item => <g key={item.label} className="nm-personal-pie-label" transform={`translate(${item.x} ${item.y})`} aria-hidden="true"><rect x={-19} y={-10} width={38} height={20} rx={3} /><text textAnchor="middle"><tspan x={0} y={-1}>{item.label.length > 9 ? `${item.label.slice(0, 8)}…` : item.label}</tspan><tspan x={0} y={7}>{display(item.value).length > 11 ? `${new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(item.value)}${unit}${options.values === 'both' ? ` · ${Math.round(pct(item.value))}%` : ''}` : display(item.value)}</tspan></text></g>)}
-    </svg>{options.type === 'ring' && options.labels && <div className="nm-personal-ring-centre">{readout(categoryValue, categoryLabel)}</div>}</div>;
-    content = visual;
+    </svg>{options.labels && <div className="nm-personal-ring-centre">{readout(categoryValue, categoryLabel)}</div>}</div>;
   } else if (options.type === 'bars') {
     content = bars;
   } else if (options.type === 'stacked') {

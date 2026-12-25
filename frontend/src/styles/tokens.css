@@ -54,6 +54,9 @@
   --nm-chart-bar-shadow-box: 0 1px 2px color-mix(in srgb, var(--nm-text) 18%, transparent);
   --nm-health-track-bg: var(--nm-track-bg);
   --nm-chart-label: var(--nm-text-muted);
+  /* Surface colour drawn between touching slices; repeated slice colours are tinted towards it. */
+  --nm-chart-gap: var(--nm-panel-body-bg);
+  --nm-on-bright: #020617;
   --nm-favourite: #e8b840;
   --nm-input-surface: #fefefe;
   --nm-textarea-surface: var(--nm-input-surface);

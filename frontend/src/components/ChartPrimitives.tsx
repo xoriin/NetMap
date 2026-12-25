@@ -12,7 +12,7 @@ export const paint = (color?: ChartPaint) => (color?.startsWith("--") ? `var(${c
 const fmt = (n: number) => n.toLocaleString();
 
 /** Measure an element's width now and whenever it later resizes, so charts do not wait on a late ResizeObserver. */
-function useHostWidth(host: { current: HTMLElement | null }) {
+export function useHostWidth(host: { current: HTMLElement | null }) {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = host.current;
@@ -66,15 +66,15 @@ export function useTip() {
 
 export type LegendShow = "value" | "percent" | "both";
 
-export function ChartLegend({ items, unit = "", show = "value", bars = false, hideValues = false }: { items: ChartItem[]; unit?: string; show?: LegendShow; bars?: boolean; hideValues?: boolean }) {
+export function ChartLegend({ items, unit = "", show = "value", bars = false, hideValues = false, activeLabel }: { items: ChartItem[]; unit?: string; show?: LegendShow; bars?: boolean; hideValues?: boolean; activeLabel?: string | null }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const pct = (value: number) => `${total ? Math.round((value / total) * 100) : 0}%`;
   return (
     <ul className={`nm-chart-legend${bars ? " nm-chart-legend--bars" : ""}${show === "both" ? " nm-chart-legend--both" : ""}`}>
       {items.map((item, index) => (
-        <li key={item.label}>
+        <li key={item.label} className={item.label === activeLabel ? "is-active" : undefined}>
           <span className="nm-chart-swatch" style={{ background: paint(item.color) }} aria-hidden="true" />
-          <span className="nm-chart-legend-label">{item.label}</span>
+          <span className="nm-chart-legend-label" title={item.label}>{item.label}</span>
           {bars && (
             <span className="nm-chart-legend-track" aria-hidden="true">
               <i style={{ width: `${total ? Math.sqrt(item.value / total) * 100 : 0}%`, background: paint(item.color), "--nm-chart-i": index } as CSSProperties} />
@@ -109,7 +109,7 @@ export function DonutChart({ items, centre, sub, unit = "", label, legend = true
   return (
     <div className={`nm-donut-chart${legendPosition === "below" ? " nm-donut-chart--below" : ""}`}>
       <div className="dash-donut-wrap nm-usage-ring nm-donut-ring">
-        <svg className="dash-donut-svg" viewBox="0 0 100 100" role="img" aria-label={`${label}: ${items.map((i) => `${i.label} ${fmt(i.value)}${unit}`).join(", ")}`}>
+        <svg className="dash-donut-svg" viewBox="0 0 100 100" role="group" aria-label={`${label}: ${items.map((i) => `${i.label} ${fmt(i.value)}${unit}`).join(", ")}`}>
           <circle className="nm-usage-ring-track" cx="50" cy="50" r={r} fill="none" strokeWidth="10" />
           {total > 0 && visible.map((item, index) => {
             const len = (item.value / total) * circ;
@@ -126,6 +126,7 @@ export function DonutChart({ items, centre, sub, unit = "", label, legend = true
                 strokeDasharray={`${Math.max(len - gap, 0.5)} ${circ}`}
                 strokeDashoffset={dashOffset}
                 tabIndex={0}
+                role="img"
                 aria-label={`${item.label} ${fmt(item.value)}${unit}`}
                 style={{ stroke: paint(item.color), "--nm-chart-i": index } as CSSProperties}
                 onPointerEnter={onEnter} onFocus={onEnter} onPointerLeave={hide} onBlur={hide}
@@ -484,7 +485,7 @@ export function CountUp({ value, decimals = 0, prefix = "", suffix = "" }: { val
 export type BarItem = { label: string; value: number; color?: ChartPaint; hint?: string };
 
 /** Horizontal bars with a label and count per row; colours are tokens or runtime entity colours. */
-export function BarList({ items, label, max, unit = "", empty = "Nothing to show yet.", showValues = true, formatValue, onSelect }: {
+export function BarList({ items, label, max, unit = "", empty = "Nothing to show yet.", showValues = true, formatValue, onSelect, activeLabels }: {
   items: BarItem[];
   label: string;
   max?: number;
@@ -493,6 +494,7 @@ export function BarList({ items, label, max, unit = "", empty = "Nothing to show
   showValues?: boolean;
   formatValue?: (value: number) => string;
   onSelect?: (label: string) => void;
+  activeLabels?: readonly string[];
 }) {
   const { tip, show, hide } = useTip();
   if (items.length === 0) return <p className="tool-note nm-chart-empty">{empty}</p>;
@@ -503,7 +505,7 @@ export function BarList({ items, label, max, unit = "", empty = "Nothing to show
         const value = formatValue ? formatValue(item.value) : `${item.value.toLocaleString()}${unit}`;
         const onEnter = (event: { currentTarget: Element }) => show(event.currentTarget, item.label, [{ color: item.color ?? "--dash-blue", label: item.hint ?? label, value }]);
         return (
-          <li key={item.label} tabIndex={0} role={onSelect ? "button" : undefined} aria-label={`${item.label}: ${value}`} onPointerEnter={onEnter} onFocus={onEnter} onPointerLeave={hide} onBlur={hide} onClick={onSelect ? () => { hide(); onSelect(item.label); } : onEnter} onKeyDown={event => { if (onSelect && ["Enter", " "].includes(event.key)) { event.preventDefault(); hide(); onSelect(item.label); } }}>
+          <li key={item.label} className={activeLabels?.includes(item.label) ? "is-active" : undefined} tabIndex={0} role={onSelect ? "button" : undefined} aria-label={`${item.label}: ${value}`} onPointerEnter={onEnter} onFocus={onEnter} onPointerLeave={hide} onBlur={hide} onClick={onSelect ? () => { hide(); onSelect(item.label); } : onEnter} onKeyDown={event => { if (onSelect && ["Enter", " "].includes(event.key)) { event.preventDefault(); hide(); onSelect(item.label); } }}>
             <span className="nm-bar-list-label">{item.label}</span>
             <span className="nm-bar-list-track"><i style={{ width: `${Math.min(100, (item.value / top) * 100)}%`, background: paint(item.color), "--nm-chart-i": index } as CSSProperties} /></span>
             <strong>{showValues ? value : null}</strong>

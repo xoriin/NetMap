@@ -510,7 +510,7 @@ export function OverviewWorkspace({
 
       <div className="nm-pair">
         <InsightPanel hero title="Device Types" icon={<IconChartBar size={20} />} className="nm-motion-item" actions={<span className="dash-panel-meta">{typeBreakdown.length} types</span>}>
-          <BarList viewId="overview.device-types" label="Devices per device type" empty="Assign device types in inventory to see a breakdown here."
+          <BarList viewId="overview.device-types" viewNoun="devices" label="Devices per device type" empty="Assign device types in inventory to see a breakdown here."
             items={typeBreakdown.map(([type, count]) => ({ label: deviceTypeOptions.find((option) => option.value === type)?.label || formatDeviceTypeLabel(type), value: count, color: deviceTypeColors.get(type) ?? resolveEntityColor(null, type) }))} />
           {vendorBreakdown.length > 0 && (
             <>

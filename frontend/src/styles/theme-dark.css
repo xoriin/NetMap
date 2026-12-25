@@ -55,6 +55,7 @@ html:has(body.theme-dark) {
   --nm-chart-bar-shadow-box: none;
   --nm-health-track-bg: #30415a;
   --nm-chart-label: #fefefe;
+  --nm-chart-gap: var(--nm-module-body-bg);
   --nm-input-surface: #121624;
   --nm-textarea-surface: #0a0e1f;
   --nm-favourite: #e8b840;
