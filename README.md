@@ -16,8 +16,10 @@
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-091420"></a>
     <a href="https://docs.netmap.dev"><img alt="Docs" src="https://img.shields.io/badge/docs-view-1d9ab0?logo=readthedocs&amp;logoColor=white"></a>
   </div>
-  <br>
-  <a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="45"></a>
+  <div>
+    <br>
+    <a href="https://buymeacoffee.com/xoriin"><img alt="Support the project on Buy Me a Coffee" src="frontend/public/readme/support-button.png" height="45"></a>
+  </div>
 </div>
 
 ---
