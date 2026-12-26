@@ -17,7 +17,7 @@ import { AlertDeliveryModal, deliverySummary } from "../AlertDeliveryModal";
 import { legacyChannelLabels, notificationTargetLabel, notificationProfileMethodLabel } from "../notificationProfiles";
 
 const INCIDENT_DEFAULT_EVENTS: AlertRuleEventType[] = ["device_offline", "device_unexpected_state", "service_down", "monitor_down"];
-const INCIDENT_NEVER_EVENTS: AlertRuleEventType[] = ["device_online", "any_status_change", "device_expected_state_restored"];
+const INCIDENT_NEVER_EVENTS: AlertRuleEventType[] = ["device_online", "any_status_change", "device_expected_state_restored", "device_lookup_failed", "device_lookup_restored"];
 
 const TRIGGER_NAMES: Record<AlertRuleEventType, string> = {
   device_offline: "Goes offline",
@@ -29,6 +29,8 @@ const TRIGGER_NAMES: Record<AlertRuleEventType, string> = {
   rtt_above: "RTT above threshold",
   device_flapping: "Flapping",
   ping_loss_above: "Ping loss",
+  device_lookup_failed: "Hostname lookup fails",
+  device_lookup_restored: "Hostname lookup works again",
   service_down: "Service down",
   service_slow: "Service slow",
   monitor_down: "Endpoint down",
@@ -37,8 +39,8 @@ const TRIGGER_NAMES: Record<AlertRuleEventType, string> = {
 };
 
 function triggerTone(event: AlertRuleEventType): EventTone {
-  if (event === "device_online" || event === "device_expected_state_restored") return "online";
-  if (event.endsWith("_slow") || event === "rtt_above" || event === "ping_loss_above" || event === "monitor_certificate_expiry" || event === "device_warning" || event === "device_flapping") return "warning";
+  if (event === "device_online" || event === "device_expected_state_restored" || event === "device_lookup_restored") return "online";
+  if (event.endsWith("_slow") || event === "rtt_above" || event === "ping_loss_above" || event === "monitor_certificate_expiry" || event === "device_warning" || event === "device_flapping" || event === "device_lookup_failed") return "warning";
   return "offline";
 }
 
@@ -227,6 +229,8 @@ export function AlertsTab({
                 <option value="rtt_above">Response time above threshold</option>
                 <option value="device_flapping">Device is flapping (repeated status changes)</option>
                 <option value="ping_loss_above">Ping loss above threshold</option>
+                <option value="device_lookup_failed">Hostname lookup fails for a device</option>
+                <option value="device_lookup_restored">Hostname lookup works again for a device</option>
                 <option value="service_down">Service check goes down</option>
                 <option value="service_slow">Service check response time above threshold</option>
                 <option value="monitor_down">HTTP/HTTPS endpoint goes down</option>
@@ -381,6 +385,8 @@ export function AlertsTab({
                   rtt_above: rule.threshold_ms ? `RTT above ${rule.threshold_ms} ms` : "RTT above threshold",
                   device_flapping: "Flapping",
                   ping_loss_above: rule.loss_pct_threshold ? `Ping loss above ${rule.loss_pct_threshold}%` : "Ping loss above threshold",
+                  device_lookup_failed: "Hostname lookup fails",
+                  device_lookup_restored: "Hostname lookup works again",
                   service_down: "Service check down",
                   service_slow: rule.threshold_ms ? `Service response above ${rule.threshold_ms} ms` : "Service response above threshold",
                   monitor_down: "Endpoint down",

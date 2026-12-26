@@ -1116,6 +1116,7 @@ export function ExternalIpPanel({
 
       {deviceSeed && deviceMetadataQuery.data && (
         <DeviceForm
+          accessToken={accessToken}
           busy={deviceBusy}
           title={createdDevice ? "Device created — link external IP" : "Add device"}
           submitLabel={createdDevice ? "Retry link" : undefined}

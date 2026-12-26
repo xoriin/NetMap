@@ -127,8 +127,8 @@ test.describe("Reserved IP allocation", () => {
     await page.goto("/inventory");
     await page.getByRole("button", { name: "Add device" }).click();
     const deviceDialog = page.getByRole("dialog", { name: "Add device" });
-    await deviceDialog.getByLabel("Hostname").fill("printer");
-    await deviceDialog.getByLabel("IP address").fill("192.168.1.50");
+    await deviceDialog.getByLabel("Hostname", { exact: true }).fill("printer");
+    await deviceDialog.getByLabel("IP address", { exact: true }).fill("192.168.1.50");
     await deviceDialog.getByRole("button", { name: "Add device" }).click();
 
     const confirmDialog = page.getByRole("dialog", { name: "Use reserved IP address?" });

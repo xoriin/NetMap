@@ -1,4 +1,6 @@
 import { useToast } from "../../components/Toast";
+import { monitoredDeviceName, monitoredHostname } from "../../utils/monitorTarget";
+import { LookupWarning, MonitorAddress } from "./HostnameStatus";
 import { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback, useContext, type DragEvent, type FormEvent } from "react";
 import { useSortableData } from "../../hooks/useSortableData";
 import { Search, Star, ChevronUp, ChevronDown, Activity, Gauge, HeartPulse, ShieldAlert, Timer, TrendingDown, Network, GripVertical, Pencil, Plug, SlidersHorizontal, X } from "lucide-react";
@@ -505,8 +507,8 @@ export function MonitoringWorkspace({
 
   const portPickerDevices = useMemo(
     () => [...devices].sort((a, b) => {
-      const aLabel = a.display_name ?? a.hostname ?? a.ip_address;
-      const bLabel = b.display_name ?? b.hostname ?? b.ip_address;
+      const aLabel = monitoredDeviceName(a);
+      const bLabel = monitoredDeviceName(b);
       return aLabel.localeCompare(bLabel, undefined, { numeric: true, sensitivity: "base" });
     }),
     [devices],
@@ -601,6 +603,7 @@ export function MonitoringWorkspace({
             (d.display_name ?? "").toLowerCase().includes(q) ||
             (d.hostname ?? "").toLowerCase().includes(q) ||
             d.ip_address.toLowerCase().includes(q) ||
+            (monitoredHostname(d) ?? "").toLowerCase().includes(q) ||
             (d.device_type ?? "").toLowerCase().includes(q),
         )
       : [...displayDevices];
@@ -623,8 +626,8 @@ export function MonitoringWorkspace({
           return ((order[a.health_status] ?? 3) - (order[b.health_status] ?? 3)) * dir;
         }
         case "name": {
-          const na = (a.display_name ?? a.hostname ?? a.ip_address).toLowerCase();
-          const nb = (b.display_name ?? b.hostname ?? b.ip_address).toLowerCase();
+          const na = (monitoredDeviceName(a)).toLowerCase();
+          const nb = (monitoredDeviceName(b)).toLowerCase();
           return na.localeCompare(nb) * dir;
         }
         case "type":
@@ -1001,7 +1004,7 @@ export function MonitoringWorkspace({
     { label: "Unknown", value: filteredHealth.unknown, color: "--dash-muted" as const },
     { label: "Paused", value: filteredHealth.paused, color: "--dash-paused" as const },
   ].filter((item) => item.value > 0);
-  const deviceName = (d: DeviceMonitorSummary) => d.display_name ?? d.hostname ?? d.ip_address;
+  const deviceName = (d: DeviceMonitorSummary) => monitoredDeviceName(d);
   const latencyRows = filteredDevices.filter((d) => d.avg_rtt_24h !== null).sort((a, b) => (b.avg_rtt_24h ?? 0) - (a.avg_rtt_24h ?? 0)).slice(0, 6)
     .map((d) => ({ label: deviceName(d), value: Number((d.avg_rtt_24h ?? 0).toFixed(1)) }));
   const vlanCounts = new Map<string, number>();
@@ -1014,7 +1017,7 @@ export function MonitoringWorkspace({
     value,
     color: vlan ? vlanColor(vlan) : "--dash-muted",
   })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, undefined, { numeric: true }));
-  const unexpectedNames = unexpectedDevices.slice(0, 3).map((d) => d.display_name ?? d.hostname ?? d.ip_address).join(", ");
+  const unexpectedNames = unexpectedDevices.slice(0, 3).map((d) => monitoredDeviceName(d)).join(", ");
 
   return (
     <section className="dash-layout mon-layout--overview nm-motion">
@@ -1107,7 +1110,7 @@ export function MonitoringWorkspace({
           <span>
             <strong>{unexpectedDevices.length} device{unexpectedDevices.length !== 1 ? "s" : ""} in an unexpected state</strong>
             {" — "}
-            {unexpectedDevices.slice(0, 4).map((d) => d.display_name ?? d.hostname ?? d.ip_address).join(", ")}
+            {unexpectedDevices.slice(0, 4).map((d) => monitoredDeviceName(d)).join(", ")}
             {unexpectedDevices.length > 4 && ` and ${unexpectedDevices.length - 4} more`}
           </span>
         </div>
@@ -1375,11 +1378,16 @@ export function MonitoringWorkspace({
                         <div className="mon-device-cell">
                           <div className="mon-device-meta">
                             <span className="mon-device-name">
-                              {d.display_name ?? d.hostname ?? d.ip_address}
+                              {monitoredDeviceName(d)}
                               {d.flapping && <span className="mon-flap-badge" title="Status changed 4+ times in the last hour">flapping</span>}
                               {d.expected_status === "offline" && <span className="mon-expected-badge" title="This device is healthy while offline">expected offline</span>}
                             </span>
-                            <span className="mon-device-ip">{d.ip_address}</span>
+                            <span
+                              className="mon-device-ip"
+                              title={monitoredHostname(d) && !d.monitor_resolution_error && d.monitor_resolved_ip ? `Currently ${d.monitor_resolved_ip}` : undefined}
+                            >
+                              {monitoredHostname(d) ?? d.ip_address}{monitoredHostname(d) && d.monitor_resolution_error ? " · lookup failed" : ""}
+                            </span>
                           </div>
                           {d.heartbeat.length > 0 && <HeartbeatBar beats={d.heartbeat.slice(-48)} health={d.heartbeat_health.slice(-48)} size="sm" />}
                         </div>
@@ -1687,7 +1695,7 @@ export function MonitoringWorkspace({
                                   })}
                                 >
                                   <span className="ep-option-check">{selected ? "✓" : ""}</span>
-                                  <span className="ep-option-name">{d.display_name ?? d.hostname ?? d.ip_address}</span>
+                                  <span className="ep-option-name">{monitoredDeviceName(d)}</span>
                                   <span className="ep-option-ip">{d.ip_address}</span>
                                 </div>
                               );
@@ -1765,7 +1773,7 @@ export function MonitoringWorkspace({
                         {Object.entries(grouped).map(([deviceIdStr, checks]) => {
                           const devId = Number(deviceIdStr);
                           const dev = devices.find((d) => d.device_id === devId);
-                          const devName = dev ? (dev.display_name ?? dev.hostname ?? dev.ip_address) : `Device #${devId}`;
+                          const devName = dev ? (monitoredDeviceName(dev)) : `Device #${devId}`;
                           return checks.map((p, checkIndex) => (
                             <div key={p.id} className={`incident-row mon-port-sort-row${draggedPortTargetId === p.id ? " is-dragging" : ""}${dragOverPortTargetId === p.id && draggedPortTargetId !== p.id ? " is-drag-over" : ""}`} style={{ alignItems: "center" }} onDragOver={(event) => previewPortTargetDrop(event, p.id)} onDragLeave={() => setDragOverPortTargetId((current) => current === p.id ? null : current)} onDrop={(event) => { event.preventDefault(); void dropPortTarget(); }}>
                               {organisingPortTargets && portTargetOrderMode === "manual" && <button type="button" draggable className="mon-port-drag-handle" onDragStart={(event) => beginPortTargetDrag(event, p.id)} onDragEnd={endPortTargetDrag} title={`Drag ${p.label} to reorder`} aria-label={`Drag ${p.label} to reorder`}><GripVertical size={15} /></button>}
@@ -1813,13 +1821,10 @@ export function MonitoringWorkspace({
                 <MonStatusDot status={selectedDevice.health_status} />
                 <div>
                   <div className="mon-hero-name">
-                    {selectedDevice.display_name ?? selectedDevice.hostname ?? selectedDevice.ip_address}
+                    {monitoredDeviceName(selectedDevice)}
                   </div>
                   <div className="mon-hero-sub">
-                    {selectedDevice.hostname && selectedDevice.hostname !== selectedDevice.ip_address && (
-                      <span>{selectedDevice.hostname} · </span>
-                    )}
-                    <span className="mon-cell-mono">{selectedDevice.ip_address}</span>
+                    <MonitorAddress device={selectedDevice} />
                     <span> · observed {selectedDevice.status}</span>
                     <span> · expected {selectedDevice.expected_status}</span>
                   </div>
@@ -1905,6 +1910,7 @@ export function MonitoringWorkspace({
 
             {/* Body — 2-col layout */}
             <div className="mon-hero-body">
+              <LookupWarning device={selectedDevice} />
               <div className="mon-hero-cols">
 
                 {/* Left column: analysis, ports, alerts */}

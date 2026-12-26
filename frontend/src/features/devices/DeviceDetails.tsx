@@ -30,6 +30,8 @@ import {
   api,
 } from "../../api/client";
 import { deviceLabel, statusColor, formatDeviceTypeLabel, deviceVlanDisplay, formatEventTime } from "../../utils/format";
+import { MonitorTargetModal } from "./MonitorTargetFields";
+import { lastFoundText, lookupAge, monitoredHostname } from "../../utils/monitorTarget";
 import { buildDevicePayload, isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceTypeChipFor, groupChipFor, siteChipFor } from "../../utils/entityColor";
 import { EntityChip } from "../../components/EntityChip";
@@ -126,6 +128,9 @@ export function DeviceDetails({
   const editHint = canWrite && !disabled;
   const editable = (field: string, value: string) => editableField(editHint, () => startEdit(field, value), field, hintId);
   const monitoringPaused = isDeviceMonitoringPaused(device);
+  const monitorHostname = monitoredHostname(device);
+  // The monitoring summary refreshes more often, but may still describe the previous hostname after an edit.
+  const monitorInfo = monitorSummary && monitoredHostname(monitorSummary) === monitorHostname ? monitorSummary : device;
   const observedStatus = monitorSummary?.status ?? liveStatus?.status ?? device.monitor_status ?? device.status;
   const monitorHealth = monitoringPaused ? "paused" : (monitorSummary?.health_status ?? observedStatus);
   const dotStatus = monitorHealth;
@@ -201,6 +206,17 @@ export function DeviceDetails({
         </div>
       )}
 
+      {editingField === "monitor_target" && (
+        <MonitorTargetModal
+          accessToken={accessToken}
+          initial={{ target: device.monitor_target ?? "ip", hostname: device.monitor_hostname ?? "" }}
+          inventoryHostname={device.hostname ?? ""}
+          savedIp={device.ip_address}
+          onCancel={cancelEdit}
+          onSave={(overrides) => void commitField(overrides)}
+        />
+      )}
+
       <div className="device-detail-tabs">
         <button type="button" className={`device-detail-tab${activeTab === "details" ? " active" : ""}`} onClick={() => setActiveTab("details")}>Details</button>
         {canViewSecurity && (
@@ -268,6 +284,35 @@ export function DeviceDetails({
             <span className="details-copy-row"><span className="nm-ip">{device.ip_address}</span><CopyButton value={device.ip_address} label="IP address" /></span>
           ) : "Not set"}
         </dd>
+        <dt><span className="details-field-icon"><Activity size={12} /></span>Monitored by</dt>
+        <dd {...editable("monitor_target", "")}>{monitorHostname ?? "IP address"}</dd>
+        {monitorHostname && (
+          <>
+            <dt><span className="details-field-icon"><Network size={12} /></span>Current address</dt>
+            <dd className="details-monitor-value">
+              {monitorInfo.monitor_resolution_error ? (
+                <>
+                  <span title={monitorInfo.monitor_resolution_error}>Lookup failed</span>
+                  {lastFoundText(monitorInfo) && <span className="details-monitor-meta">last found {lastFoundText(monitorInfo)}</span>}
+                </>
+              ) : monitorInfo.monitor_resolved_ip && monitorInfo.monitor_resolved_at ? (
+                <>
+                  <span className="nm-ip">{monitorInfo.monitor_resolved_ip}</span>
+                  <span className="details-monitor-meta">looked up {lookupAge(monitorInfo.monitor_resolved_at)}</span>
+                  {canWrite && !disabled && monitorInfo.monitor_resolved_ip !== device.ip_address && (
+                    <button
+                      type="button"
+                      className="nm-btn nm-btn--sm nm-btn--secondary"
+                      onClick={() => void commitField({ ip_address: monitorInfo.monitor_resolved_ip })}
+                    >
+                      Save as IP address
+                    </button>
+                  )}
+                </>
+              ) : "Not checked yet"}
+            </dd>
+          </>
+        )}
         <dt><span className="details-field-icon"><IconFingerprint size={12} /></span>MAC address</dt>
         <dd
           {...editable("mac_address", device.mac_address ?? "")}

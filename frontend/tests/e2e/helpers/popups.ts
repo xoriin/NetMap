@@ -13,6 +13,10 @@ const menu = (item: string | RegExp) => async (page: Page) => {
 /** Every form popup, and how to open it. */
 export const FORM_POPUPS: Popup[] = [
   { name: "Add device", at: "/inventory", open: button(/^(\+ )?Device$|^Add device$/) },
+  { name: "Edit monitoring", at: "/inventory", open: async (page) => {
+    await page.getByRole("button", { name: "Open router-01 details" }).click();
+    await page.locator('dt:has-text("Monitored by") + dd').dblclick();
+  } },
   { name: "Scan", at: "/inventory", open: menu("Scan the network") },
   { name: "Add cloud asset", at: "/inventory#cloud-assets", open: button(/^(Add )?cloud asset$|^Add asset$|^Asset$/i) },
   { name: "Add link", at: "/topology", open: menu(/link/i) },

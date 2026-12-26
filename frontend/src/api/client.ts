@@ -177,7 +177,20 @@ export type CloudProviderPayload = {
 };
 
 
-export type Device = {
+export type MonitorTarget = "ip" | "hostname";
+
+/** How a device is monitored. Older API responses may leave these out. */
+export type MonitorTargetInfo = {
+  monitor_target?: MonitorTarget;
+  monitor_hostname?: string | null;
+  monitor_resolved_ip?: string | null;
+  monitor_resolved_at?: string | null;
+  monitor_resolution_error?: string | null;
+};
+
+export type HostnameLookup = { hostname: string; addresses: string[]; error: string | null };
+
+export type Device = MonitorTargetInfo & {
   id: number;
   display_name: string | null;
   hostname: string | null;
@@ -230,6 +243,8 @@ export type DevicePayload = {
   lifecycle?: DeviceLifecycle;
   monitoring_paused?: boolean;
   expected_status?: "online" | "offline";
+  monitor_target?: MonitorTarget;
+  monitor_hostname?: string | null;
   icon: DeviceIcon;
   color: string | null;
   vlan_id: string | null;
@@ -907,7 +922,7 @@ export type NotificationProfilePayload = {
   config: Record<string, string>;
 };
 
-export type AlertRuleEventType = "device_offline" | "device_online" | "device_warning" | "any_status_change" | "device_unexpected_state" | "device_expected_state_restored" | "rtt_above" | "device_flapping" | "ping_loss_above" | "service_down" | "service_slow" | "monitor_down" | "monitor_slow" | "monitor_certificate_expiry";
+export type AlertRuleEventType = "device_offline" | "device_online" | "device_warning" | "any_status_change" | "device_unexpected_state" | "device_expected_state_restored" | "rtt_above" | "device_flapping" | "ping_loss_above" | "device_lookup_failed" | "device_lookup_restored" | "service_down" | "service_slow" | "monitor_down" | "monitor_slow" | "monitor_certificate_expiry";
 
 export type AlertRule = {
   id: number;
@@ -991,7 +1006,7 @@ export type MonitorHistoryPoint = {
   note?: string | null;
 };
 
-export type DeviceMonitorSummary = {
+export type DeviceMonitorSummary = MonitorTargetInfo & {
   device_id: number;
   display_name: string | null;
   hostname: string | null;
@@ -1876,6 +1891,12 @@ export const api = {
       method: "POST",
       token,
       body: JSON.stringify(payload),
+    }),
+  resolveHostname: (token: string, hostname: string) =>
+    request<HostnameLookup>("/api/v1/topology/devices/resolve-hostname", {
+      method: "POST",
+      token,
+      body: JSON.stringify({ hostname }),
     }),
   topologyLayouts: (token: string) => request<TopologyLayout[]>("/api/v1/topology/layouts", { token }),
   topologyGroups: (token: string) => request<TopologyGroup[]>("/api/v1/topology/groups", { token }),

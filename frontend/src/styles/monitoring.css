@@ -1569,6 +1569,7 @@ body:not(.theme-dark) .mon-hero-header :is(.nm-btn:not(.nm-btn--ghost):not(.nm-b
 }
 
 /* 2-column grid */
+.mon-hero-body > .nm-alert { margin-bottom: 16px; }
 .mon-hero-cols {
   display: grid;
   grid-template-columns: 1fr 1.4fr;
@@ -1786,6 +1787,8 @@ body.theme-dark .mon-anomaly--anomalous { color: #f87171; background: rgba(248,1
 .device-form-col + .device-form-col { border-left: 1px solid rgba(209,220,230,0.3); }
 .device-form-section { display: grid; gap: 12px; padding: 16px 20px; }
 .device-form-section--fill { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.device-form-lookup { display: flex; align-items: center; gap: 8px; }
+.device-form-lookup input { flex: 1; min-width: 0; }
 .device-form-section--fill .device-form-notes-label { flex: 1; display: grid; grid-template-rows: auto 1fr; }
 .device-form-section--fill .device-form-notes-label textarea { height: 100%; min-height: 80px; resize: none; }
 .device-form-section + .device-form-section { border-top: 1px solid rgba(209,220,230,0.3); }

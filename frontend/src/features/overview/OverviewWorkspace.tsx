@@ -1,4 +1,6 @@
 import { useEndpointMonitors } from "../../hooks/useEndpointMonitors";
+import { LookupWarning, MonitorAddress } from "../monitoring/HostnameStatus";
+import { monitoredDeviceName } from "../../utils/monitorTarget";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./overview.css";
@@ -328,7 +330,7 @@ export function OverviewWorkspace({
   }, [graph.devices]);
 
   const siteCount = useMemo(() => new Set(graph.devices.map((d) => d.site_id).filter(Boolean)).size, [graph.devices]);
-  const deviceName = (d: DeviceMonitorSummary) => d.display_name || d.hostname || d.ip_address;
+  const deviceName = (d: DeviceMonitorSummary) => monitoredDeviceName(d);
   const slowestDevices = useMemo(
     () => monDevices.filter((d) => d.avg_rtt_24h !== null).sort((a, b) => (b.avg_rtt_24h ?? 0) - (a.avg_rtt_24h ?? 0)).slice(0, 5),
     [monDevices],
@@ -467,7 +469,7 @@ export function OverviewWorkspace({
           <DashStat className="nm-motion-item" label="Online" value={<CountUp value={statusCounts.online} />} sub={`${healthyPct}% of the fleet`}
             icon={<IconWifi size={20} />} accent="green" href="/monitoring" onClick={() => onNavigate("/monitoring")} />
           <DashStat className="nm-motion-item" label="Offline" value={<CountUp value={statusCounts.offline} />}
-            sub={offlineDevices.length ? offlineDevices.slice(0, 3).map((d) => d.display_name || d.hostname || d.ip_address).join(", ") : "Nothing offline"}
+            sub={offlineDevices.length ? offlineDevices.slice(0, 3).map((d) => monitoredDeviceName(d)).join(", ") : "Nothing offline"}
             icon={<IconWifiOff size={20} />} accent={statusCounts.offline > 0 ? "red" : "green"} onClick={outageCount > 0 ? showOutages : undefined} />
           <DashStat className="nm-motion-item" label="Groups / VLANs" value={<CountUp value={groupCount} />} sub={groupBreakdown[0] ? `${groupBreakdown[0][0]} is the largest` : "No groups yet"}
             icon={<IconMap size={20} />} accent="purple" href="/vlans" onClick={() => onNavigate("/vlans")} />
@@ -486,7 +488,7 @@ export function OverviewWorkspace({
           <span className="dash-alert-dot" aria-hidden="true" />
           <strong>{offlineDevices.length > 0 ? `${offlineDevices.length} device${offlineDevices.length === 1 ? "" : "s"}` : ""}{offlineDevices.length > 0 && offlineEndpoints.length > 0 ? " and " : ""}{offlineEndpoints.length > 0 ? `${offlineEndpoints.length} endpoint${offlineEndpoints.length === 1 ? "" : "s"}` : ""} offline</strong>
           {offlineDevices.slice(0, 6).map((d: Device) => (
-            <span key={d.id} className="dash-alert-tag">{d.display_name || d.hostname || d.ip_address}</span>
+            <span key={d.id} className="dash-alert-tag">{monitoredDeviceName(d)}</span>
           ))}
           {offlineEndpoints.slice(0, Math.max(0, 6 - offlineDevices.length)).map((m) => <span key={`endpoint-${m.id}`} className="dash-alert-tag">{m.name}</span>)}
           {outageCount > 6 && (
@@ -604,7 +606,7 @@ export function OverviewWorkspace({
                   >
                     <MonStatusDot status={d.health_status} />
                     <div className="dash-device-info">
-                      <span className="dash-device-name">{d.display_name ?? d.hostname ?? d.ip_address}</span>
+                      <span className="dash-device-name">{monitoredDeviceName(d)}</span>
                       {d.heartbeat.length > 0 && <HeartbeatBar beats={d.heartbeat} size="sm" />}
                     </div>
                     <UptimeBadge value={d.uptime_24h} />
@@ -707,7 +709,7 @@ export function OverviewWorkspace({
                     <div key={d.id} className="dash-device-row">
                       <span className={`dash-status-dot dash-status-dot--${liveStatus}`} />
                       <div className="dash-device-info">
-                        <span className="dash-device-name">{d.display_name || d.hostname || d.ip_address}</span>
+                        <span className="dash-device-name">{monitoredDeviceName(d)}</span>
                         <span className="dash-device-meta">
                           {d.ip_address}
                           {d.device_type ? ` · ${formatDeviceTypeLabel(d.device_type)}` : ""}
@@ -733,7 +735,7 @@ export function OverviewWorkspace({
                   {offlineDevices.map((d: Device) => (
                     <li key={d.id}>
                       <span className="dash-status-dot dash-status-dot--offline" aria-hidden="true" />
-                      <span><strong>{d.display_name || d.hostname || d.ip_address}</strong>
+                      <span><strong>{monitoredDeviceName(d)}</strong>
                         <small>{["Device", d.ip_address, d.device_type ? formatDeviceTypeLabel(d.device_type) : null, d.os, d.topology_group].filter(Boolean).join(" · ")}</small></span>
                       <time dateTime={d.last_monitored_at ?? undefined}>{d.last_monitored_at ? `Checked ${fmtTime(d.last_monitored_at)}` : "Not checked"}</time>
                     </li>
@@ -767,8 +769,9 @@ export function OverviewWorkspace({
       </div>
 
 
-      {showDeviceForm && (
+      {showDeviceForm && accessToken && (
         <DeviceForm
+          accessToken={accessToken}
           busy={busy}
           device={null}
           cloneSource={null}
@@ -802,13 +805,10 @@ export function OverviewWorkspace({
                 <MonStatusDot status={selectedFavouriteDevice.health_status} />
                 <div>
                   <div className="mon-hero-name">
-                    {selectedFavouriteDevice.display_name ?? selectedFavouriteDevice.hostname ?? selectedFavouriteDevice.ip_address}
+                    {monitoredDeviceName(selectedFavouriteDevice)}
                   </div>
                   <div className="mon-hero-sub">
-                    {selectedFavouriteDevice.hostname && selectedFavouriteDevice.hostname !== selectedFavouriteDevice.ip_address && (
-                      <span>{selectedFavouriteDevice.hostname} - </span>
-                    )}
-                    <span className="mon-cell-mono">{selectedFavouriteDevice.ip_address}</span>
+                    <MonitorAddress device={selectedFavouriteDevice} />
                   </div>
                 </div>
               </div>
@@ -841,6 +841,7 @@ export function OverviewWorkspace({
             </div>
 
             <div className="mon-hero-body">
+              <LookupWarning device={selectedFavouriteDevice} />
               <div className="mon-hero-cols">
                 <div className="mon-hero-col">
                   {favouriteAnalysis && (

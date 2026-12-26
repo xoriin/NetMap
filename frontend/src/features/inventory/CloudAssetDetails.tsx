@@ -517,6 +517,7 @@ export function CloudAssetDetails({
       </InventoryDetailsPanel>
       {deviceSeed && !failedLink && (
         <DeviceForm
+          accessToken={accessToken}
           busy={busy}
           title="Add device"
           device={null}

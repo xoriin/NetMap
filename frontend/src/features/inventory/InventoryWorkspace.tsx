@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useContext, useRef, type CSSProperties } from "react";
+import { monitoredHostname } from "../../utils/monitorTarget";
 import "./inventory.css";
 import { InventoryDetailsPanel } from "./InventoryDetailsPanel";
 import { CloudAssetsPanel } from "./CloudAssetsPanel";
@@ -81,6 +82,13 @@ const INVENTORY_STATUS_FILTER_OPTIONS: SwatchOption[] = [
   { value: "paused", label: "Paused", color: "#7a8fa0" },
   { value: "disabled", label: "Disabled", color: "#5d6b7a" },
 ];
+
+function ipTitle(device: Device) {
+  const hostname = monitoredHostname(device);
+  if (!hostname) return device.ip_address || undefined;
+  if (device.monitor_resolution_error) return `Monitored by ${hostname}, lookup failed`;
+  return `Monitored by ${hostname}${device.monitor_resolved_ip ? `, currently ${device.monitor_resolved_ip}` : ""}`;
+}
 
 export function InventoryWorkspace({
   accessToken,
@@ -1010,7 +1018,7 @@ export function InventoryWorkspace({
                       <span className={`status-dot status-dot--sm ${status}`} />
                       <span>{label}</span>
                     </button>
-                    <span className="nm-ip" title={device.ip_address || undefined}>{device.ip_address || '—'}</span>
+                    <span className="nm-ip" title={ipTitle(device)}>{device.ip_address || '—'}</span>
                     <span>
                       <EntityChip
                         label={device.device_type ? formatDeviceTypeLabel(device.device_type) : iconLabel(device.icon)}
@@ -1050,7 +1058,7 @@ export function InventoryWorkspace({
       </div>
 
       {showDeviceForm && (
-        <DeviceForm busy={busy} device={null} cloneSource={null} deviceTypes={deviceTypeOptions} groups={groups} snmpProfiles={snmpProfiles} sites={sites}
+        <DeviceForm accessToken={accessToken} busy={busy} device={null} cloneSource={null} deviceTypes={deviceTypeOptions} groups={groups} snmpProfiles={snmpProfiles} sites={sites}
           onCancel={() => setShowDeviceForm(false)} onSubmit={submitNewDevice} />
       )}
       {showScanModal && (

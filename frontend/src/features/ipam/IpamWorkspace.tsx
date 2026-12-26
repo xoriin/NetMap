@@ -1201,6 +1201,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
 
       {reservationDevice && reservationDeviceMetadataQuery.data && (
         <DeviceForm
+          accessToken={accessToken}
           busy={reservationDeviceBusy}
           device={null}
           cloneSource={null}

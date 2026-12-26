@@ -1545,6 +1545,8 @@ export function TopologyWorkspace({
       lifecycle: payload.lifecycle ?? "active",
       monitoring_paused: payload.monitoring_paused ?? false,
       expected_status: payload.expected_status ?? "online",
+      monitor_target: payload.monitor_target ?? "ip",
+      monitor_hostname: payload.monitor_hostname ?? null,
       icon: payload.icon,
       color: payload.color,
       vlan_id: payload.vlan_id,
@@ -1572,6 +1574,8 @@ export function TopologyWorkspace({
               lifecycle: payload.lifecycle ?? "active",
               monitoring_paused: payload.monitoring_paused ?? false,
               expected_status: payload.expected_status ?? "online",
+              monitor_target: payload.monitor_target ?? "ip",
+              monitor_hostname: payload.monitor_hostname ?? null,
               icon: payload.icon,
               color: payload.color,
               vlan_id: payload.vlan_id,
@@ -2445,8 +2449,9 @@ export function TopologyWorkspace({
         )}
       </div>
       </div>
-      {showDeviceForm && (
+      {showDeviceForm && accessToken && (
         <DeviceForm
+          accessToken={accessToken}
           busy={busy}
           device={null}
           cloneSource={cloningDevice}

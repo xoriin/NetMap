@@ -17,9 +17,11 @@ import { Server } from "lucide-react";
 import { Modal, ModalFooterActions } from "../../components/Modal";
 import { DeviceTypeIcon } from "../../components/DeviceTypeIcon";
 import { SwatchSelect, type SwatchOption } from "../../components/SwatchSelect";
+import { MonitorTargetFields, type MonitorTargetValue } from "./MonitorTargetFields";
 import { resolveEntityColor } from "../../utils/entityColor";
 
 export function DeviceForm({
+  accessToken,
   busy,
   cloneSource,
   device,
@@ -33,6 +35,7 @@ export function DeviceForm({
   onCancel,
   onSubmit,
 }: {
+  accessToken: string;
   busy: boolean;
   cloneSource: Device | null;
   device: Device | null;
@@ -84,6 +87,10 @@ export function DeviceForm({
   const initialType = device?.device_type ?? cloneSource?.device_type ?? "";
   const [customType, setCustomType] = useState(Boolean(initialType) && !typeValues.includes(initialType));
   const [monitoringPaused, setMonitoringPaused] = useState(device?.monitoring_paused ?? initialValues?.monitoring_paused ?? false);
+  const [monitoring, setMonitoring] = useState<MonitorTargetValue>({
+    target: device?.monitor_target ?? "ip",
+    hostname: device?.monitor_hostname ?? "",
+  });
   function update(field: keyof typeof form, value: string) {
     setForm((current) => {
       const next = { ...current, [field]: value };
@@ -108,6 +115,8 @@ export function DeviceForm({
       status: form.status as DeviceStatus,
       lifecycle: form.lifecycle as DeviceLifecycle,
       monitoring_paused: monitoringPaused,
+      monitor_target: monitoring.target,
+      monitor_hostname: blankToNull(monitoring.hostname),
       icon: (form.icon || "device") as DeviceIcon,
       color: blankToNull(form.color),
       vlan_id: blankToNull(form.vlan_id),
@@ -224,6 +233,19 @@ export function DeviceForm({
                   </select>
                 </label>
               </div>
+            </div>
+          </div>
+
+          <div className="device-form-col">
+            <div className="device-form-section">
+              <span className="device-form-section-title">Monitoring</span>
+              <MonitorTargetFields
+                accessToken={accessToken}
+                value={monitoring}
+                inventoryHostname={form.hostname}
+                savedIp={form.ip_address}
+                onChange={setMonitoring}
+              />
               <label className="checkbox-label">
                 <input
                   type="checkbox"
@@ -233,9 +255,6 @@ export function DeviceForm({
                 Pause monitoring
               </label>
             </div>
-          </div>
-
-          <div className="device-form-col">
             <div className="device-form-section device-form-section--fill">
               <span className="device-form-section-title">Network &amp; Organisation</span>
               <div className="modal-form-row">

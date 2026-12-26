@@ -1,3 +1,4 @@
+import { monitoredHostname } from "./monitorTarget";
 import type { Device, DeviceStatus } from "../api/client";
 
 export function formatDeviceTypeLabel(value: string) {
@@ -13,7 +14,7 @@ export function formatMs(value: number | null): string {
 }
 
 export function deviceLabel(device: Device) {
-  return device.display_name || device.hostname || device.ip_address || `Device ${device.id}`;
+  return device.display_name || device.hostname || device.ip_address || monitoredHostname(device) || `Device ${device.id}`;
 }
 
 export function userInitials(username: string) {

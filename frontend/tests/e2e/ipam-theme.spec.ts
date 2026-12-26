@@ -291,7 +291,7 @@ test(`a reservation can be explicitly converted into a device from IPAM in ${the
 
   const deviceDialog = page.getByRole("dialog", { name: "Convert reservation to device" });
   await expect(deviceDialog.getByLabel("Display name")).toHaveValue(reservation.label);
-  await expect(deviceDialog.getByLabel("IP address")).toHaveValue(reservation.ip_address);
+  await expect(deviceDialog.getByLabel("IP address", { exact: true })).toHaveValue(reservation.ip_address);
   await expect(deviceDialog.getByLabel("MAC address")).toHaveValue(reservation.mac_address);
   await expect(deviceDialog.getByLabel("Notes")).toHaveValue(reservation.notes);
   await deviceDialog.getByRole("button", { name: "Convert to device" }).click();
@@ -374,7 +374,7 @@ test("the /24 tile map shows all addresses with a usage bar and a selected-addre
   await expect(detail.locator(".ipam-address-detail-ip")).toHaveText("10.30.20.2");
   await detail.getByRole("button", { name: "Reserve this address" }).click();
   const reserveDialog = page.getByRole("dialog", { name: "Reserve IP address" });
-  await expect(reserveDialog.getByLabel("IP address")).toHaveValue("10.30.20.2");
+  await expect(reserveDialog.getByLabel("IP address", { exact: true })).toHaveValue("10.30.20.2");
 });
 
 test("the tile map stacks the address panel under the map on a phone", async ({ page }) => {
