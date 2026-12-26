@@ -40,7 +40,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(device.getByLabel("Display name", { exact: true })).toHaveValue("Production service");
     expect(assetPosts).toBe(1);
     await device.getByLabel("IP address", { exact: true }).fill("8.8.8.8");
-    await device.getByRole("button", { name: "Save", exact: true }).click();
+    await device.getByRole("button", { name: "Add device", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Link the created device", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Retry link", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -50,7 +50,7 @@ for(const theme of ['light','dark'] as const) {
   await page.getByRole('button',{name:'Create device…'}).click();
   const form=page.getByRole('dialog',{name:'Add device',exact:true});
   await expect(form.getByLabel('IP address',{exact:true})).toHaveValue('203.0.113.10');
-  await form.getByRole('button',{name:'Save',exact:true}).click();
+  await form.getByRole('button',{name:'Add device',exact:true}).click();
   await expect(form).toBeHidden();
   expect(posts).toBe(1);
   await expect.poll(()=>state.addressPatches.at(-1)).toEqual([1,{device_id:88}]);
@@ -80,7 +80,7 @@ test('retained resources open the device form with their name and link the creat
  const form=page.getByRole('dialog',{name:'Add device',exact:true});
  await expect(form.getByLabel('Display name',{exact:true})).toHaveValue('Retained VM');
  await form.getByLabel('IP address',{exact:true}).fill('198.51.100.4');
- await form.getByRole('button',{name:'Save',exact:true}).click();
+ await form.getByRole('button',{name:'Add device',exact:true}).click();
  await expect(form).toBeHidden();
  expect(patches.at(-1)).toEqual({device_id:90});
 });
@@ -96,7 +96,7 @@ test('a failed link after creating a device retries without creating a second de
  await page.getByRole('button',{name:'Open Public service details'}).click();
  await page.getByRole('button',{name:'Add to Inventory',exact:true}).click();
  const form=page.getByRole('dialog').filter({has:page.locator('.device-form')});
- await form.getByRole('button',{name:'Save',exact:true}).click();
+ await form.getByRole('button',{name:'Add device',exact:true}).click();
  await expect(page.getByText(/Link failed/).first()).toBeVisible();
  await expect(form).toHaveCount(0);
  const retry=page.getByRole('dialog',{name:'Link the created device'});
@@ -147,7 +147,7 @@ test('an Inventory device with an equivalent IPv6 spelling is offered instead of
  await page.goto('/inventory#cloud-assets');
  await page.getByRole('button',{name:'Open Resolver details'}).click();
  await page.getByRole('button',{name:'Add to Inventory',exact:true}).click();
- await page.getByRole('dialog',{name:'Add device',exact:true}).getByRole('button',{name:'Save',exact:true}).click();
+ await page.getByRole('dialog',{name:'Add device',exact:true}).getByRole('button',{name:'Add device',exact:true}).click();
  await page.getByRole('button',{name:'Link device',exact:true}).last().click();
  await expect(page.getByRole('dialog',{name:'Add device',exact:true})).toBeHidden();
  expect(posts).toBe(0);
@@ -170,7 +170,7 @@ test('a successful create-and-link never shows the retry dialog while the link i
  await page.getByRole('button',{name:'Open Public service details'}).click();
  await page.getByRole('button',{name:'Add to Inventory',exact:true}).click();
  const form=page.getByRole('dialog',{name:'Add device',exact:true});
- await form.getByRole('button',{name:'Save',exact:true}).click();
+ await form.getByRole('button',{name:'Add device',exact:true}).click();
  await expect.poll(()=>patching).toBe(true);
  await page.waitForTimeout(150);
  await expect(page.getByRole('dialog',{name:'Link the created device'})).toHaveCount(0);

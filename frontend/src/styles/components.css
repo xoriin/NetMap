@@ -1664,8 +1664,7 @@ body.theme-dark .modal .modal-form .nm-pick-filter input:not([type="checkbox"]):
 }
 
 .modal .device-form-col + .device-form-col,
-.modal .device-form-section + .device-form-section,
-.modal .device-form-actions {
+.modal .device-form-section + .device-form-section {
   border-color: var(--nm-border);
 }
 

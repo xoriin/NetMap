@@ -129,7 +129,7 @@ test.describe("Reserved IP allocation", () => {
     const deviceDialog = page.getByRole("dialog", { name: "Add device" });
     await deviceDialog.getByLabel("Hostname").fill("printer");
     await deviceDialog.getByLabel("IP address").fill("192.168.1.50");
-    await deviceDialog.getByRole("button", { name: "Save" }).click();
+    await deviceDialog.getByRole("button", { name: "Add device" }).click();
 
     const confirmDialog = page.getByRole("dialog", { name: "Use reserved IP address?" });
     await expect(confirmDialog).toContainText("Printer allocation");

@@ -21,7 +21,7 @@ test('new single address offers Inventory creation in the form and links the cre
  await toggle.click(); await add.getByRole('button',{name:'Add address',exact:true}).click();
  const device=page.getByRole('dialog',{name:'Add device',exact:true});
  await expect(device.getByLabel('IP address',{exact:true})).toHaveValue('8.8.8.8');
- await device.getByRole('button',{name:'Save',exact:true}).click();
+ await device.getByRole('button',{name:'Add device',exact:true}).click();
  await expect(device).toBeHidden(); expect(posts).toBe(1);
  expect(state.addressPatches[0][1]).toEqual({device_id:77});
 });
@@ -36,7 +36,7 @@ test('saved IPv6 address can be added and a failed link retry never creates a se
  await page.getByRole('button',{name:'Add to Inventory',exact:true}).click();
  const device=page.getByRole('dialog').filter({has:page.locator('.device-form')});
  await expect(device.getByLabel('IP address',{exact:true})).toHaveValue('2606:4700:4700::1111');
- await device.getByRole('button',{name:'Save',exact:true}).click();
+ await device.getByRole('button',{name:'Add device',exact:true}).click();
  await expect(page.getByText(/Link failed/)).toBeVisible();
  expect(posts).toBe(1); fail=false;
  await page.getByRole('button',{name:'Retry link',exact:true}).click();
@@ -48,7 +48,7 @@ test('saved IPv6 address can be added and a failed link retry never creates a se
 test('matching Inventory device is offered for linking instead of duplication', async ({page})=>{
  const state=await setupExternalIps(page,{addresses:[mockAddress({ip_address:'8.8.8.8'})],devices:[mockDevice({id:79,ip_address:'8.8.8.8'})],beforeGoto:metadata});
  await page.getByRole('button',{name:'Add to Inventory',exact:true}).click();
- await page.getByRole('dialog',{name:'Add device',exact:true}).getByRole('button',{name:'Save',exact:true}).click();
+ await page.getByRole('dialog',{name:'Add device',exact:true}).getByRole('button',{name:'Add device',exact:true}).click();
  await page.getByRole('button',{name:'Link device',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Add device',exact:true})).toBeHidden();
  expect(state.addressPatches[0][1]).toEqual({device_id:79});

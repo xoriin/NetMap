@@ -13,7 +13,8 @@ import {
 import { formatDeviceTypeLabel, blankToNull, initialDeviceName } from "../../utils/format";
 import { deviceTypeOptions } from "../../constants";
 import { deviceTypeIconMap } from "../../icons";
-import { Modal } from "../../components/Modal";
+import { Server } from "lucide-react";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { DeviceTypeIcon } from "../../components/DeviceTypeIcon";
 import { SwatchSelect, type SwatchOption } from "../../components/SwatchSelect";
 import { resolveEntityColor } from "../../utils/entityColor";
@@ -124,9 +125,15 @@ export function DeviceForm({
     <Modal
       title={title ?? (device ? "Edit device" : cloneSource ? "Clone device" : "Add device")}
       onCancel={onCancel}
-      headerSubmitLabel={device ? "Save" : undefined}
-      headerSubmitFormId={device ? formId : undefined}
-      headerSubmitDisabled={busy}
+      titleIcon={<Server size={18} />}
+      footer={(
+        <ModalFooterActions
+          onCancel={onCancel}
+          formId={formId}
+          primaryLabel={busy ? "Saving…" : submitLabel ?? (device ? "Save changes" : "Add device")}
+          primaryDisabled={busy}
+        />
+      )}
       wide
     >
       <form id={formId} className="modal-form device-form" onSubmit={(event) => void submit(event)}>
@@ -217,7 +224,7 @@ export function DeviceForm({
                   </select>
                 </label>
               </div>
-              <label className="tool-form-inline-check">
+              <label className="checkbox-label">
                 <input
                   type="checkbox"
                   checked={monitoringPaused}
@@ -282,10 +289,6 @@ export function DeviceForm({
           </div>
         </div>
 
-        <div className="modal-actions device-form-actions">
-          <button type="button" className="nm-btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="nm-btn nm-btn--primary" disabled={busy}>{busy ? "Saving…" : submitLabel ?? "Save"}</button>
-        </div>
       </form>
     </Modal>
   );

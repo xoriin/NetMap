@@ -1832,32 +1832,6 @@ body.theme-dark .mon-anomaly--anomalous { color: #f87171; background: rgba(248,1
   text-transform: uppercase;
   color: #8aacbe;
 }
-.device-form-actions {
-  padding: 12px 20px 16px;
-  border-top: 1px solid rgba(209,220,230,0.3);
-  background: none;
-}
-.ipam-form-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #4a6070;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.ipam-form-input {
-  border: 1px solid var(--nm-border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
-  background: var(--nm-input-surface);
-  color: var(--nm-text);
-  min-width: 140px;
-}
-.ipam-form-input--mono { font-family: monospace; }
-.ipam-form-input--wide { min-width: 320px; }
 .ipam-form-actions { display: flex; gap: 8px; align-items: center; }
 .ipam-range-preview { margin: 0 0 12px; font-size: 12px; color: #2dba7c; }
 
@@ -2049,7 +2023,6 @@ body.theme-dark .ipam-dhcp-range-pill code { color: var(--nm-text-muted); }
 body.theme-dark .device-form-col + .device-form-col { border-left-color: rgba(255,255,255,0.05); }
 body.theme-dark .device-form-section + .device-form-section { border-top-color: rgba(255,255,255,0.05); }
 body.theme-dark .device-form-section-title { color: var(--nm-text-muted); }
-body.theme-dark .device-form-actions { border-top-color: rgba(255,255,255,0.05); background: none; }
 
 /* ── IPAM subnet detail modal ────────────────────────────────────────────── */
 
