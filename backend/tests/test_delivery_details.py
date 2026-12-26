@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -99,6 +100,7 @@ def test_deliveries_api_returns_the_stored_details_and_empty_values_for_older_ro
     assert (older["message"], older["event_type"], older["source_label"]) == ("", "", "")
 
 
+@pytest.mark.sqlite_only
 def test_migration_0093_adds_the_columns_and_keeps_existing_rows():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

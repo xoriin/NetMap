@@ -92,6 +92,7 @@ def test_delete_rows_before_rejects_non_identifier_arguments():
         delete_rows_before("monitor_check_history", "checked_at) --", datetime.now(timezone.utc))
 
 
+@pytest.mark.sqlite_only
 def test_cutoff_matches_stored_timestamp_format(monkeypatch):
     """Comparison is textual, so the cutoff must not be ISO-with-offset."""
     factory = _factory()

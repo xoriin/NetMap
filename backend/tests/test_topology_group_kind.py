@@ -1,4 +1,5 @@
 """Cloud topology groups: kind/provider, validation, migration 0094, IPAM exclusion."""
+import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import create_engine, text
@@ -124,6 +125,7 @@ def test_vlan_suggestions_exclude_cloud_groups():
     assert [item.name for item in suggestions] == ["net"]
 
 
+@pytest.mark.sqlite_only
 def test_0094_adds_kind_and_provider_and_is_idempotent():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

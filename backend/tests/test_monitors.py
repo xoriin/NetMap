@@ -11,6 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.api.v1.monitors import (
     create_monitor,
     delete_monitor,
@@ -179,6 +180,7 @@ def test_monitor_create_defaults_verify_tls_true():
 
 def test_monitor_crud_lifecycle():
     db = _session()
+    add_parents(db)
     actor = Mock(id=1, role="SuperAdmin")
 
     created = create_monitor(
@@ -203,6 +205,7 @@ def test_monitor_crud_lifecycle():
 
 def test_monitor_secrets_are_encrypted_and_redacted_from_reads():
     db = _session()
+    add_parents(db)
     actor = Mock(id=1, role="SuperAdmin")
     created = create_monitor(MonitorCreate(
         name="Secured", url="https://example.com/", auth_type="basic",
@@ -264,6 +267,7 @@ def test_monitor_history_and_uptime_computation():
 
 def test_monitor_favourite_toggles_and_is_per_user():
     db = _session()
+    add_parents(db)
     alice = Mock(id=1, role="Viewer")
     bob = Mock(id=2, role="Viewer")
     monitor = _monitor()
@@ -299,6 +303,7 @@ def test_monitor_favourite_unknown_monitor_is_404():
 
 def test_deleting_a_monitor_clears_its_favourites():
     db = _session()
+    add_parents(db)
     actor = Mock(id=1, role="SuperAdmin")
     monitor = _monitor()
     db.add(monitor)

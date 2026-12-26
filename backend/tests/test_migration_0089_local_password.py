@@ -1,5 +1,6 @@
 """0089: users.has_local_password, false only for SSO-created accounts that
 never had a password set."""
+import pytest
 from sqlalchemy import create_engine, text
 
 from app.db.session import _live_columns, _migrate_user_has_local_password
@@ -35,6 +36,7 @@ def _flags(conn):
     return dict(conn.execute(text("SELECT username, has_local_password FROM users ORDER BY id")).fetchall())
 
 
+@pytest.mark.sqlite_only
 def test_0089_backfills_only_passwordless_sso_accounts_and_is_idempotent():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
@@ -55,6 +57,7 @@ def test_0089_backfills_only_passwordless_sso_accounts_and_is_idempotent():
         assert conn.execute(text("SELECT count(*), min(password_hash) FROM users")).fetchone() == (5, "h")
 
 
+@pytest.mark.sqlite_only
 def test_0089_fresh_install_and_missing_audit_table():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

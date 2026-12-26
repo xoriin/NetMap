@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.api.v1.audit import export_login_history, list_audit_logs
 from app.db.session import Base
 from app.models import device, site, snmp_profile, topology_group  # noqa: F401  (mapper config)
@@ -19,6 +20,7 @@ def _session():
 
 def test_login_category_filter_excludes_non_login_actions():
     db = _session()
+    add_parents(db)
     now = datetime.now(timezone.utc)
     db.add_all([
         AuditLog(action="auth.login_success", actor_user_id=1, target="user:alice", detail="ip=10.0.0.1", created_at=now),
@@ -39,6 +41,7 @@ def test_login_category_filter_excludes_non_login_actions():
 
 def test_login_category_filter_combines_with_actor_filter():
     db = _session()
+    add_parents(db)
     now = datetime.now(timezone.utc)
     db.add_all([
         AuditLog(action="auth.login_success", actor_user_id=1, created_at=now),
@@ -54,6 +57,8 @@ def test_login_category_filter_combines_with_actor_filter():
 def test_export_login_history_produces_csv_with_resolved_usernames():
     db = _session()
     alice = User(id=1, username="alice", password_hash="x", role="SuperAdmin")
+    db.add(alice)
+    db.flush()
     db.add(alice)
     now = datetime.now(timezone.utc)
     db.add_all([
@@ -84,7 +89,10 @@ def test_export_login_history_produces_csv_with_resolved_usernames():
 
 def test_export_login_history_respects_actor_filter():
     db = _session()
+    add_parents(db, users=(2,))
     alice = User(id=1, username="alice", password_hash="x", role="SuperAdmin")
+    db.add(alice)
+    db.flush()
     db.add(alice)
     now = datetime.now(timezone.utc)
     db.add_all([
@@ -102,6 +110,8 @@ def test_export_login_history_respects_actor_filter():
 def test_failed_second_factor_appears_in_login_history_and_export():
     db = _session()
     alice = User(id=1, username="alice", password_hash="x", role="SuperAdmin")
+    db.add(alice)
+    db.flush()
     db.add(alice)
     now = datetime.now(timezone.utc)
     db.add_all([

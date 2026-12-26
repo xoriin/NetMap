@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.api.v1.discovery import import_scan_results, scan_to_read_with_inventory
 from app.db.session import Base
 from app.models.audit_log import AuditLog
@@ -51,6 +52,7 @@ def _scan(*hosts: DiscoveryHost) -> DiscoveryScan:
 
 def test_scan_read_marks_existing_changed_hosts():
     db = _session()
+    add_parents(db, devices=())
     existing = Device(
         hostname="old-host",
         ip_address="192.168.1.10",
@@ -78,6 +80,7 @@ def test_scan_read_marks_existing_changed_hosts():
 
 def test_scan_read_marks_mac_matched_host_ip_change():
     db = _session()
+    add_parents(db, devices=())
     existing = Device(
         hostname="wifi-phone",
         ip_address="192.168.1.10",
@@ -105,6 +108,7 @@ def test_scan_read_marks_mac_matched_host_ip_change():
 
 def test_discovery_import_fill_missing_does_not_override_existing_values():
     db = _session()
+    add_parents(db, devices=())
     existing = Device(
         hostname="old-host",
         ip_address="192.168.1.10",
@@ -138,6 +142,7 @@ def test_discovery_import_fill_missing_does_not_override_existing_values():
 
 def test_discovery_import_mac_match_updates_ip_only_when_enabled():
     db = _session()
+    add_parents(db, devices=())
     existing = Device(
         hostname="wifi-phone",
         ip_address="192.168.1.10",
@@ -180,6 +185,7 @@ def test_discovery_import_mac_match_updates_ip_only_when_enabled():
 
 def test_discovery_import_override_existing_replaces_selected_fields():
     db = _session()
+    add_parents(db, devices=())
     existing = Device(
         hostname="old-host",
         ip_address="192.168.1.10",
@@ -217,6 +223,7 @@ def test_discovery_import_override_existing_replaces_selected_fields():
 
 def test_discovery_import_new_only_skips_existing_devices():
     db = _session()
+    add_parents(db, devices=())
     existing = Device(hostname="old-host", ip_address="192.168.1.10", status="online")
     scan = _scan(
         DiscoveryHost(ip_address="192.168.1.10", hostname="new-host"),
@@ -241,6 +248,7 @@ def test_discovery_import_new_only_skips_existing_devices():
 
 def test_import_does_not_stamp_a_range_onto_a_cloud_group():
     db = _session()
+    add_parents(db, devices=())
     cloud = TopologyGroup(name="aws", kind="cloud", provider="AWS")
     network = TopologyGroup(name="lan")
     scan = _scan(DiscoveryHost(ip_address="192.168.1.10", hostname="host-a"))

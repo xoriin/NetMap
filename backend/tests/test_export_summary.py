@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.api.v1 import exports
 from app.db.session import Base
 from app.models import site, topology_group  # noqa: F401  (device mapper relationships)
@@ -20,7 +21,10 @@ def _session():
 
 def test_export_summary_reports_real_rows_activity_and_last_export(monkeypatch):
     db = _session()
+    add_parents(db, users=(2,), devices=())
     user = User(id=1, username="admin", password_hash="x", role="SuperAdmin")
+    db.add(user)
+    db.flush()
     db.add(user)
     db.add_all([
         Device(hostname="router", ip_address="10.0.0.1"),

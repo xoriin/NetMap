@@ -160,6 +160,7 @@ def test_orphaned_identity_is_replaced_when_user_deleted(db):
     result = login_with_claims(db, _config(), _claims())
     db.commit()
     db.query(ExternalIdentity).delete()
+    db.query(AuditLog).delete()
     db.delete(result.user)
     db.commit()
     replacement = login_with_claims(db, _config(), _claims())
@@ -395,6 +396,7 @@ def _settings_from_environment(monkeypatch, tmp_path, env: dict[str, str]):
     monkeypatch.setattr(session_module, "settings", Settings())
 
 
+@pytest.mark.sqlite_only
 def test_0087_keeps_link_by_email_on_for_existing_sso_installs(monkeypatch, tmp_path):
     from app.db.session import _migrate_oidc_link_by_email_preserve
 
@@ -405,6 +407,7 @@ def test_0087_keeps_link_by_email_on_for_existing_sso_installs(monkeypatch, tmp_
     assert _link_value(conn) == "true"
 
 
+@pytest.mark.sqlite_only
 def test_0087_uses_the_environment_when_sso_is_enabled_there(monkeypatch, tmp_path):
     from app.db.session import _migrate_oidc_link_by_email_preserve
 
@@ -414,6 +417,7 @@ def test_0087_uses_the_environment_when_sso_is_enabled_there(monkeypatch, tmp_pa
     assert _link_value(conn) == "true"
 
 
+@pytest.mark.sqlite_only
 @pytest.mark.parametrize(
     "kwargs,env",
     [
@@ -451,6 +455,7 @@ def _settings_from_env_file(monkeypatch, tmp_path, body: str):
     return loaded
 
 
+@pytest.mark.sqlite_only
 def test_0087_keeps_an_explicit_false_from_an_env_file(monkeypatch, tmp_path):
     from app.db.session import _migrate_oidc_link_by_email_preserve
 
@@ -462,6 +467,7 @@ def test_0087_keeps_an_explicit_false_from_an_env_file(monkeypatch, tmp_path):
     assert _link_value(conn) is None
 
 
+@pytest.mark.sqlite_only
 def test_0087_keeps_linking_for_sso_enabled_only_in_an_env_file(monkeypatch, tmp_path):
     from app.db.session import _migrate_oidc_link_by_email_preserve
 
@@ -473,6 +479,7 @@ def test_0087_keeps_linking_for_sso_enabled_only_in_an_env_file(monkeypatch, tmp
     assert _link_value(conn) == "true"
 
 
+@pytest.mark.sqlite_only
 def test_0087_changes_nothing_when_no_source_sets_sso(monkeypatch, tmp_path):
     from app.db.session import _migrate_oidc_link_by_email_preserve
 
@@ -482,6 +489,7 @@ def test_0087_changes_nothing_when_no_source_sets_sso(monkeypatch, tmp_path):
     assert _link_value(conn) is None
 
 
+@pytest.mark.sqlite_only
 def test_0087_lets_a_database_choice_of_sso_win_over_an_env_file(monkeypatch, tmp_path):
     from app.db.session import _migrate_oidc_link_by_email_preserve
 

@@ -146,6 +146,7 @@ def test_startup_cleanup_fails_queued_and_running_scans(factory, monkeypatch) ->
         assert sorted(scan.status for scan in db.query(DiscoveryScan).all()) == ["completed", "failed", "failed"]
 
 
+@pytest.mark.sqlite_only
 def test_migration_0090_adds_progress_columns() -> None:
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

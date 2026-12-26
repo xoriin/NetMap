@@ -375,6 +375,7 @@ def test_draft_preview_shows_an_unsaved_group_icon(env):
     assert env.get(f"/api/v1/status-pages/{pid}").json()["groups"] == []
 
 
+@pytest.mark.sqlite_only
 def test_migration_0091_adds_group_icon_and_keeps_groups():
     from sqlalchemy import text
 

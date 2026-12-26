@@ -21,7 +21,8 @@ def test_cooldown_survives_sqlite_roundtrip(service):
             row.last_triggered_at = now - timedelta(minutes=minutes)
             db.commit()
             db.refresh(row)
-            assert row.last_triggered_at.tzinfo is None
+            if engine.dialect.name == 'sqlite':
+                assert row.last_triggered_at.tzinfo is None
             assert service._cooldown_ok(row, now) is expected
         row.last_triggered_at = (now - timedelta(minutes=30)).astimezone(timezone(timedelta(hours=10)))
         assert service._cooldown_ok(row, now)

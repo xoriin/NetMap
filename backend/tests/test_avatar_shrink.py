@@ -1,3 +1,4 @@
+import pytest
 import base64
 import io
 import os
@@ -58,6 +59,7 @@ def _users_table():
     return conn
 
 
+@pytest.mark.sqlite_only
 def test_migration_shrinks_stored_avatars_and_leaves_others_alone():
     conn = _users_table()
     large = _large_photo()
@@ -75,6 +77,7 @@ def test_migration_shrinks_stored_avatars_and_leaves_others_alone():
     assert stored[4] is None
 
 
+@pytest.mark.sqlite_only
 def test_migration_skips_a_database_without_avatar_column():
     engine = create_engine("sqlite://")
     conn = engine.connect()

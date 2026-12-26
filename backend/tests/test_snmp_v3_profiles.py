@@ -220,6 +220,7 @@ def test_profile_routes_require_the_manage_permission():
         assert require_snmp_profile_manage in calls, route.path
 
 
+@pytest.mark.sqlite_only
 def test_0095_adds_columns_keeps_v2c_rows_and_is_idempotent():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     with engine.begin() as conn:
@@ -244,6 +245,7 @@ def test_0095_adds_columns_keeps_v2c_rows_and_is_idempotent():
     assert tuple(row) == ("legacy", "v2c", "gAAAA-encrypted", 161, None, None, None)
 
 
+@pytest.mark.sqlite_only
 def test_0095_on_a_fresh_schema_and_without_the_table():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     with engine.begin() as conn:

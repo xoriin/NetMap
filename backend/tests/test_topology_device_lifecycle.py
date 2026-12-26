@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
+import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -49,6 +50,7 @@ def _user(username: str, role: UserRole = UserRole.SUPER_ADMIN) -> User:
     return User(username=username, password_hash="x", role=role.value)
 
 
+@pytest.mark.sqlite_only
 def test_device_reads_restore_utc_offsets_from_sqlite():
     db = _session()
     actor = _user("admin")

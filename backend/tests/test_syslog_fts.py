@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -11,6 +12,7 @@ from app.db.firewall_session import (
 from app.models.firewall_event import FirewallEvent
 
 
+@pytest.mark.sqlite_only
 def test_firewall_event_search_uses_fts_for_raw_log_matches():
     engine = create_engine(
         "sqlite://",
@@ -63,6 +65,7 @@ def test_firewall_event_search_uses_fts_for_raw_log_matches():
         assert db.scalar(count_query) == 1
 
 
+@pytest.mark.sqlite_only
 def test_firewall_event_search_matches_raw_log_prefix_terms():
     engine = create_engine(
         "sqlite://",
@@ -137,6 +140,7 @@ def test_firewall_event_search_matches_raw_log_prefix_terms():
         assert [event.rule_id for event in db.scalars(custom_feed_query).all()] == ["testing3221"]
 
 
+@pytest.mark.sqlite_only
 def test_firewall_fts_setup_recovers_from_malformed_index():
     engine = create_engine(
         "sqlite://",

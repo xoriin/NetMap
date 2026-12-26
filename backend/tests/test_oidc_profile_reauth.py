@@ -299,6 +299,7 @@ def test_plain_login_states_never_finish_a_reauthentication(client_and_db, fake_
 # --- 0088 migration ----------------------------------------------------------
 
 
+@pytest.mark.sqlite_only
 def test_0088_adds_the_columns_and_is_idempotent():
     from sqlalchemy import create_engine, text
 

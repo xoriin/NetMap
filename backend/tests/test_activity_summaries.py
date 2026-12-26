@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.api.v1.audit import audit_summary
 from app.api.v1.discovery import observation_summary
 from app.db.session import Base
@@ -28,6 +29,7 @@ def _session():
 def test_audit_summary_counts_sign_ins_per_day_and_ranks_actions_and_users():
     db = _session()
     db.add_all([User(id=1, username="alice", password_hash="x", role="SuperAdmin"), User(id=2, username="bob", password_hash="x", role="Viewer")])
+    db.flush()
     now = datetime.now(timezone.utc)
     yesterday = now - timedelta(days=1)
     db.add_all([
@@ -56,6 +58,7 @@ def test_audit_summary_counts_sign_ins_per_day_and_ranks_actions_and_users():
 
 def test_observation_summary_counts_changes_per_day_by_type():
     db = _session()
+    add_parents(db)
     now = datetime.now(timezone.utc)
     schedule = DiscoverySchedule(owner_user_id=1, name="LAN", target="10.0.0.0/24", scan_type="ping", interval_minutes=60,
                                  confirm_large_scan=True, enabled=True, created_at=now, updated_at=now)

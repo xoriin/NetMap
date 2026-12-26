@@ -118,6 +118,7 @@ def _kinds(conn):
     return [row[0] for row in conn.execute(text("SELECT kind FROM cloud_assets ORDER BY id"))]
 
 
+@pytest.mark.sqlite_only
 def test_0082_maps_legacy_kinds_onto_the_new_built_ins():
     conn = _legacy_conn()
     legacy = ["ec2", "vm", "load_balancer", "nat_gateway", "k8s_ingress", "cdn", "database", "storage", "other", None]
@@ -127,6 +128,7 @@ def test_0082_maps_legacy_kinds_onto_the_new_built_ins():
     assert conn.execute(text("SELECT COUNT(*) FROM cloud_asset_types")).scalar() == 0
 
 
+@pytest.mark.sqlite_only
 def test_0082_keeps_unknown_kinds_as_custom_types():
     conn = _legacy_conn()
     _insert_assets(conn, ["aws_lambda", "aws_lambda", "Message Queue", "  "])
@@ -136,6 +138,7 @@ def test_0082_keeps_unknown_kinds_as_custom_types():
     assert [tuple(row) for row in types] == [("aws_lambda", "Aws lambda"), ("message_queue", "Message Queue")]
 
 
+@pytest.mark.sqlite_only
 def test_0082_is_idempotent():
     conn = _legacy_conn()
     _insert_assets(conn, ["ec2", "aws_lambda", "cdn"])
@@ -145,6 +148,7 @@ def test_0082_is_idempotent():
     assert (_kinds(conn), conn.execute(text("SELECT value, label FROM cloud_asset_types")).fetchall()) == first
 
 
+@pytest.mark.sqlite_only
 def test_0082_on_a_database_without_cloud_assets_only_creates_the_table():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     conn = engine.connect()
@@ -153,6 +157,7 @@ def test_0082_on_a_database_without_cloud_assets_only_creates_the_table():
     assert "cloud_assets" not in inspect(conn).get_table_names()
 
 
+@pytest.mark.sqlite_only
 def test_fresh_install_creates_cloud_asset_types_and_records_0082(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     monkeypatch.setattr(db_session, "engine", engine)
@@ -164,6 +169,7 @@ def test_fresh_install_creates_cloud_asset_types_and_records_0082(monkeypatch):
         assert conn.execute(text("PRAGMA integrity_check")).scalar() == "ok"
 
 
+@pytest.mark.sqlite_only
 def test_0082_preserves_non_ascii_and_punctuation_only_legacy_types():
     conn = _legacy_conn()
     _insert_assets(conn, ["服务器", "!!!", "  "])

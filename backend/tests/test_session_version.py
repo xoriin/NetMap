@@ -187,6 +187,7 @@ def _engine():
     return create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 
 
+@pytest.mark.sqlite_only
 def test_migration_0085_upgrades_existing_users_idempotently():
     engine = _engine()
     with engine.begin() as conn:
@@ -199,6 +200,7 @@ def test_migration_0085_upgrades_existing_users_idempotently():
         assert conn.execute(text("SELECT token_version FROM users WHERE id = 2")).scalar_one() == 0
 
 
+@pytest.mark.sqlite_only
 def test_migration_0085_fresh_install_and_rerun(monkeypatch):
     engine = _engine()
     monkeypatch.setattr(db_session, "engine", engine)

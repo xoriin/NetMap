@@ -43,6 +43,7 @@ def test_zero_disables_and_range_is_still_bounded():
         SystemSettingsUpdate(idle_timeout_minutes=481)
 
 
+@pytest.mark.sqlite_only
 def test_upgrade_keeps_the_previous_fifteen_minute_default():
     conn = _connection()
     _add_user(conn)
@@ -52,6 +53,7 @@ def test_upgrade_keeps_the_previous_fifteen_minute_default():
     assert _idle_value(conn) == "15"
 
 
+@pytest.mark.sqlite_only
 def test_upgrade_keeps_an_explicitly_configured_timeout():
     conn = _connection()
     _add_user(conn)
@@ -64,6 +66,7 @@ def test_upgrade_keeps_an_explicitly_configured_timeout():
     assert _idle_value(conn) == "45"
 
 
+@pytest.mark.sqlite_only
 def test_fresh_database_gets_no_stored_timeout():
     conn = _connection()
 

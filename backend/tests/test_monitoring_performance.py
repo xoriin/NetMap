@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 
@@ -414,6 +415,7 @@ def _uptime_aggregate_plans(db):
     return plans
 
 
+@pytest.mark.sqlite_only
 def test_uptime_rollups_are_covered_by_an_index():
     """The 24 h/7 d rollups must not fall back to a table lookup per row.
 

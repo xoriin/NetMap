@@ -90,6 +90,7 @@ def test_location_can_be_created_without_a_provider_account():
         assert fetched.name == 'Unassigned HQ'
 
 
+@pytest.mark.sqlite_only
 def test_location_migration_keeps_ambiguous_legacy_data_and_is_idempotent():
     engine=create_engine('sqlite://')
     with engine.begin() as conn:
@@ -108,6 +109,7 @@ def test_location_migration_keeps_ambiguous_legacy_data_and_is_idempotent():
         assert conn.execute(text('SELECT COUNT(*) FROM external_locations')).scalar()==0
 
 
+@pytest.mark.sqlite_only
 def test_location_migration_on_fresh_schema():
     engine=create_engine('sqlite://')
     Base.metadata.create_all(engine)

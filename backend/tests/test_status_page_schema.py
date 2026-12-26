@@ -2,7 +2,7 @@ import json
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.pool import StaticPool
 
 from app.db.session import _migrate_status_pages
@@ -49,6 +49,7 @@ def test_fresh_schema_has_status_tables_and_rule_columns():
     assert {"open_incident", "incident_min_failures"} <= cols
 
 
+@pytest.mark.sqlite_only
 def test_migration_backfills_rule_defaults_by_event_type():
     engine = _legacy_engine()
     with engine.begin() as conn:
@@ -59,6 +60,7 @@ def test_migration_backfills_rule_defaults_by_event_type():
     assert "device_offline" in OPEN_INCIDENT_DEFAULT_EVENTS
 
 
+@pytest.mark.sqlite_only
 def test_migration_is_idempotent():
     engine = _legacy_engine()
     with engine.begin() as conn:
@@ -76,6 +78,7 @@ def test_migration_is_idempotent():
     assert second[0][0].open_incident == 0
 
 
+@pytest.mark.sqlite_only
 def test_migration_creates_active_source_index_on_existing_table():
     db = make_session()
     with db.get_bind().begin() as conn:
@@ -87,6 +90,7 @@ def test_migration_creates_active_source_index_on_existing_table():
     assert "WHERE active = 1" in sql
 
 
+@pytest.mark.sqlite_only
 def test_migration_creates_monitor_history_index():
     db = make_session()
     with db.get_bind().begin() as conn:
@@ -97,6 +101,7 @@ def test_migration_creates_monitor_history_index():
     assert columns == ["monitor_id", "checked_at", "status", "response_time_ms"]
 
 
+@pytest.mark.sqlite_only
 def test_network_admin_gets_permission_in_stored_role_matrix():
     engine = _legacy_engine()
     stored = {"NetworkAdmin": ["alert_write"], "Viewer": ["tools_passive"]}
@@ -177,7 +182,7 @@ def test_page_slug_visibility_and_accent_constraints():
                    dict(slug="ok", visibility="hidden"), dict(slug="ok", heartbeat_window="7d"),
                    dict(slug="ok", accent="red")):
         db.add(StatusPage(name="n", **kwargs))
-        with pytest.raises(IntegrityError):
+        with pytest.raises((IntegrityError, DataError)):
             db.commit()
         db.rollback()
     db.add(StatusPage(slug="a-1", name="n", accent="#0a1b2c"))

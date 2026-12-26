@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.api.v1.discovery import resolve_all_observations
 from app.db.session import Base
 from app.models.audit_log import AuditLog
@@ -70,6 +71,7 @@ def _schedule() -> DiscoverySchedule:
 
 def test_scheduled_discovery_auto_applies_mac_matched_ip_change():
     db = _session()
+    add_parents(db)
     existing = Device(
         hostname="wifi-phone",
         ip_address="192.168.1.10",
@@ -102,6 +104,7 @@ def test_scheduled_discovery_auto_applies_mac_matched_ip_change():
 
 def test_scheduled_discovery_ip_conflict_creates_observation():
     db = _session()
+    add_parents(db)
     existing = Device(
         hostname="wifi-phone",
         ip_address="192.168.1.10",
@@ -134,6 +137,7 @@ def test_scheduled_discovery_ip_conflict_creates_observation():
 
 def test_scheduled_discovery_waits_before_recording_disappeared_host():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -160,6 +164,7 @@ def test_scheduled_discovery_waits_before_recording_disappeared_host():
 
 def test_scheduled_discovery_records_disappeared_after_three_missed_scans():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -217,6 +222,7 @@ def _observation(schedule_id: int, obs_type: str, *, status: str = "open", ip: s
 
 def test_reappearing_host_auto_resolves_open_disappeared_observation():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -242,6 +248,7 @@ def test_reappearing_host_auto_resolves_open_disappeared_observation():
 
 def test_resolved_new_device_with_mac_is_not_re_raised():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -271,6 +278,7 @@ def test_resolved_new_device_with_mac_is_not_re_raised():
 
 def test_resolved_new_device_without_mac_suppressed_only_within_window():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -301,6 +309,7 @@ def test_resolved_new_device_without_mac_suppressed_only_within_window():
 
 def test_intermittent_host_does_not_re_raise_disappeared():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -338,6 +347,7 @@ def test_intermittent_host_does_not_re_raise_disappeared():
 
 def test_resolve_all_observations_resolves_open_and_acknowledged_only():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()
@@ -370,6 +380,7 @@ def test_resolve_all_observations_resolves_open_and_acknowledged_only():
 
 def test_resolve_all_observations_is_a_noop_when_nothing_open():
     db = _session()
+    add_parents(db)
     schedule = _schedule()
     db.add(schedule)
     db.commit()

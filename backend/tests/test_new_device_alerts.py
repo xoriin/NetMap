@@ -230,6 +230,7 @@ def test_email_lists_the_sign_in_and_needs_smtp(monkeypatch):
     assert captured["content"].heading == "New sign-in to your account"
 
 
+@pytest.mark.sqlite_only
 def test_migration_0092_adds_the_opt_out_switched_on():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

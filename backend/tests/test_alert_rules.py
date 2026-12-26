@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from parents import add_parents
 from app.db.session import Base
 from app.models import device, site, snmp_profile, topology_group  # noqa: F401  (mapper config)
 from app.models.alert_rule import AlertRule
@@ -154,6 +155,7 @@ def test_ping_loss_message_includes_pct_and_threshold():
 
 def test_ping_loss_breaches_computes_pct_over_window(monkeypatch):
     db = _history_session()
+    add_parents(db)
     now = datetime.now(timezone.utc)
     rows = (
         [{"device_id": 1, "checked_at": now - timedelta(minutes=m), "status": "offline"} for m in (5, 10, 15, 20)]
@@ -178,6 +180,7 @@ def test_ping_loss_breaches_computes_pct_over_window(monkeypatch):
 
 def test_ping_loss_breaches_skips_below_threshold_unscoped_devices_and_small_samples(monkeypatch):
     db = _history_session()
+    add_parents(db)
     now = datetime.now(timezone.utc)
     # device 1: below threshold
     db.add_all([
@@ -204,6 +207,7 @@ def test_ping_loss_breaches_skips_below_threshold_unscoped_devices_and_small_sam
 
 def test_ping_loss_breaches_respects_cooldown_and_device_scope(monkeypatch):
     db = _history_session()
+    add_parents(db)
     now = datetime.now(timezone.utc)
     db.add_all([
         DeviceMonitorHistory(device_id=1, checked_at=now - timedelta(minutes=m), status="offline", port_results="[]")

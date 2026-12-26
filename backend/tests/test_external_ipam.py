@@ -299,6 +299,7 @@ def test_migration_report_returns_none_for_partial_json(session):
     assert external_migration_report(db=session, user=_reader()) is None
 
 
+@pytest.mark.sqlite_only  # a device id with no device
 def test_saved_cloud_resources_remain_readable_without_assignments_or_devices(session):
     from app.api.v1.ipam import list_saved_cloud_assets
 

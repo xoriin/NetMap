@@ -1,9 +1,12 @@
+import pytest
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import StaticPool
 
 from app.db import session
 from app.db.session import _migrate_role_varchar, _migrate_user_schema_repair
 from app.models.user import User
+
+pytestmark = pytest.mark.sqlite_only
 
 
 def _connection():

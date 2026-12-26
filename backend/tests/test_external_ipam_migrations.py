@@ -28,6 +28,8 @@ from app.db.session import (
     _migrate_user_schema_repair,
 )
 
+pytestmark = pytest.mark.sqlite_only
+
 
 def _run_migration_0078(conn):
     _migrate_external_ip_addresses(conn, None)
