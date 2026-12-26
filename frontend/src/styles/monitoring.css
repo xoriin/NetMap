@@ -3225,6 +3225,7 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
   box-shadow: 0 24px 64px rgba(15, 23, 42, 0.2), var(--nm-shadow-md);
   overflow: hidden;
 }
+.monitor-form-modal > .modal-footer { flex: 0 0 auto; }
 .monitor-form-modal .modal-header {
   flex: 0 0 auto;
   border-bottom-color: var(--nm-border);
@@ -3238,22 +3239,6 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
   background: var(--nm-modal-shell);
   overflow: hidden;
 }
-.monitor-form-modal .monitor-form label {
-  gap: 7px;
-  color: var(--nm-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.monitor-form-modal .monitor-form .nm-input,
-.monitor-form-modal .monitor-form .nm-select {
-  border-color: var(--nm-border-strong);
-  background: var(--nm-surface);
-  color: var(--nm-text);
-  font-size: 13px;
-}
-.monitor-form-modal .monitor-form .nm-input::placeholder {
-  color: var(--nm-text-faint);
-}
 .monitor-form-tabbed-window {
   display: flex;
   flex: 1 1 auto;
@@ -3262,6 +3247,7 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
 }
 .monitor-form-nav.mon-panel-tabs {
   display: flex;
+  flex: 0 0 auto;
   align-items: flex-end;
   gap: 6px;
   padding: 0 10px;
@@ -3366,20 +3352,6 @@ body.theme-dark .monitor-form-modal .monitor-form {
 body.theme-dark .monitor-form-window,
 body.theme-dark .monitor-form-section {
   background: var(--nm-modal-section);
-}
-body.theme-dark .monitor-form-modal .monitor-form label {
-  color: var(--nm-modal-label);
-}
-body.theme-dark .monitor-form-modal .monitor-form .nm-input,
-body.theme-dark .monitor-form-modal .monitor-form .nm-select {
-  border-color: var(--nm-border-strong);
-  background: var(--nm-modal-input);
-  color: var(--nm-text);
-  color-scheme: dark;
-}
-body.theme-dark .monitor-form-modal .monitor-form .nm-input:hover,
-body.theme-dark .monitor-form-modal .monitor-form .nm-select:hover {
-  border-color: color-mix(in srgb, var(--nm-accent) 34%, var(--nm-border-strong));
 }
 
 @media (max-width: 960px) {

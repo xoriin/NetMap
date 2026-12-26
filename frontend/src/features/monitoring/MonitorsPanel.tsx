@@ -5,7 +5,7 @@ import { IconGauge, IconPlugConnected, IconWifi, IconWifiOff } from "@tabler/ico
 import { api, type HttpMethod, type Monitor, type MonitorCheckHistoryPoint, type MonitorPayload } from "../../api/client";
 import { DashStat } from "../../components/DashStat";
 import { HeartbeatBar } from "../../components/HeartbeatBar";
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
 import { TableSkeleton } from "../../components/Skeleton";
@@ -555,9 +555,15 @@ export function MonitorsPanel({
           size="lg"
           modalClassName="monitor-form-modal"
           onCancel={() => setShowForm(false)}
-          headerSubmitFormId="monitor-form"
-          headerSubmitLabel={formBusy ? "Saving…" : editingId !== null ? "Save" : "Add endpoint"}
-          headerSubmitDisabled={formBusy}
+          titleIcon={<Globe size={18} />}
+          footer={(
+            <ModalFooterActions
+              onCancel={() => setShowForm(false)}
+              formId="monitor-form"
+              primaryLabel={formBusy ? "Saving…" : editingId !== null ? "Save changes" : "Add endpoint"}
+              primaryDisabled={formBusy}
+            />
+          )}
         >
           <form id="monitor-form" className="modal-form monitor-form" onSubmit={(e) => void saveMonitor(e)}>
             {formError && <div className="form-error">{formError}</div>}
