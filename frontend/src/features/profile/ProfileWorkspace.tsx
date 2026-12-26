@@ -6,6 +6,7 @@ import {
   Camera,
   CircleUserRound,
   KeyRound,
+  Link2,
   LockKeyhole,
   Palette,
   ShieldCheck,
@@ -16,7 +17,7 @@ import { EntityChip } from "../../components/EntityChip";
 import { api, ApiError, type ApiKey, type ApiKeyExpiryDays, type LinkedIdentity, type OidcStatus, type TotpSetup, type User } from "../../api/client";
 import { useToast } from "../../components/Toast";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { RecoveryCodesView, TotpEnrolment } from "../auth/TotpEnrolment";
 import { takeSsoProfileNotice } from "../auth/ssoCallback";
 import { useTheme } from "../../providers/ThemeProvider";
@@ -245,9 +246,15 @@ function ApiKeysPanel({ accessToken, onActiveCountChange }: { accessToken: strin
         <Modal
           title="Create API key"
           onCancel={() => { setShowCreateModal(false); setNewKeyName(""); setNewKeyExpiry(null); }}
-          headerSubmitLabel={keysBusy ? "Creating…" : "Create key"}
-          headerSubmitFormId="api-key-create-form"
-          headerSubmitDisabled={keysBusy || !newKeyName.trim()}
+          titleIcon={<KeyRound size={18} />}
+          footer={(
+            <ModalFooterActions
+              onCancel={() => { setShowCreateModal(false); setNewKeyName(""); setNewKeyExpiry(null); }}
+              formId="api-key-create-form"
+              primaryLabel={keysBusy ? "Creating…" : "Create key"}
+              primaryDisabled={keysBusy || !newKeyName.trim()}
+            />
+          )}
         >
           <form id="api-key-create-form" className="modal-form" onSubmit={(e) => void createKey(e)}>
             <div className="nm-alert nm-alert--warning" role="note">
@@ -282,7 +289,17 @@ function ApiKeysPanel({ accessToken, onActiveCountChange }: { accessToken: strin
       )}
 
       {createdKey && (
-        <Modal title="API key created" onCancel={() => setCreatedKey(null)}>
+        <Modal
+          title="API key created"
+          titleIcon={<KeyRound size={18} />}
+          onCancel={() => setCreatedKey(null)}
+          footer={(
+            <>
+              <button type="button" className="nm-btn" onClick={() => setCreatedKey(null)}>Done</button>
+              <button type="button" className="nm-btn nm-btn--primary" onClick={() => void copyCreatedKey()}>Copy to clipboard</button>
+            </>
+          )}
+        >
           <div className="modal-form">
             <div className="nm-alert nm-alert--warning" role="alert">
               <AlertTriangle size={17} aria-hidden="true" />
@@ -292,14 +309,6 @@ function ApiKeysPanel({ accessToken, onActiveCountChange }: { accessToken: strin
               Your new API key
               <input className="nm-table-mono" readOnly value={createdKey} onFocus={(e) => e.target.select()} />
             </label>
-            <div className="profile-form-actions">
-              <button type="button" className="nm-btn nm-btn--primary" onClick={() => void copyCreatedKey()}>
-                Copy to clipboard
-              </button>
-              <button type="button" className="nm-btn nm-btn--secondary" onClick={() => setCreatedKey(null)}>
-                Done
-              </button>
-            </div>
           </div>
         </Modal>
       )}
@@ -605,6 +614,8 @@ export function ProfileWorkspace({
       setPwBusy(false);
     }
   }
+
+  const [totpFooter, setTotpFooter] = useState<HTMLElement | null>(null);
 
   function resetTotpModal(kind: "setup" | "disable" | "regenerate" | null) {
     totpSession.current += 1;
@@ -1126,33 +1137,55 @@ export function ProfileWorkspace({
       <ApiKeysPanel accessToken={accessToken} onActiveCountChange={setActiveKeyCount} />
 
       {totpModal === "setup" && (
-        <Modal title="Set up two-factor authentication" onCancel={closeTotpModal} dismissible={!setupCodesShown}>
+        <Modal
+          title="Set up two-factor authentication"
+          titleIcon={<ShieldCheck size={18} />}
+          onCancel={closeTotpModal}
+          dismissible={!setupCodesShown}
+          footer={totpSetup ? (
+            <>
+              {!setupCodesShown && <button type="button" className="nm-btn" onClick={closeTotpModal}>Cancel</button>}
+              <span className="modal-footer-slot" ref={setTotpFooter} />
+            </>
+          ) : <ModalFooterActions onCancel={closeTotpModal} formId="totp-password-form" primaryLabel="Continue" primaryDisabled={totpBusy} />}
+        >
           {totpSetup ? (
             <div className="modal-form">
-              <TotpEnrolment start={startTotp} confirm={confirmTotp} onDone={closeTotpModal} onRecoveryCodes={() => setSetupCodesShown(true)} buttonClassName="nm-btn nm-btn--primary" linkClassName="nm-btn nm-btn--sm nm-btn--ghost" doneLabel="Done" />
+              <TotpEnrolment start={startTotp} confirm={confirmTotp} onDone={closeTotpModal} onRecoveryCodes={() => setSetupCodesShown(true)} buttonClassName="nm-btn nm-btn--primary" linkClassName="nm-btn nm-btn--sm nm-btn--ghost" doneLabel="Done" actionsTarget={totpFooter} />
             </div>
           ) : (
-            <form className="modal-form" onSubmit={(e) => void submitTotpSetupPassword(e)}>
+            <form id="totp-password-form" className="modal-form" onSubmit={(e) => void submitTotpSetupPassword(e)}>
               <label className="nm-field">
                 Current password
                 <input className="nm-input" type="password" autoComplete="current-password" autoFocus required value={totpPassword} onChange={(e) => setTotpPassword(e.target.value)} />
               </label>
-              {totpError && <div className="form-error">{totpError}</div>}
-              <div className="profile-form-actions">
-                <button type="submit" className="nm-btn nm-btn--primary" disabled={totpBusy}>Continue</button>
-              </div>
+              {totpError && <div className="form-error" role="alert">{totpError}</div>}
             </form>
           )}
         </Modal>
       )}
       {(totpModal === "disable" || totpModal === "regenerate") && (
-        <Modal title={totpModal === "disable" ? "Turn off two-factor authentication" : "New recovery codes"} onCancel={closeTotpModal} dismissible={!newCodes}>
+        <Modal
+          title={totpModal === "disable" ? "Turn off two-factor authentication" : "New recovery codes"}
+          titleIcon={<ShieldCheck size={18} />}
+          onCancel={closeTotpModal}
+          dismissible={!newCodes}
+          footer={newCodes ? <span className="modal-footer-slot" ref={setTotpFooter} /> : (
+            <ModalFooterActions
+              onCancel={closeTotpModal}
+              formId="totp-manage-form"
+              danger={totpModal === "disable"}
+              primaryLabel={totpModal === "disable" ? "Turn off" : "Generate new codes"}
+              primaryDisabled={totpBusy}
+            />
+          )}
+        >
           {newCodes ? (
             <div className="modal-form">
-              <RecoveryCodesView codes={newCodes} onDone={closeTotpModal} buttonClassName="nm-btn nm-btn--primary" linkClassName="nm-btn nm-btn--sm nm-btn--ghost" doneLabel="Done" />
+              <RecoveryCodesView codes={newCodes} onDone={closeTotpModal} buttonClassName="nm-btn nm-btn--primary" linkClassName="nm-btn nm-btn--sm nm-btn--ghost" doneLabel="Done" actionsTarget={totpFooter} />
             </div>
           ) : (
-            <form className="modal-form" onSubmit={(e) => void submitTotpManage(e)}>
+            <form id="totp-manage-form" className="modal-form" onSubmit={(e) => void submitTotpManage(e)}>
               <label className="nm-field">
                 Current password
                 <input className="nm-input" type="password" autoComplete="current-password" required value={totpPassword} onChange={(e) => setTotpPassword(e.target.value)} />
@@ -1162,19 +1195,32 @@ export function ProfileWorkspace({
                 <input className="nm-input" autoComplete="one-time-code" required value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
                 <span className="profile-field-hint">You can also use a recovery code.</span>
               </label>
-              {totpError && <div className="form-error">{totpError}</div>}
-              <div className="profile-form-actions">
-                <button type="submit" className={`nm-btn ${totpModal === "disable" ? "nm-btn--danger" : "nm-btn--primary"}`} disabled={totpBusy}>
-                  {totpModal === "disable" ? "Turn off" : "Generate new codes"}
-                </button>
-              </div>
+              {totpError && <div className="form-error" role="alert">{totpError}</div>}
             </form>
           )}
         </Modal>
       )}
       {ssoModal && (
-        <Modal title={ssoModal.kind === "link" ? "Link single sign-on" : "Unlink single sign-on"} onCancel={closeSsoModal}>
-          <form className="modal-form" onSubmit={(e) => void submitSso(e)}>
+        <Modal
+          title={ssoModal.kind === "link" ? "Link single sign-on" : "Unlink single sign-on"}
+          titleIcon={<Link2 size={18} />}
+          onCancel={closeSsoModal}
+          footer={(
+            <>
+              <button type="button" className="nm-btn" onClick={closeSsoModal}>Cancel</button>
+              <button
+                type="submit"
+                form="sso-form"
+                className={`nm-btn ${ssoModal.kind === "unlink" ? "nm-btn--danger" : "nm-btn--primary"}`}
+                disabled={ssoBusy || ssoRetry.active || (ssoModal.kind === "link" && ssoUnavailable)}
+                aria-describedby={ssoRetry.active || ssoError?.field === null ? ssoFormErrorId : undefined}
+              >
+                {ssoBusy ? "Checking…" : ssoModal.kind === "link" ? `Continue to ${ssoProvider}` : "Unlink"}
+              </button>
+            </>
+          )}
+        >
+          <form id="sso-form" className="modal-form" onSubmit={(e) => void submitSso(e)}>
             <label className="nm-field">
               Current password
               <input
@@ -1218,16 +1264,6 @@ export function ProfileWorkspace({
             ) : (
               ssoError?.field === null && <div className="form-error" role="alert" id={ssoFormErrorId}>{ssoError.message}</div>
             )}
-            <div className="profile-form-actions">
-              <button
-                type="submit"
-                className={`nm-btn ${ssoModal.kind === "unlink" ? "nm-btn--danger" : "nm-btn--primary"}`}
-                disabled={ssoBusy || ssoRetry.active || (ssoModal.kind === "link" && ssoUnavailable)}
-                aria-describedby={ssoRetry.active || ssoError?.field === null ? ssoFormErrorId : undefined}
-              >
-                {ssoBusy ? "Checking…" : ssoModal.kind === "link" ? `Continue to ${ssoProvider}` : "Unlink"}
-              </button>
-            </div>
           </form>
         </Modal>
       )}

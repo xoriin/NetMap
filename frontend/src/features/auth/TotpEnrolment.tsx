@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { Info } from "lucide-react";
 import type { TotpSetup } from "../../api/client";
@@ -11,6 +12,8 @@ type Props = {
   buttonClassName?: string;
   linkClassName?: string;
   doneLabel?: string;
+  /** A popup passes its footer here so the main button sits with the other footer buttons. */
+  actionsTarget?: HTMLElement | null;
   /** A live 429 countdown from the caller: shown in place of the error, and Verify waits until it clears. */
   retryMessage?: string | null;
 };
@@ -21,9 +24,16 @@ type RecoveryCodesViewProps = {
   buttonClassName?: string;
   linkClassName?: string;
   doneLabel?: string;
+  /** A popup passes its footer here so the main button sits with the other footer buttons. */
+  actionsTarget?: HTMLElement | null;
 };
 
-export function RecoveryCodesView({ codes, onDone, buttonClassName, linkClassName, doneLabel = "Continue" }: RecoveryCodesViewProps) {
+function placeAction(button: ReactNode, target?: HTMLElement | null) {
+  if (target === undefined) return button;
+  return target ? createPortal(button, target) : null;
+}
+
+export function RecoveryCodesView({ codes, onDone, buttonClassName, linkClassName, doneLabel = "Continue", actionsTarget }: RecoveryCodesViewProps) {
   const [saved, setSaved] = useState(false);
 
   function download() {
@@ -47,12 +57,13 @@ export function RecoveryCodesView({ codes, onDone, buttonClassName, linkClassNam
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
         <span>I've saved these recovery codes</span>
       </label>
-      <button type="button" className={buttonClassName} disabled={!saved} onClick={onDone}>{doneLabel}</button>
+      {placeAction(<button type="button" className={buttonClassName} disabled={!saved} onClick={onDone}>{doneLabel}</button>, actionsTarget)}
     </div>
   );
 }
 
-export function TotpEnrolment({ start, confirm, onDone, onRecoveryCodes, buttonClassName, linkClassName, doneLabel = "Continue", retryMessage = null }: Props) {
+export function TotpEnrolment({ start, confirm, onDone, onRecoveryCodes, buttonClassName, linkClassName, doneLabel = "Continue", retryMessage = null, actionsTarget }: Props) {
+  const formId = useId();
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [qr, setQr] = useState<string>("");
   const [code, setCode] = useState("");
@@ -98,11 +109,11 @@ export function TotpEnrolment({ start, confirm, onDone, onRecoveryCodes, buttonC
   }
 
   if (codes) {
-    return <RecoveryCodesView codes={codes} onDone={onDone} buttonClassName={buttonClassName} linkClassName={linkClassName} doneLabel={doneLabel} />;
+    return <RecoveryCodesView codes={codes} onDone={onDone} buttonClassName={buttonClassName} linkClassName={linkClassName} doneLabel={doneLabel} actionsTarget={actionsTarget} />;
   }
 
   return (
-    <form className="totp-enrolment" onSubmit={(e) => void submit(e)}>
+    <form id={formId} className="totp-enrolment" onSubmit={(e) => void submit(e)}>
       <p className="auth-reset-info">Scan this with your authenticator app, then enter the 6-digit code it shows.</p>
       {qr ? <img className="totp-qr" src={qr} width={176} height={176} alt="QR code for your authenticator app" /> : <div className="totp-qr" aria-busy="true" />}
       {setup && (
@@ -119,7 +130,7 @@ export function TotpEnrolment({ start, confirm, onDone, onRecoveryCodes, buttonC
         <input required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} />
       </label>
       {(retryMessage ?? error) && <div className="form-error">{retryMessage ?? error}</div>}
-      <button type="submit" className={buttonClassName} disabled={busy || !setup || throttled}>{busy ? "Verifying…" : "Verify"}</button>
+      {placeAction(<button type="submit" form={formId} className={buttonClassName} disabled={busy || !setup || throttled}>{busy ? "Verifying…" : "Verify"}</button>, actionsTarget)}
     </form>
   );
 }
