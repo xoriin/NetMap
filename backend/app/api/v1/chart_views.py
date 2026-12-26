@@ -5,9 +5,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
+from app.db.dialects import upsert
 from app.db.session import get_db
 from app.models.chart_view import ChartView
 from app.models.user import User
@@ -41,7 +41,7 @@ def save_view(
     chart_id: str, options: ChartViewOptions, current_user: CurrentUser, db: Database
 ) -> ChartViewOptions:
     chart_id = _chart_id(chart_id)
-    statement = insert(ChartView).values(
+    statement = upsert(db.get_bind().dialect.name, ChartView).values(
         user_id=current_user.id, chart_id=chart_id, options=options.model_dump_json()
     )
     db.execute(

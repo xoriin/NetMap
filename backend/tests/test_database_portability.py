@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.schema import CreateIndex, CreateTable
 
@@ -33,3 +34,16 @@ def test_sqlite_schema_keeps_its_own_checks():
     assert "WHERE active = 1" in ddl
     assert " ~ " not in ddl
     assert "tsvector" not in ddl
+
+
+@pytest.mark.parametrize("name", ["sqlite", "postgresql"])
+def test_upsert_uses_the_database_in_use(name):
+    from app.db.dialects import upsert
+    from app.models.chart_view import ChartView
+
+    dialect = {"sqlite": sqlite, "postgresql": postgresql}[name].dialect()
+    statement = upsert(name, ChartView).values(user_id=1, chart_id="a", options="{}")
+    statement = statement.on_conflict_do_update(
+        index_elements=["user_id", "chart_id"], set_={"options": statement.excluded.options}
+    )
+    assert "ON CONFLICT (user_id, chart_id) DO UPDATE" in str(statement.compile(dialect=dialect))
