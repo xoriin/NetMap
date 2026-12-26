@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { IconArrowRight } from "@tabler/icons-react";
 import { api, type DiscoveryObservation } from "../api/client";
 import type { AppRoute } from "../routes";
+import { Radar } from "lucide-react";
 import { Modal } from "./Modal";
 import { useConfirm } from "./ConfirmDialog";
 import { TableSkeleton } from "./Skeleton";
@@ -137,7 +138,7 @@ export function ObservationsAlert({
       </div>
 
       {modalOpen && (
-        <Modal title="Network changes" wide onCancel={() => { setModalOpen(false); setActionError(null); }}>
+        <Modal title="Network changes" titleIcon={<Radar size={18} />} wide onCancel={() => { setModalOpen(false); setActionError(null); }}>
           <div className="obs-modal-body">
             {actionError && <div className="error-banner">{actionError}</div>}
             <div className="obs-modal-hint-row">

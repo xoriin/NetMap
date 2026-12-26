@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Palette } from "lucide-react";
 import { Modal } from "./Modal";
 import { PanelSkeleton } from "./Skeleton";
 import {
@@ -136,7 +137,7 @@ export function IconManagerModal({
   }
 
   return (
-    <Modal title="Icon Manager" onCancel={onClose} modalClassName="icon-mgr-modal" bodyClassName="modal-body--flush">
+    <Modal title="Icon Manager" titleIcon={<Palette size={18} />} onCancel={onClose} modalClassName="icon-mgr-modal" bodyClassName="modal-body--flush">
       <div className="icon-mgr-tabs">
         {(["packs", "import"] as const).map((t) => (
           <button key={t} type="button" className={`icon-mgr-tab${tab === t ? " active" : ""}`} onClick={() => setTab(t)}>

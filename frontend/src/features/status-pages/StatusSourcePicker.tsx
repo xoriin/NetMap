@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ListPlus, Search } from "lucide-react";
 import { Modal } from "../../components/Modal";
 import { TableSkeleton } from "../../components/Skeleton";
 import { sourceKey, type StatusItemSource, type StatusSources } from "./statusPagesEditorApi";
@@ -131,6 +131,7 @@ export function StatusSourcePicker({
   return (
     <Modal
       title="Add item"
+      titleIcon={<ListPlus size={18} />}
       size="lg"
       onCancel={onCancel}
       bodyClassName="modal-body status-source-picker"

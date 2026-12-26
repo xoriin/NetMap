@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { NotificationDelivery, NotificationProfile } from "../../api/client";
+import { Bell } from "lucide-react";
 import { Modal } from "../../components/Modal";
 import { formatEventTime } from "../../utils/format";
 import { notificationProfileMethodLabel, notificationTargetLabel } from "./notificationProfiles";
@@ -44,6 +45,7 @@ export function AlertDeliveryModal({ delivery, related, profiles, triggerName, s
   return (
     <Modal
       title={delivery.rule_name || "Alert notification"}
+      titleIcon={<Bell size={18} />}
       size="lg"
       onCancel={onClose}
       modalClassName="alert-delivery-modal"

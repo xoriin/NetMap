@@ -533,6 +533,7 @@ export function CloudAssetDetails({
       {deviceSeed && failedLink && (
         <Modal
           title="Link the created device"
+          titleIcon={<Link2 size={18} />}
           onCancel={() => { if (!busy) { setDeviceSeed(null); setFailedLink(null); } }}
           footer={(
             <>
@@ -543,7 +544,7 @@ export function CloudAssetDetails({
             </>
           )}
         >
-          <p>
+          <p className="modal-body">
             {deviceLabel(failedLink)} was added to Inventory, but linking it to {name} failed.
             Retry the link, or cancel to keep the device without this link.
           </p>

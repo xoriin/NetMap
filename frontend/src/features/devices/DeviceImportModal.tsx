@@ -84,7 +84,7 @@ export function DeviceImportModal({
   ) : undefined;
 
   return (
-    <Modal title="Import devices" onCancel={onClose} size="lg" bodyClassName="modal-body modal-body--flush" footer={footer}>
+    <Modal title="Import devices" titleIcon={<Upload size={18} />} onCancel={onClose} size="lg" bodyClassName="modal-body modal-body--flush" footer={footer}>
       <div className="import-modal-body">
         {!fileName && (
           <label

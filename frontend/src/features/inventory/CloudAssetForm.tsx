@@ -44,7 +44,7 @@ export function CloudAssetForm({ accessToken, providers, devices, types, canCrea
   }
   return <Modal title="Add cloud asset" titleIcon={<Cloud size={18} />} onCancel={onCancel} dismissible={!busy}
     footer={<>
-      <button type="button" className="nm-btn nm-btn--secondary" disabled={busy} onClick={onCancel}>Cancel</button>
+      <button type="button" className="nm-btn" disabled={busy} onClick={onCancel}>Cancel</button>
       <button type="submit" form={formId} className="nm-btn nm-btn--primary" disabled={busy || addingType || !name.trim()}>{busy ? "Adding…" : "Add asset"}</button>
     </>}>
     <form id={formId} className="modal-form" onSubmit={event => void submit(event)}>

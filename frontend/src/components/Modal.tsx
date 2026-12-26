@@ -33,9 +33,6 @@ export function Modal({
   footer,
   headerActions,
   headerExtra,
-  headerSubmitDisabled = false,
-  headerSubmitFormId,
-  headerSubmitLabel,
   modalClassName,
   onCancel,
   size = "md",
@@ -49,14 +46,11 @@ export function Modal({
   footer?: React.ReactNode;
   headerActions?: React.ReactNode;
   headerExtra?: React.ReactNode;
-  headerSubmitDisabled?: boolean;
-  headerSubmitFormId?: string;
-  headerSubmitLabel?: string;
   modalClassName?: string;
   onCancel: () => void;
   size?: ModalSize;
   title: string;
-  titleIcon?: React.ReactNode;
+  titleIcon: React.ReactNode;
   wide?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -133,16 +127,6 @@ export function Modal({
             {headerExtra}
           </div>
           <div className="modal-header-actions">
-            {headerSubmitLabel && headerSubmitFormId && (
-              <button
-                type="submit"
-                className="nm-btn nm-btn--sm nm-btn--primary"
-                form={headerSubmitFormId}
-                disabled={headerSubmitDisabled}
-              >
-                {headerSubmitLabel}
-              </button>
-            )}
             {headerActions}
             {dismissible && (
               <button type="button" className="nm-btn nm-btn--icon modal-close-btn" onClick={onCancel} aria-label="Close">

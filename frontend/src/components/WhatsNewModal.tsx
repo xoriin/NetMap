@@ -1,5 +1,5 @@
 import DOMPurify from "dompurify";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Sparkles } from "lucide-react";
 import { marked } from "marked";
 import { type ChangelogRelease, type User, type VersionInfo } from "../api/client";
 import { Modal } from "./Modal";
@@ -69,6 +69,7 @@ export function WhatsNewModal({
   return (
     <Modal
       title={`What's new in v${versionInfo.current}`}
+      titleIcon={<Sparkles size={18} />}
       onCancel={onClose}
       size={hasHighlights ? "md" : "sm"}
       footer={(

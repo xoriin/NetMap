@@ -1,19 +1,26 @@
 import { expect, test } from "@playwright/test";
-import { setupCoreMocks, setupInventoryMocks, setupMonitoringMocks, setupTopologyMocks } from "./helpers/api-mocks";
+import { setupCoreMocks } from "./helpers/api-mocks";
+
+const subnet = {
+  id: 1, name: "Office LAN", cidr: "192.168.1.0/24", gateway: "192.168.1.1", dhcp_start: null, dhcp_end: null, vlan_id: "10", description: null,
+  site_id: null, total_hosts: 254, used: 12, free: 242, utilization: 0.05, online: 5, offline: 1, reserved: 2, created_at: "2026-06-14T00:00:00Z", updated_at: "2026-06-14T00:00:00Z",
+};
 
 for (const theme of ["light", "dark"]) {
   test(`popup header buttons match the close button in ${theme}`, async ({ page }) => {
     await page.addInitScript(value => localStorage.setItem("netmap.theme", value), theme);
-    await setupCoreMocks(page); await setupTopologyMocks(page); await setupInventoryMocks(page); await setupMonitoringMocks(page);
+    await page.route("**/api/v1/**", (route) => route.fulfill({ json: [] }));
+    await setupCoreMocks(page);
+    await page.route("**/api/v1/ipam/subnets", (route) => route.fulfill({ json: [subnet] }));
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/monitoring#endpoints");
-    await page.getByRole("button", { name: "Add endpoint" }).click();
+    await page.goto("/ipam");
+    await page.locator(".ipam-subnets-table tbody tr").first().click();
     const actions = page.locator(".modal-header-actions").first();
-    const submit = await actions.getByRole("button", { name: "Add endpoint" }).boundingBox();
+    const reserve = await actions.getByRole("button", { name: /Reserve next IP/ }).boundingBox();
     const close = await actions.getByRole("button", { name: "Close" }).boundingBox();
-    expect(submit?.height).toBe(close?.height);
+    expect(reserve?.height).toBe(close?.height);
     expect(close?.width).toBe(close?.height);
-    expect(submit?.y).toBe(close?.y);
+    expect(reserve?.y).toBe(close?.y);
     const radii = await actions.locator("button").evaluateAll(els => els.map(el => getComputedStyle(el).borderRadius));
     expect(new Set(radii).size).toBe(1);
   });

@@ -2820,15 +2820,6 @@ body.theme-dark .fav-btn--active { color: #e8b840; }
   padding: 0;
 }
 
-.modal-header-actions .ipam-next-ip-header-btn {
-  height: 31px;
-  min-height: unset;
-  padding: 0 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1;
-}
-
 /* ── 2026-07-02 feature batch: pause/flapping/saved searches/expiry ───────── */
 .mon-dot-paused { background: #9aabb6; }
 .mon-flap-badge {
