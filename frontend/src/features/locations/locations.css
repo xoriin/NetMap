@@ -239,21 +239,6 @@ body.theme-dark .locations-workspace .loc-item-badge--zero {
   font-size: var(--nm-text-xs);
 }
 
-.location-modal-body {
-  padding: 16px 18px 18px;
-  background: var(--nm-modal-shell);
-}
-
-.location-modal-form,
-.location-modal-form .vlan-form-grid {
-  margin: 0;
-}
-
-.location-modal-form .nm-input {
-  border-color: var(--nm-border-strong);
-  background: var(--nm-modal-input);
-}
-
 .loc-colour-field {
   display: flex;
   min-height: var(--nm-control-md);

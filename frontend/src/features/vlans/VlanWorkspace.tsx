@@ -422,7 +422,6 @@ export function VlanWorkspace({
             title={effectiveEditingGroup ? "Edit group" : "New group"}
             titleIcon={form.kind === "cloud" ? <Cloud size={18} /> : <Network size={18} />}
             onCancel={closeForm}
-            bodyClassName="vlan-modal-body"
             footer={(
               <ModalFooterActions
                 formId="vlan-group-form"

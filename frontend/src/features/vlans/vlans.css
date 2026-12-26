@@ -262,21 +262,6 @@ body.theme-dark .vlan-workspace .vlan-device-badge {
   color: var(--nm-text-muted);
 }
 
-.vlan-modal-body {
-  padding: 16px 18px 18px;
-  background: var(--nm-modal-shell);
-}
-
-.vlan-modal-form,
-.vlan-modal-form .vlan-form-grid {
-  margin: 0;
-}
-
-.vlan-modal-form .nm-input {
-  border-color: var(--nm-border-strong);
-  background: var(--nm-modal-input);
-}
-
 .vlan-input--mono {
   font-family: 'SF Mono', 'Fira Mono', Consolas, monospace;
 }

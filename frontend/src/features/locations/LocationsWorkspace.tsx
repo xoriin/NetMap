@@ -421,7 +421,6 @@ export function LocationsWorkspace({
               primaryLabel={editingId !== null ? 'Save changes' : 'Create location'}
             />
           )}
-          bodyClassName="location-modal-body"
         >
           <form id="location-form" className="modal-form location-modal-form" onSubmit={(e) => void handleFormSubmit(e)}>
             {locationFormFields}

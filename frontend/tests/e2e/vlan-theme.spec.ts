@@ -73,6 +73,6 @@ test("VLAN column resizing preserves full-width row surfaces and opens a canonic
   await page.getByRole("button", { name: "New group" }).click();
   const dialog = page.getByRole("dialog", { name: "New group" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".vlan-modal-body")).toHaveCSS("background-image", "none");
+  await expect(dialog.locator(".modal-form")).toHaveCSS("background-image", "none");
   await expect(dialog.getByRole("button", { name: "Create group" })).toBeVisible();
 });

@@ -25,7 +25,7 @@ import { TopbarNoteCtx } from "../../context";
 import { DashStat } from "../../components/DashStat";
 import { UtilizationBar } from "../../components/UtilizationBar";
 import { AddressUsage, IpGrid } from "../../components/IpGrid";
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { MonStatusDot } from "../../components/MonitorBadges";
 import { SubnetForm } from "../ipam/SubnetForm";
 import { useApiQuery } from "../../hooks/useApiQuery";
@@ -1102,28 +1102,22 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
             </button>
           ) : undefined}
           footer={(
-            <>
-              <button type="button" className="nm-btn" onClick={closeReserveDialog}>Cancel</button>
-              <button
-                type="submit"
-                form="reserve-ip-form"
-                className="nm-btn nm-btn--secondary"
-                disabled={reserveBusy || !reserveLabel.trim()}
-              >
-                {reserveBusy ? "Saving…" : editingReservation ? "Save changes" : (() => {
-                  const r = reserveIp ? parseReserveIpInput(reserveIp) : null;
-                  return Array.isArray(r) && r.length > 1 ? `Reserve ${r.length} addresses` : "Reserve IP";
-                })()}
-              </button>
-            </>
+            <ModalFooterActions
+              onCancel={closeReserveDialog}
+              formId="reserve-ip-form"
+              primaryDisabled={reserveBusy || !reserveLabel.trim()}
+              primaryLabel={reserveBusy ? "Saving…" : editingReservation ? "Save changes" : (() => {
+                const r = reserveIp ? parseReserveIpInput(reserveIp) : null;
+                return Array.isArray(r) && r.length > 1 ? `Reserve ${r.length} addresses` : "Reserve IP";
+              })()}
+            />
           )}
         >
           <form id="reserve-ip-form" className="modal-form" onSubmit={(e) => void saveReservation(e)}>
             <label className="nm-field">
               <span className="nm-field-label">IP address</span>
               <input
-                className="nm-input"
-                style={{ fontFamily: "monospace" }}
+                className="nm-input nm-input--mono"
                 required
                 placeholder="e.g. 192.168.1.50 or 192.168.1.10-35"
                 value={reserveIp ?? ""}
@@ -1173,8 +1167,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
                 <label className="nm-field">
                   <span className="nm-field-label">MAC address</span>
                   <input
-                    className="nm-input"
-                    style={{ fontFamily: "monospace" }}
+                    className="nm-input nm-input--mono"
                     placeholder="e.g. aa:bb:cc:dd:ee:ff"
                     value={reserveMac}
                     onChange={(e) => setReserveMac(e.target.value)}
@@ -1201,7 +1194,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
               />
               <span className="dash-panel-meta">New reservations default to 90 days from today.</span>
             </label>
-            {reserveError && <p className="nm-alert nm-alert--error">{reserveError}</p>}
+            {reserveError && <div className="form-error" role="alert">{reserveError}</div>}
           </form>
         </Modal>
       )}

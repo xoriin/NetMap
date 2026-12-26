@@ -865,14 +865,14 @@ export function ExternalIpPanel({
         <Modal
           size="lg"
           title={isNew ? "Add external IP" : `Edit ${editing.ip_address}`}
-          titleIcon={<span className="ipam-panel-icon" aria-hidden="true"><Globe2 size={18} /></span>}
+          titleIcon={<Globe2 size={18} />}
           onCancel={closeAddressModal}
           footer={
             <>
               {!isNew && (
                 <button
                   type="button"
-                  className="nm-btn nm-btn--sm nm-btn--secondary external-ip-footer-lead"
+                  className="nm-btn external-ip-footer-lead"
                   disabled={addressBusy}
                   onClick={() => void markAvailable()}
                 >
@@ -1025,7 +1025,7 @@ export function ExternalIpPanel({
                     />
                   </label>
                 </div>
-                {locationDraftError && <p className="modal-error" role="alert">{locationDraftError}</p>}
+                {locationDraftError && <div className="form-error" role="alert">{locationDraftError}</div>}
                 <div className="external-ip-inline-create-actions">
                   <button
                     type="button"
@@ -1088,7 +1088,7 @@ export function ExternalIpPanel({
               </div>
             )}
 
-            {addressError && <p className="modal-error" role="alert">{addressError}</p>}
+            {addressError && <div className="form-error" role="alert">{addressError}</div>}
           </form>
         </Modal>
       )}
@@ -1096,7 +1096,7 @@ export function ExternalIpPanel({
       {locationEditor && (
         <Modal
           title={`Edit ${locationEditor.name}`}
-          titleIcon={<span className="ipam-panel-icon" aria-hidden="true"><Globe2 size={18} /></span>}
+          titleIcon={<Globe2 size={18} />}
           onCancel={() => setLocationEditor(null)}
           footer={<ModalFooterActions onCancel={() => setLocationEditor(null)} primaryLabel={locationEditorBusy ? "Saving…" : "Save"} primaryDisabled={locationEditorBusy} formId="external-location-form" />}
         >
@@ -1109,7 +1109,7 @@ export function ExternalIpPanel({
             </label>
             <label>Location name<input className="nm-input" required maxLength={120} value={locationEditorForm.name} onChange={(event) => setLocationEditorForm({ ...locationEditorForm, name: event.target.value })} placeholder="Main datacentre or Central US" /></label>
             <label>Region<input className="nm-input" maxLength={120} value={locationEditorForm.region ?? ""} onChange={(event) => setLocationEditorForm({ ...locationEditorForm, region: event.target.value })} /></label>
-            {locationEditorError && <p className="modal-error" role="alert">{locationEditorError}</p>}
+            {locationEditorError && <div className="form-error" role="alert">{locationEditorError}</div>}
           </form>
         </Modal>
       )}

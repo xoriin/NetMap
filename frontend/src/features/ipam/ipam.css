@@ -159,8 +159,6 @@
   font-weight: 600;
 }
 
-.external-ip-form { padding: 18px; }
-.external-ip-form .modal-error { margin: 0; color: var(--dash-red); }
 
 .external-ip-details-toggle {
   display: flex;
@@ -633,11 +631,6 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
 .ipam-reservation-actions > .ipam-row-actions {
   display: inline-flex;
   gap: var(--nm-space-2);
-}
-
-.modal-header-actions .ipam-reservation-convert-btn {
-  height: 30px;
-  min-height: 30px;
 }
 
 @media (max-width: 980px) {

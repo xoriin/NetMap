@@ -70,7 +70,7 @@ test("Location detail and editor use the canonical popup treatment", async ({ pa
   await page.getByRole("button", { name: "New location" }).click();
   const editor = page.getByRole("dialog", { name: "New location" });
   await expect(editor).toBeVisible();
-  await expect(editor.locator(".location-modal-body")).toHaveCSS("background-image", "none");
+  await expect(editor.locator(".modal-form")).toHaveCSS("background-image", "none");
   await expect(editor.getByRole("textbox", { name: "Name *" })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Create location" })).toBeVisible();
 });
