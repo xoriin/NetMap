@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.8.4] - 2026-12-26
+
+### Security
+- Every published image now installs current Debian and Python packages, including the patched `sudo` (CVE-2026-150135, CVE-2026-149763, CVE-2026-155025, CVE-2026-155918). DOMPurify and Vite are updated for security fixes.
+- NetMap now sends a Content Security Policy and cannot be framed by other sites. `SECURE_APP_CONTENT_SECURITY_POLICY` sets the policy; `SECURE_HEADERS_ENABLED=false` turns it off.
+- External IP links must be http or https. Existing links of other kinds are no longer clickable.
+
+### Added
+- Topology: **Auto-arrange** can lay out the whole map by its links, with each group's gateway, router or main switch at the top. **Undo** puts everything back.
+- Topology: the Display menu can change **All groups** at once, and **Per row** goes up to 12.
+
+### Changed
+- Every popup shares one design, with the main button always in the footer. Panels, form fields, status pills and secondary text are also more consistent and easier to read.
+- Charts are redrawn: pie labels sit beside the pie, long names are shown in full, and Traffic Mix shows blocked, passed and other traffic separately.
+- Logs has moved from Tools to its own tab in Admin, as a table grouped by day. The same permission opens it.
+- Admin → Users is a searchable list with a details panel, and SNMP Profiles is one table. Disabling a user or deleting a profile now asks first.
+- Inventory and Topology toolbars fit on one row. Import, Scan and Add link are behind the arrow beside **+ Device**, and Topology's PNG, SVG and PDF are under Export.
+- Inventory: ticking devices shows the bulk actions in the toolbar, and the table header can select the whole page.
+- IPAM → External IPs opens with a status chart and totals.
+- Devices that are down stand out in red on the map, in Inventory and in device details, and map groups show how many are down. (#71)
+
+### Fixed
+- Port scans of a whole subnet no longer time out when many devices are firewalled, and a scan that runs out of time keeps what it found. (#73)
+- Closing the scan window no longer loses the scan: reopening it shows the progress or the results. Closing results you have not imported asks first, and the counter now moves during a ping sweep.
+- Topology: **Grid**, **Spacing**, **Per row** and **Reset to defaults** keep devices in the order you placed them, and changes to a single group can be undone. (#69)
+- Security reads MikroTik firewall logs in all three RouterOS remote formats. In the default and BSD syslog formats, the action comes from the rule's log prefix, such as `drop-wan`. (#70)
+- The container starts when `TRUSTED_HOSTS` lists only your own hostnames. (#66)
+- Single sign-on accepts the provider's `/.well-known/openid-configuration` URL as the issuer, and sign-in problems are explained more clearly in errors and the server log. (#68)
+- IPAM no longer warns about devices whose address is recorded under External IPs. (#64)
+- Inventory remembers the sort column and direction in this browser. (#65)
+- Opening several NetMap tabs at once no longer signs some of them out.
+- With live ping off, Inventory and Topology show each device's last known status instead of marking everything paused.
+- Choosing a sidebar section while a page is still opening is no longer ignored.
+- Many layout fixes for phones, laptop screens and the dark themes: menus, toolbars, charts and the Topology details panel no longer run off the screen or cut off text.
+
 ## [1.8.3] - 2026-11-27
 
 ### Added
