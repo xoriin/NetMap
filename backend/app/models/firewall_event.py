@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Index, Integer, String, Text
+from sqlalchemy import DateTime, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.db.firewall_search import TSVECTOR_SQL
 from app.db.firewall_session import FirewallBase
 
 
@@ -16,6 +17,11 @@ class FirewallEvent(FirewallBase):
         Index("ix_firewall_events_action_received_at", "action", "received_at"),
         Index("ix_firewall_events_interface_received_at", "interface", "received_at"),
         Index("ix_firewall_events_protocol_received_at", "protocol", "received_at"),
+        Index(
+            "ix_firewall_events_raw_log_search",
+            text(TSVECTOR_SQL.format(column="raw_log")),
+            postgresql_using="gin",
+        ).ddl_if(dialect="postgresql"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

@@ -7,8 +7,10 @@ from collections.abc import Generator
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.schema import CreateSchema
 
 from app.core.config import settings
 
@@ -18,6 +20,9 @@ _fts_rebuild_lock = threading.Lock()
 
 
 def _firewall_db_url() -> str:
+    # PostgreSQL keeps syslog in the main database, in a schema of its own.
+    if make_url(settings.database_url).get_backend_name() == "postgresql":
+        return settings.database_url
     return f"sqlite:///{settings.data_dir}/firewall.db"
 
 
@@ -25,10 +30,14 @@ def _firewall_db_path() -> Path:
     return Path(settings.data_dir) / "firewall.db"
 
 
-firewall_engine = create_engine(
-    _firewall_db_url(),
-    connect_args={"check_same_thread": False},
-)
+def _create_firewall_engine(url: str):
+    if make_url(url).get_backend_name() == "postgresql":
+        return create_engine(url, execution_options={"schema_translate_map": {None: FIREWALL_SCHEMA}})
+    return create_engine(url, connect_args={"check_same_thread": False})
+
+
+FIREWALL_SCHEMA = "firewall"
+firewall_engine = _create_firewall_engine(_firewall_db_url())
 
 
 @event.listens_for(firewall_engine, "connect")
@@ -58,6 +67,11 @@ def get_firewall_db() -> Generator[Session, None, None]:
 
 def init_firewall_db() -> None:
     from app.models.firewall_event import FirewallEvent  # noqa: F401
+    if firewall_engine.dialect.name == "postgresql":
+        with firewall_engine.begin() as conn:
+            conn.execute(CreateSchema(FIREWALL_SCHEMA, if_not_exists=True))
+        FirewallBase.metadata.create_all(bind=firewall_engine)
+        return
     schema_corrupt = False
     try:
         FirewallBase.metadata.create_all(bind=firewall_engine)

@@ -1,13 +1,12 @@
 import asyncio
 import time
-import re
 from typing import Annotated
 
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import Select, asc, desc, func, or_, select, text
+from sqlalchemy import Select, asc, desc, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_security_view, user_has_permission
@@ -15,6 +14,7 @@ from app.core.config import settings
 from app.core.security import decode_token, token_version_matches
 from app.services.auth.tokens import session_claim_active
 from app.core.validation import normalize_ip, validate_port, validate_syslog_field
+from app.db.firewall_search import raw_log_matches
 from app.db.firewall_session import get_firewall_db
 from app.db.session import SessionLocal, get_db
 from app.models.firewall_event import FirewallEvent
@@ -33,7 +33,6 @@ from app.websocket.firewall_events import firewall_event_broadcaster
 router = APIRouter(prefix="/syslog", tags=["syslog"])
 
 _active_ws_connections = 0
-FTS_TERM_RE = re.compile(r"[A-Za-z0-9_]+")
 
 SORT_COLUMNS = {
     "received_at": FirewallEvent.received_at,
@@ -46,13 +45,6 @@ SORT_COLUMNS = {
     "protocol": FirewallEvent.protocol,
     "interface": FirewallEvent.interface,
 }
-
-
-def fts_query(raw_query: str) -> str | None:
-    terms = FTS_TERM_RE.findall(raw_query)
-    if not terms:
-        return None
-    return " AND ".join(f'"{term.replace(chr(34), chr(34) * 2)}"*' for term in terms)
 
 
 @router.get("/status", response_model=SyslogStatus)
@@ -139,6 +131,7 @@ def list_firewall_events(
         interface=interface,
         start_time=start_time,
         end_time=end_time,
+        dialect_name=db.get_bind().dialect.name,
     )
     count_query = apply_event_filters(
         select(func.count()).select_from(FirewallEvent),
@@ -152,6 +145,7 @@ def list_firewall_events(
         interface=interface,
         start_time=start_time,
         end_time=end_time,
+        dialect_name=db.get_bind().dialect.name,
     )
     sort_column = SORT_COLUMNS[sort_by]
     sort_clause = asc(sort_column) if sort_dir == "asc" else desc(sort_column)
@@ -348,6 +342,7 @@ def apply_event_filters(
     interface: str | None,
     start_time: datetime | None,
     end_time: datetime | None,
+    dialect_name: str = "sqlite",
 ) -> Select:
     if q:
         search_value = q.strip()
@@ -361,12 +356,9 @@ def apply_event_filters(
             FirewallEvent.rule_id.ilike(like),
             FirewallEvent.reason.ilike(like),
         ]
-        raw_fts_query = fts_query(search_value)
-        if raw_fts_query is not None:
-            raw_log_matches = select(text("rowid")).select_from(text("firewall_events_fts")).where(
-                text("firewall_events_fts MATCH :fts_query")
-            ).params(fts_query=raw_fts_query)
-            conditions.insert(0, FirewallEvent.id.in_(raw_log_matches))
+        raw_log_condition = raw_log_matches(search_value, dialect_name)
+        if raw_log_condition is not None:
+            conditions.insert(0, raw_log_condition)
         query = query.where(or_(*conditions))
     if src_ip:
         query = query.where(FirewallEvent.src_ip == src_ip.strip())
