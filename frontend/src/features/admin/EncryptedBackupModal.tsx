@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { IconDatabase } from "@tabler/icons-react";
 
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 
 export function EncryptedBackupModal({
   busy,
@@ -39,9 +39,14 @@ export function EncryptedBackupModal({
       title="Download encrypted backup"
       titleIcon={<IconDatabase size={18} />}
       onCancel={onCancel}
-      headerSubmitLabel={busy ? "Encrypting…" : "Download"}
-      headerSubmitFormId="encrypted-backup-form"
-      headerSubmitDisabled={busy || passphrase.length < 12 || passphrase !== confirmation}
+      footer={(
+        <ModalFooterActions
+          onCancel={onCancel}
+          formId="encrypted-backup-form"
+          primaryLabel={busy ? "Encrypting…" : "Download"}
+          primaryDisabled={busy || passphrase.length < 12 || passphrase !== confirmation}
+        />
+      )}
     >
       <form id="encrypted-backup-form" className="modal-form" onSubmit={submit}>
         <p className="tool-note">

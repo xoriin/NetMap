@@ -1963,25 +1963,6 @@ body:not(.theme-dark) .inventory-row.active:hover {
   gap: 8px;
 }
 
-.notif-modal-type-section label {
-  font-size: 13px;
-  font-weight: 700;
-  color: #314656;
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-
-.notif-modal-type-section select {
-  width: 100%;
-  min-height: var(--nm-control-lg);
-  border: 1px solid var(--nm-border);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 14px;
-  background: var(--nm-input-surface);
-}
-
 .notif-modal-type-desc {
   font-size: 12px;
   color: #6a8090;

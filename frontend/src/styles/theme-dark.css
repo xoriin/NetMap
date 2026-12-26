@@ -460,12 +460,6 @@ body.theme-dark .notif-method-tag {
 }
 body.theme-dark .notif-status-badge--active { background: color-mix(in srgb, var(--nm-success) 15%, transparent); color: #4fbc80; }
 body.theme-dark .notif-status-badge--off { background: color-mix(in srgb, var(--nm-text-muted) 10%, transparent); color: var(--nm-text-muted); }
-body.theme-dark .notif-modal-type-section label { color: var(--nm-modal-label); }
-body.theme-dark .notif-modal-type-section select {
-  background: var(--nm-surface-soft);
-  border-color: var(--nm-border-strong);
-  color: var(--nm-text);
-}
 body.theme-dark .notif-modal-type-desc { color: var(--nm-text-muted); }
 
 body.theme-dark .auth-brand-name {

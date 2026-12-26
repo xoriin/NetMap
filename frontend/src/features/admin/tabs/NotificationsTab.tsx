@@ -5,7 +5,7 @@ import { IconCloud, IconPalette } from "@tabler/icons-react";
 import { Bell, CircleCheck, CirclePause, Plus, Send, Upload } from "lucide-react";
 import { api, type EmailBrandingSettings, type NotificationDelivery, type NotificationProfile } from "../../../api/client";
 import { useApiQuery } from "../../../hooks/useApiQuery";
-import { Modal } from "../../../components/Modal";
+import { Modal, ModalFooterActions } from "../../../components/Modal";
 import { PanelSkeleton } from "../../../components/Skeleton";
 import { DashStat } from "../../../components/DashStat";
 import { ColumnChart, CountUp, DonutChart, SparkBars, type ChartColor, type ChartItem } from "../../../components/Charts";
@@ -62,6 +62,12 @@ export function NotificationsTab({
   const [profileBusy, setProfileBusy] = useState(false);
   const [editingProfileId, setEditingProfileId] = useState<number | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+
+  function closeProfileModal() {
+    setShowProfileModal(false);
+    setEditingProfileId(null);
+    setProfileForm(emptyProfileForm);
+  }
 
   const profilesQuery = useApiQuery(() => api.listNotificationProfiles(accessToken), [accessToken]);
   const brandingQuery = useApiQuery(
@@ -452,11 +458,17 @@ export function NotificationsTab({
       )}
       {showProfileModal && (
         <Modal
-          title={editingProfileId !== null ? `Edit — ${profileForm.name || "notification method"}` : "Add notification method"}
-          onCancel={() => { setShowProfileModal(false); setEditingProfileId(null); setProfileForm(emptyProfileForm); }}
-          headerSubmitLabel={profileBusy ? "Saving…" : editingProfileId !== null ? "Update" : "Save"}
-          headerSubmitFormId="notif-profile-form"
-          headerSubmitDisabled={profileBusy || (editingProfileId === null ? !profileFormIsComplete(profileForm) : !profileForm.name.trim())}
+          title={editingProfileId !== null ? `Edit ${profileForm.name || "notification method"}` : "Add notification method"}
+          onCancel={closeProfileModal}
+          titleIcon={<Bell size={18} />}
+          footer={(
+            <ModalFooterActions
+              onCancel={closeProfileModal}
+              formId="notif-profile-form"
+              primaryLabel={profileBusy ? "Saving…" : editingProfileId !== null ? "Save changes" : "Add method"}
+              primaryDisabled={profileBusy || (editingProfileId === null ? !profileFormIsComplete(profileForm) : !profileForm.name.trim())}
+            />
+          )}
         >
           <form id="notif-profile-form" className="modal-form" onSubmit={saveNotificationProfile}>
             <div className="notif-modal-type-section">
@@ -492,7 +504,7 @@ export function NotificationsTab({
                   <input required placeholder="https://ntfy.sh/my-topic" value={profileForm.ntfy_url} onChange={(e) => setProfileForm((c) => ({ ...c, ntfy_url: e.target.value }))} />
                 </label>
                 <label>
-                  Access token <span className="tool-note">(optional)</span>
+                  Access token (optional)
                   <input type="password" placeholder="tk_..." value={profileForm.ntfy_token} onChange={(e) => setProfileForm((c) => ({ ...c, ntfy_token: e.target.value }))} />
                 </label>
               </div>
@@ -595,7 +607,7 @@ export function NotificationsTab({
                     <input required type="password" placeholder="XXXXXXXXXXXXXXXX" value={profileForm.slack_token_c} onChange={(e) => setProfileForm((c) => ({ ...c, slack_token_c: e.target.value }))} />
                   </label>
                   <label>
-                    Channel <span className="tool-note">(optional)</span>
+                    Channel (optional)
                     <input placeholder="#alerts" value={profileForm.slack_channel} onChange={(e) => setProfileForm((c) => ({ ...c, slack_channel: e.target.value }))} />
                   </label>
                 </div>

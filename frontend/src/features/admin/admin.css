@@ -294,8 +294,7 @@
 }
 
 .admin-layout .tool-form label,
-.admin-layout .nm-field,
-.admin-layout .notif-modal-type-section label {
+.admin-layout .nm-field {
   color: var(--nm-modal-label);
 }
 
@@ -309,8 +308,7 @@
 .admin-layout .tool-form textarea,
 .admin-layout .nm-input,
 .admin-layout .admin-users-row select,
-.admin-layout .rbac-new-group-input,
-.admin-layout .notif-modal-type-section select {
+.admin-layout .rbac-new-group-input {
   border-color: var(--nm-border-strong);
   background: var(--nm-modal-input);
   color: var(--nm-text);

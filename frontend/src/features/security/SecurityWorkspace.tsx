@@ -2,7 +2,7 @@ import { ChartPanel, ChartOptionsSlot } from "../../components/ChartPanel";
 import { PersonalChart } from "../../components/PersonalChart";
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import "./security.css";
-import { Ban, Database, Radio, Search, Pause, Play, ChevronDown, ChevronRight, ShieldAlert, SlidersHorizontal, TableProperties, PieChart, Users } from "lucide-react";
+import { Ban, BookmarkPlus, Database, Radio, Search, Pause, Play, ChevronDown, ChevronRight, ShieldAlert, SlidersHorizontal, TableProperties, PieChart, Users } from "lucide-react";
 import { accessTokenExpiresWithin, api, refreshAccessToken, type FirewallEvent, type FirewallEventList, type SavedSecuritySearch, type SyslogStatus, type Device, type TopologyGraph } from "../../api/client";
 import { TopbarNoteCtx } from "../../context";
 import { type SecurityFilters, emptySecurityFilters } from "../../types";
@@ -11,7 +11,7 @@ import { deviceLabel, formatEventTime, toDateTimeLocal } from "../../utils/forma
 import { SecurityFilterInput } from "../../components/SecurityFilterInput";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ClickableCell } from "../../components/ClickableCell";
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { DashStat } from "../../components/DashStat";
 import { CountUp, DonutChart } from "../../components/Charts";
 
@@ -685,9 +685,15 @@ export function SecurityWorkspace({
         <Modal
           title="Save search"
           onCancel={() => { setShowSaveSearchModal(false); setSaveSearchName(""); }}
-          headerSubmitLabel={saveSearchBusy ? "Saving…" : "Save"}
-          headerSubmitFormId="save-search-form"
-          headerSubmitDisabled={saveSearchBusy || !saveSearchName.trim()}
+          titleIcon={<BookmarkPlus size={18} />}
+          footer={(
+            <ModalFooterActions
+              onCancel={() => { setShowSaveSearchModal(false); setSaveSearchName(""); }}
+              formId="save-search-form"
+              primaryLabel={saveSearchBusy ? "Saving…" : "Save search"}
+              primaryDisabled={saveSearchBusy || !saveSearchName.trim()}
+            />
+          )}
         >
           <form
             id="save-search-form"
