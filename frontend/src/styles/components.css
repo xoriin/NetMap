@@ -921,6 +921,8 @@ body.theme-dark .nm-search input.nm-input:focus { border-color: transparent; out
   line-height: 1.45;
 }
 
+.nm-alert > svg { flex: none; }
+
 .nm-alert--error { border-color: color-mix(in srgb, var(--nm-danger) 28%, transparent); background: var(--nm-danger-soft); color: var(--nm-danger); }
 .nm-alert--warning { border-color: color-mix(in srgb, var(--nm-warning) 28%, transparent); background: var(--nm-warning-soft); color: #7a5000; }
 .nm-alert--info { border-color: rgba(29, 154, 176, 0.25); background: var(--nm-accent-soft); color: var(--nm-accent-strong); }
