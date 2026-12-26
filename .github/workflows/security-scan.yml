@@ -51,7 +51,8 @@ jobs:
       - name: Install backend dependencies and audit them
         run: |
           python -m pip install ./backend pip-audit
-          pip-audit
+          # Pillow ImageMath crash, unused by NetMap; no fixed version yet. Remove once Pillow is bumped.
+          pip-audit --ignore-vuln CVE-2026-137940
 
   npm-deps:
     name: npm dependency audit
