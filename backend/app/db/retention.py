@@ -12,11 +12,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import logging
-import re
 
-from sqlalchemy import text
+from sqlalchemy import delete, select
 
-from app.db.session import SessionLocal
+from app.db.session import Base, SessionLocal
 
 logger = logging.getLogger(__name__)
 
@@ -24,19 +23,6 @@ DEFAULT_BATCH_SIZE = 2000
 # Bound the work per pruning run so a very large backlog is spread over several
 # days rather than blocking writes for minutes on the first pass.
 MAX_ROWS_PER_RUN = 500_000
-
-_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-
-def _sqlite_timestamp(value: datetime) -> str:
-    """Render a UTC datetime the way SQLAlchemy's SQLite DATETIME stores it.
-
-    Comparison here is textual, so the cutoff has to use the same
-    space-separated, offset-free layout as the stored values — an ISO string
-    with a "T" and a "+00:00" suffix would not sort against them correctly.
-    """
-    naive = value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
-    return naive.strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
 def delete_rows_before(
@@ -47,19 +33,18 @@ def delete_rows_before(
     max_rows: int = MAX_ROWS_PER_RUN,
 ) -> int:
     """Delete rows older than ``cutoff`` in committed batches. Returns rows deleted."""
-    if not _IDENTIFIER.match(table) or not _IDENTIFIER.match(timestamp_column):
-        raise ValueError("table and timestamp_column must be plain SQL identifiers")
-
-    statement = text(
-        f"DELETE FROM {table} WHERE rowid IN ("  # noqa: S608 - identifiers validated above
-        f"SELECT rowid FROM {table} WHERE {timestamp_column} < :cutoff LIMIT :limit)"
-    )
-    params = {"cutoff": _sqlite_timestamp(cutoff), "limit": batch_size}
+    model_table = Base.metadata.tables.get(table)
+    if model_table is None or timestamp_column not in model_table.c:
+        raise ValueError(f"Unknown table or column: {table}.{timestamp_column}")
+    # SQLite stores UTC without an offset, so the cutoff has to be UTC too.
+    cutoff = cutoff.astimezone(timezone.utc) if cutoff.tzinfo else cutoff.replace(tzinfo=timezone.utc)
+    expired = select(model_table.c.id).where(model_table.c[timestamp_column] < cutoff).limit(batch_size)
+    statement = delete(model_table).where(model_table.c.id.in_(expired))
 
     deleted = 0
     while deleted < max_rows:
         with SessionLocal() as db:
-            removed = int(db.execute(statement, params).rowcount or 0)
+            removed = int(db.execute(statement).rowcount or 0)
             db.commit()
         deleted += removed
         if removed < batch_size:
