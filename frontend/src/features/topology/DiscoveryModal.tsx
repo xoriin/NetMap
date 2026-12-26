@@ -43,6 +43,27 @@ function isTerminalStatus(status: DiscoveryScanStatus | string) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 
+type OpenScan = { id: number; groupId: string; siteId: string };
+const OPEN_SCAN_KEY = "netmap.discovery.open-scan";
+
+function readOpenScan(): OpenScan | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPEN_SCAN_KEY) ?? "null") as Partial<OpenScan> | null;
+    return typeof saved?.id === "number"
+      ? { id: saved.id, groupId: String(saved.groupId ?? ""), siteId: String(saved.siteId ?? "") }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeOpenScan(open: OpenScan | null) {
+  try {
+    if (open) localStorage.setItem(OPEN_SCAN_KEY, JSON.stringify(open));
+    else localStorage.removeItem(OPEN_SCAN_KEY);
+  } catch {}
+}
+
 /** Resolves after `ms`, or straight away when `signal` aborts. */
 function wait(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -113,12 +134,23 @@ export function DiscoveryModal({
   useEffect(() => () => trackingRef.current?.abort(), []);
 
   const activeScanId = activeScan?.id ?? null;
+  const openScanId = activeScanId ?? scan?.id ?? null;
   useEffect(() => {
     if (activeScanId === null) return;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [activeScanId]);
+
+  useEffect(() => {
+    if (openScanId !== null) writeOpenScan({ id: openScanId, groupId: selectedGroupId, siteId: selectedSiteId });
+  }, [openScanId, selectedGroupId, selectedSiteId]);
+
+  // Only when signing in, not on each token refresh.
+  const signedIn = accessToken !== null;
+  useEffect(() => {
+    if (accessToken) void resumeScan(accessToken);
+  }, [signedIn]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -192,8 +224,56 @@ export function DiscoveryModal({
     return null;
   }
 
+  /** Picks up the scan left behind when the window was closed, or one already running. */
+  async function resumeScan(token: string) {
+    const tracking = new AbortController();
+    trackingRef.current = tracking;
+    const { signal } = tracking;
+    try {
+      const saved = readOpenScan();
+      let found: DiscoveryScan | null = null;
+      if (saved) {
+        found = await api.getDiscoveryScan(token, saved.id, signal).catch((err: unknown) => {
+          if (err instanceof ApiError && err.status === 404) {
+            writeOpenScan(null);
+            return null;
+          }
+          throw err;
+        });
+      }
+      found ??= (await api.listDiscoveryScans(token, signal))
+        .find((item) => item.schedule_id === null && !isTerminalStatus(item.status)) ?? null;
+      if (!found || signal.aborted) return;
+      setTarget(found.target);
+      setScanType(found.scan_type as DiscoveryScanType);
+      if (saved?.id === found.id) {
+        setSelectedGroupId(saved.groupId);
+        setSelectedSiteId(saved.siteId);
+      }
+      setBusy(true);
+      const finished = await followScan(token, found.id, found, signal);
+      if (finished) showFinishedScan(finished);
+    } catch (err) {
+      if (!signal.aborted && trackingRef.current === tracking) {
+        setError(err instanceof Error ? err.message : "Unable to check for a running scan");
+      }
+    } finally {
+      endTracking(tracking);
+    }
+  }
+
+  function endTracking(tracking: AbortController) {
+    if (tracking.signal.aborted) return;
+    setBusy(false);
+    setStopping(false);
+    setActiveScan(null);
+    setAttached(false);
+    trackingRef.current = null;
+  }
+
   function showFinishedScan(finished: DiscoveryScan) {
     if (finished.status === "cancelled") {
+      writeOpenScan(null);
       setNotice(`Scan of ${finished.target} cancelled.`);
       return;
     }
@@ -262,13 +342,7 @@ export function DiscoveryModal({
     } catch (err) {
       if (!tracking.signal.aborted) setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
-      if (!tracking.signal.aborted) {
-        setBusy(false);
-        setStopping(false);
-        setActiveScan(null);
-        setAttached(false);
-        trackingRef.current = null;
-      }
+      endTracking(tracking);
     }
   }
 
@@ -291,6 +365,7 @@ export function DiscoveryModal({
         updateFields,
         updateIpOnMacMatch,
       );
+      writeOpenScan(null);
       await onImported();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import failed");
@@ -318,6 +393,7 @@ export function DiscoveryModal({
         ["hostname", "mac_address", "vendor", "os"],
         false,
       );
+      writeOpenScan(null);
       await onImported();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed");
@@ -351,6 +427,11 @@ export function DiscoveryModal({
     },
     { new: 0, existing: 0, changed: 0 },
   ) ?? { new: 0, existing: 0, changed: 0 };
+  function closeWindow() {
+    if (scan && !busy) writeOpenScan(null);
+    onCancel();
+  }
+
   const importReady = canImport && scan !== null && scan.results.length > 0;
   const activeScanStartedAt = activeScan ? parseServerTime(activeScan.started_at ?? activeScan.created_at) : Number.NaN;
   const activeScanElapsed = Number.isNaN(activeScanStartedAt) ? null : Math.max(0, Math.floor((now - activeScanStartedAt) / 1_000));
@@ -358,7 +439,7 @@ export function DiscoveryModal({
     <Modal
       title="Discover devices"
       titleIcon={<Radar size={18} />}
-      onCancel={onCancel}
+      onCancel={closeWindow}
       footer={(
         <>
           {busy && activeScan && (
@@ -366,7 +447,7 @@ export function DiscoveryModal({
               {stopping ? "Stopping..." : "Stop scan"}
             </button>
           )}
-          <button type="button" className="nm-btn" onClick={onCancel}>Cancel</button>
+          <button type="button" className="nm-btn" onClick={closeWindow}>Cancel</button>
           {importReady && scanCounts.changed > 0 && (
             <button type="button" className="nm-btn" disabled={busy} onClick={() => void updateAllChanged()}>
               Update {scanCounts.changed} existing

@@ -73,6 +73,7 @@ for (const theme of ["light", "dark"] as const) {
     await setupPopupMocks(page, theme);
     const host = { ip_address: "192.168.1.6", hostname: "host-6", mac_address: null, vendor: "Dell", os: null, open_ports: [], import_status: "changed", proposed_updates: ["vendor"], ports_timed_out: false };
     await page.route("**/api/v1/discovery/**", (route) => route.fulfill({ json: { id: 1, target: "192.168.1.0/24", scan_type: "ping", status: "completed", result_count: 1, host_count: 256, results: [host], created_at: "2026-06-14T00:00:00Z", started_at: null, progress: 100, error: null } }));
+    await page.route("**/api/v1/discovery/scans", (route) => route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.fallback());
     await page.goto("/inventory");
     await page.getByRole("button", { name: "More ways to add" }).click();
     await page.getByRole("menuitem", { name: "Scan the network" }).click();

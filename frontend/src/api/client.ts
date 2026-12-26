@@ -2040,6 +2040,8 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   // Async scans: poll a queued/running scan until it reaches a terminal status.
+  listDiscoveryScans: (token: string, signal?: AbortSignal) =>
+    request<DiscoveryScan[]>("/api/v1/discovery/scans", { token, signal }),
   getDiscoveryScan: (token: string, scanId: number, signal?: AbortSignal) =>
     request<DiscoveryScan>(`/api/v1/discovery/scans/${scanId}`, { token, signal }),
   cancelDiscoveryScan: (token: string, scanId: number) =>

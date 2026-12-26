@@ -162,6 +162,88 @@ test("closing the modal stops polling", async ({ page }) => {
   expect(warnings).toEqual([]);
 });
 
+async function reopenScanModal(page: Page) {
+  await page.getByRole("button", { name: "More ways to add" }).click();
+  await page.getByRole("menuitem", { name: "Scan the network" }).click();
+  return page.getByRole("dialog", { name: "Discover devices" });
+}
+
+test("reopening the window returns to the running scan", async ({ page }) => {
+  const running = scanRecord({ status: "running", started_at: at(0), progress: { done: 40, total: 254 } });
+  const calls = await mockScans(page, { status: 202, json: scanRecord() }, [
+    running, running,
+    scanRecord({ status: "completed", started_at: at(0), completed_at: at(9), result_count: 2, results: hosts }),
+  ]);
+  let dialog = await openScanModal(page);
+  await dialog.getByRole("button", { name: "Start scan" }).click();
+  await nextPoll(page, calls);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  dialog = await reopenScanModal(page);
+  await expect(dialog.getByRole("status")).toContainText("40 of 254 addresses scanned");
+  await expect(dialog.getByLabel("Target")).toHaveValue("192.168.50.0/24");
+  await expect(dialog.getByRole("button", { name: "Stop scan" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Scanning..." })).toBeDisabled();
+  await nextPoll(page, calls);
+  await expect(dialog.locator(".scan-row")).toHaveCount(2);
+  expect(calls.posts).toBe(1);
+});
+
+async function finishScanWhileClosed(page: Page, results: Array<Record<string, unknown>> = hosts) {
+  const calls = await mockScans(page, { status: 202, json: scanRecord() }, [
+    scanRecord({ status: "completed", started_at: at(0), completed_at: at(9), result_count: results.length, results }),
+  ]);
+  const dialog = await openScanModal(page);
+  await dialog.getByRole("button", { name: "Start scan" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Scan queued");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await reopenScanModal(page);
+  await expect(dialog.locator(".scan-row")).toHaveCount(results.length);
+  return { calls, dialog };
+}
+
+test("unimported results survive a page reload", async ({ page }) => {
+  const { dialog } = await finishScanWhileClosed(page);
+  await page.reload();
+  await reopenScanModal(page);
+  await expect(dialog.locator(".scan-row")).toHaveCount(2);
+});
+
+test("opening the window finds a manual scan started elsewhere, not a scheduled one", async ({ page }) => {
+  const manual = scanRecord({ id: 77, target: "10.0.0.0/16", scan_type: "basic_ports", status: "running", started_at: at(0) });
+  await mockScans(page, { status: 202, json: scanRecord() }, [manual]);
+  await setupCoreMocks(page);
+  await setupTopologyMocks(page);
+  await setupInventoryMocks(page);
+  await setupMonitoringMocks(page);
+  await page.route("**/api/v1/discovery/scans", route => route.fulfill({ json: [
+    scanRecord({ id: 78, schedule_id: 3, target: "172.16.0.0/24", status: "running", started_at: at(0) }), manual,
+  ] }));
+  await page.goto("/inventory#devices");
+  const dialog = await reopenScanModal(page);
+  await expect(dialog.getByRole("status")).toContainText("Running basic port detection.");
+  await expect(dialog.getByLabel("Target")).toHaveValue("10.0.0.0/16");
+  await expect(dialog.getByLabel("Scan type")).toHaveValue("basic_ports");
+});
+
+test("the group chosen for a scan is kept when the window is reopened", async ({ page }) => {
+  const calls = await mockScans(page, { status: 202, json: scanRecord() }, [scanRecord({ status: "running", started_at: at(0) })]);
+  let dialog = await openScanModal(page);
+  await page.route("**/api/v1/topology/groups*", route => route.fulfill({ json: [{ id: 5, name: "Lab", display_name: null, ip_range: null, gateway: null }] }));
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  dialog = await reopenScanModal(page);
+  await dialog.getByLabel("Target").fill("192.168.50.0/24");
+  await dialog.getByLabel("Assign to VLAN / group").selectOption("5");
+  await dialog.getByRole("button", { name: "Start scan" }).click();
+  await nextPoll(page, calls);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  dialog = await reopenScanModal(page);
+  await expect(dialog.getByRole("button", { name: "Stop scan" })).toBeVisible();
+  await expect(dialog.getByLabel("Assign to VLAN / group")).toHaveValue("5");
+});
+
 test("the synchronous scan response still works without polling", async ({ page }) => {
   // Today's backend: 201 with a finished scan and no started_at/progress fields.
   const legacy = { id: 9, schedule_id: null, target: "192.168.50.0/24", scan_type: "ping", status: "completed", host_count: 254, result_count: 2, results: hosts, error: null, created_at: at(0), completed_at: at(4) };
