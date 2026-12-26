@@ -14,6 +14,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_ipam_write
+from app.api.references import require_reference
 from app.db.session import get_db
 from app.models.device import Device
 from app.models.dhcp_lease import DhcpLease
@@ -26,6 +27,7 @@ from app.models.cloud import (
     normalize_cloud_asset_type_value,
 )
 from app.models.external_ip import ExternalIpAddress, ExternalProviderAccount, ExternalLocation
+from app.models.site import Site
 from app.models.system_setting import SystemSetting
 from app.schemas.ipam import CloudAssetTypeCreate, CloudAssetTypeOut, ExternalAccountCreate, ExternalAccountOut, ExternalLocationCreate, ExternalLocationOut
 from app.models.ip_reservation import IpReservation
@@ -370,6 +372,7 @@ def create_subnet(
     existing = db.scalar(select(Subnet).where(Subnet.cidr == payload.cidr))
     if existing:
         raise HTTPException(status_code=409, detail="A subnet with this CIDR already exists")
+    require_reference(db, Site, payload.site_id, "Site")
     subnet = Subnet(**payload.model_dump())
     db.add(subnet)
     db.commit()
@@ -388,6 +391,7 @@ def update_subnet(
     if not subnet:
         raise HTTPException(status_code=404, detail="Subnet not found")
     proposed = payload.model_dump(exclude_unset=True)
+    require_reference(db, Site, proposed.get("site_id"), "Site", current=subnet.site_id)
     next_cidr = proposed.get("cidr", subnet.cidr)
     next_dhcp_start = proposed.get("dhcp_start", subnet.dhcp_start)
     next_dhcp_end = proposed.get("dhcp_end", subnet.dhcp_end)
@@ -648,6 +652,7 @@ def create_reservation(
     existing = db.scalar(select(IpReservation).where(IpReservation.ip_address == payload.ip_address))
     if existing:
         raise HTTPException(status_code=409, detail="This IP address is already reserved")
+    require_reference(db, Subnet, payload.subnet_id, "Subnet")
     now = datetime.now(timezone.utc)
     reservation = IpReservation(
         **payload.model_dump(),
@@ -672,6 +677,7 @@ def update_reservation(
     if not reservation:
         raise HTTPException(status_code=404, detail="Reservation not found")
     updates = payload.model_dump(exclude_unset=True)
+    require_reference(db, Subnet, updates.get("subnet_id"), "Subnet", current=reservation.subnet_id)
     if "expires_at" in updates and updates["expires_at"] != reservation.expires_at:
         reservation.reminder_sent_at = None
     for field, val in updates.items():
@@ -818,9 +824,9 @@ def create_external_addresses(
     except AddressInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    # `device_id` is deliberately not checked: a dangling device id degrades safely
-    # to `device: null`, while a dangling location id orphans the address.
     _require_location(db, payload.location_id)
+    if len(addresses) == 1:
+        require_reference(db, Device, payload.device_id, "Device")
 
     existing = set(db.scalars(
         select(ExternalIpAddress.ip_address).where(ExternalIpAddress.ip_address.in_(addresses))
@@ -877,6 +883,7 @@ def update_external_address(
     fields = payload.model_dump(exclude_unset=True)
     if "location_id" in fields:
         _require_location(db, fields["location_id"])
+    require_reference(db, Device, fields.get("device_id"), "Device", current=row.device_id)
     for field, value in fields.items():
         if field == "ip_address":
             if not value:

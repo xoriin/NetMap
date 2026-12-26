@@ -223,9 +223,7 @@ def test_accountless_location_names_are_unique():
         assert db.query(ExternalLocation).filter_by(name='Main datacentre').count() == 1
 
 
-def test_address_rejects_a_nonexistent_location_but_tolerates_a_dangling_device():
-    """A bad `location_id` produces the same dangling state the delete guard prevents,
-    so it is a 422. A bad `device_id` degrades safely to `device: null` and is allowed."""
+def test_address_rejects_a_nonexistent_location_or_device():
     from app.api.v1.ipam import create_external_addresses, update_external_address
     from app.models.external_ip import ExternalIpAddress
     from app.schemas.ipam import ExternalIpAddressCreate, ExternalIpAddressUpdate
@@ -240,10 +238,13 @@ def test_address_rejects_a_nonexistent_location_but_tolerates_a_dangling_device(
         db.rollback()
         assert db.query(ExternalIpAddress).count() == 0
 
-        created = create_external_addresses(
-            ExternalIpAddressCreate(ip_address='198.51.100.1', device_id=4242), db, None,
-        )
-        assert created[0].device is None
+        with pytest.raises(HTTPException) as exc:
+            create_external_addresses(
+                ExternalIpAddressCreate(ip_address='198.51.100.1', device_id=4242), db, None,
+            )
+        assert exc.value.status_code == 422
+
+        created = create_external_addresses(ExternalIpAddressCreate(ip_address='198.51.100.1'), db, None)
 
         with pytest.raises(HTTPException) as exc:
             update_external_address(created[0].id, ExternalIpAddressUpdate(location_id=999), db, None)

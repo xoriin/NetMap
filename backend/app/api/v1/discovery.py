@@ -8,10 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_automation_manage, require_discovery_apply, require_discovery_manage
+from app.api.references import require_reference
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.device import Device
 from app.models.discovery import DiscoveryObservation, DiscoveryScan, DiscoverySchedule
+from app.models.site import Site
+from app.models.snmp_profile import SnmpProfile
 from app.models.topology_group import TopologyGroup
 from app.models.user import User
 from app.schemas.discovery import (
@@ -228,6 +231,7 @@ def create_schedule(
     db: Annotated[Session, Depends(get_db)],
 ) -> DiscoveryScheduleRead:
     _validate_schedule_payload(payload)
+    _require_schedule_references(db, payload)
     now = datetime.now(timezone.utc)
     schedule = DiscoverySchedule(
         owner_user_id=current_user.id,
@@ -285,6 +289,7 @@ def update_schedule(
         notification_targets=update_data.get("notification_targets", json_list(schedule.notification_targets_json)),
     )
     _validate_schedule_payload(merged)
+    _require_schedule_references(db, merged, schedule)
     for field in ("name", "target", "scan_type", "enabled", "interval_minutes", "confirm_large_scan", "topology_group_id", "site_id", "snmp_profile_id"):
         if field in update_data:
             setattr(schedule, field, update_data[field].strip() if field in {"name", "target"} else update_data[field])
@@ -635,6 +640,17 @@ def _validate_schedule_payload(payload: DiscoveryScheduleCreate) -> None:
         validate_target(payload.target, payload.confirm_large_scan)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+def _require_schedule_references(
+    db: Session, payload: DiscoveryScheduleCreate, stored: DiscoverySchedule | None = None
+) -> None:
+    for model, field, label in (
+        (TopologyGroup, "topology_group_id", "Group"),
+        (Site, "site_id", "Site"),
+        (SnmpProfile, "snmp_profile_id", "SNMP profile"),
+    ):
+        require_reference(db, model, getattr(payload, field), label, current=getattr(stored, field, None), status_code=404)
 
 
 def _schedule_to_read(schedule: DiscoverySchedule, open_observation_count: int = 0) -> DiscoveryScheduleRead:
