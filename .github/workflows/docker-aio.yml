@@ -66,6 +66,9 @@ jobs:
         with:
           context: .
           file: docker/aio.Dockerfile
+          # Cached package layers would ship without newer security fixes.
+          pull: true
+          no-cache-filters: runtime
           platforms: linux/${{ matrix.arch }}
           load: true
           push: false
@@ -121,6 +124,9 @@ jobs:
         with:
           context: .
           file: docker/aio.Dockerfile
+          # Cached package layers would ship without newer security fixes.
+          pull: true
+          no-cache-filters: runtime
           platforms: linux/amd64,linux/arm64
           push: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/test' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
           tags: ${{ steps.meta.outputs.tags }}

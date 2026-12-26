@@ -67,3 +67,20 @@ def test_publication_requires_image_smoke_with_arm64_everywhere_except_test_push
     assert "needs: [tests, image-smoke, release-guard]" in workflow
     assert "needs.image-smoke.result == 'success'" in workflow
     assert 'scripts/smoke-image.py netmap:compatibility --previous-image "$IMAGE_NAME:latest"' in workflow
+
+
+def test_every_image_build_installs_current_packages():
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.safe_load((SCRIPT.parents[1] / ".github/workflows/docker-aio.yml").read_text())
+    builds = [
+        step["with"]
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("uses", "").startswith("docker/build-push-action@")
+    ]
+    assert len(builds) == 2
+    dockerfile = (SCRIPT.parents[1] / "docker/aio.Dockerfile").read_text()
+    for build in builds:
+        assert build.get("pull") is True
+        stage = build.get("no-cache-filters")
+        assert stage and f" AS {stage}\n" in dockerfile
