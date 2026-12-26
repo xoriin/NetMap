@@ -203,6 +203,7 @@ def apply_sqlite_schema_updates() -> None:
         _run_migration(conn, inspector, "0094_topology_group_kind", _migrate_topology_group_kind)
         _run_migration(conn, inspector, "0095_snmp_v3_profiles", _migrate_snmp_v3_profiles)
         _run_migration(conn, inspector, "0096_device_monitor_target", _migrate_device_monitor_target)
+        _run_migration(conn, inspector, "0097_device_remote_access", _migrate_device_remote_access)
 
 
 
@@ -2382,6 +2383,12 @@ def _migrate_device_monitor_target(conn, inspector) -> None:
     }.items():
         if name not in columns:
             conn.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {column_type}"))
+
+
+def _migrate_device_remote_access(conn, inspector) -> None:
+    """devices.remote_access: SSH and RDP connect settings. Existing devices start with none."""
+    if "devices" in _live_tables(conn) and "remote_access" not in _live_columns(conn, "devices"):
+        conn.execute(text("ALTER TABLE devices ADD COLUMN remote_access JSON"))
 
 
 def _migrate_snmp_v3_profiles(conn, inspector) -> None:

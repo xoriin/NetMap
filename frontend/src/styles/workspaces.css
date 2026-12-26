@@ -3061,6 +3061,11 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
   margin-block: -4px;
 }
 
+.details-connect {
+  flex-wrap: wrap;
+  gap: 12px 6px;
+}
+
 .details-inline-input {
   width: 100%;
   box-sizing: border-box;

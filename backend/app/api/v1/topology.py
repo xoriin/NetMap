@@ -897,6 +897,7 @@ def create_device(
         expected_status=payload.expected_status,
         monitor_target=payload.monitor_target,
         monitor_hostname=payload.monitor_hostname,
+        remote_access=payload.remote_access.model_dump() if payload.remote_access else None,
         icon=payload.icon,
         color=payload.color,
         vlan_id=payload.vlan_id,

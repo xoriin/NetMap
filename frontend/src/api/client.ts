@@ -188,10 +188,21 @@ export type MonitorTargetInfo = {
   monitor_resolution_error?: string | null;
 };
 
+/** SSH and RDP connect settings. Null means NetMap picks from the OS. Never holds a password. */
+export type RemoteAccess = {
+  ssh: boolean;
+  ssh_username: string | null;
+  ssh_port: number;
+  rdp: boolean;
+  rdp_username: string | null;
+  rdp_port: number;
+};
+
 export type HostnameLookup = { hostname: string; addresses: string[]; error: string | null };
 
 export type Device = MonitorTargetInfo & {
   id: number;
+  remote_access?: RemoteAccess | null;
   display_name: string | null;
   hostname: string | null;
   ip_address: string;
@@ -245,6 +256,7 @@ export type DevicePayload = {
   expected_status?: "online" | "offline";
   monitor_target?: MonitorTarget;
   monitor_hostname?: string | null;
+  remote_access?: RemoteAccess | null;
   icon: DeviceIcon;
   color: string | null;
   vlan_id: string | null;

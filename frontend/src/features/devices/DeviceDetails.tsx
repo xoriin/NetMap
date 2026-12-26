@@ -31,6 +31,7 @@ import {
 } from "../../api/client";
 import { deviceLabel, statusColor, formatDeviceTypeLabel, deviceVlanDisplay, formatEventTime } from "../../utils/format";
 import { MonitorTargetModal } from "./MonitorTargetFields";
+import { RemoteAccessModal, RemoteAccessRow } from "./RemoteAccess";
 import { lastFoundText, lookupAge, monitoredHostname } from "../../utils/monitorTarget";
 import { buildDevicePayload, isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceTypeChipFor, groupChipFor, siteChipFor } from "../../utils/entityColor";
@@ -217,6 +218,10 @@ export function DeviceDetails({
         />
       )}
 
+      {editingField === "remote_access" && (
+        <RemoteAccessModal device={device} onCancel={cancelEdit} onSave={(remote_access) => void commitField({ remote_access })} />
+      )}
+
       <div className="device-detail-tabs">
         <button type="button" className={`device-detail-tab${activeTab === "details" ? " active" : ""}`} onClick={() => setActiveTab("details")}>Details</button>
         {canViewSecurity && (
@@ -284,6 +289,7 @@ export function DeviceDetails({
             <span className="details-copy-row"><span className="nm-ip">{device.ip_address}</span><CopyButton value={device.ip_address} label="IP address" /></span>
           ) : "Not set"}
         </dd>
+        <RemoteAccessRow device={device} canEdit={editHint} onEdit={() => startEdit("remote_access", "")} />
         <dt><span className="details-field-icon"><Activity size={12} /></span>Monitored by</dt>
         <dd {...editable("monitor_target", "")}>{monitorHostname ?? "IP address"}</dd>
         {monitorHostname && (

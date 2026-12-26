@@ -58,6 +58,7 @@ def device_to_dict(device: Device) -> dict:
         "monitor_resolved_ip": device.monitor_resolved_ip,
         "monitor_resolved_at": _as_utc(device.monitor_resolved_at),
         "monitor_resolution_error": device.monitor_resolution_error,
+        "remote_access": device.remote_access,
         "monitor_status": device.monitor_status,
         "last_monitored_at": _as_utc(device.last_monitored_at),
         "is_favourite": bool(device.is_favourite),

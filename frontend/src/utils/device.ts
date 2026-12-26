@@ -16,6 +16,7 @@ export function buildDevicePayload(device: Device, overrides: Partial<DevicePayl
     expected_status: device.expected_status ?? "online",
     monitor_target: device.monitor_target ?? "ip",
     monitor_hostname: device.monitor_hostname ?? null,
+    remote_access: device.remote_access ?? null,
     icon: (device.icon || deviceTypeIconMap[device.device_type ?? ""] || "device") as DeviceIcon,
     color: device.color,
     vlan_id: device.vlan_id,

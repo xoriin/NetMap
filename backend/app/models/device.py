@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import Optional
 
@@ -42,6 +42,8 @@ class Device(Base):
     monitor_resolved_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     monitor_resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     monitor_resolution_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # SSH and RDP connect settings; empty means NetMap picks from the OS. Never holds a password.
+    remote_access: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     last_monitored_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     is_favourite: Mapped[Optional[bool]] = mapped_column(nullable=True, default=False)
     icon: Mapped[str] = mapped_column(String(40), default="device", nullable=False)

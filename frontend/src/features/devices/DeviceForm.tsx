@@ -117,6 +117,7 @@ export function DeviceForm({
       monitoring_paused: monitoringPaused,
       monitor_target: monitoring.target,
       monitor_hostname: blankToNull(monitoring.hostname),
+      ...(cloneSource && { remote_access: cloneSource.remote_access ?? null }),
       icon: (form.icon || "device") as DeviceIcon,
       color: blankToNull(form.color),
       vlan_id: blankToNull(form.vlan_id),

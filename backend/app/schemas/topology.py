@@ -2,7 +2,7 @@ import re
 from math import isfinite
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from app.core.validation import normalize_cidr, normalize_ip, validate_hostname, validate_mac
 from app.models.device import DeviceStatus
@@ -19,6 +19,38 @@ def _clean_hostname(value: str | None) -> str | None:
     return validate_hostname(value)
 
 
+# These end up in a link, a shell command and an .rdp file, so only plain characters are allowed.
+_SSH_USERNAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,63}")
+_RDP_USERNAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._@\\-]{0,127}")
+
+
+class RemoteAccess(BaseModel):
+    """How a device's SSH and RDP buttons connect. Unknown fields, such as a password, are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ssh: bool = False
+    ssh_username: str | None = None
+    ssh_port: int = Field(default=22, ge=1, le=65535)
+    rdp: bool = False
+    rdp_username: str | None = None
+    rdp_port: int = Field(default=3389, ge=1, le=65535)
+
+    @field_validator("ssh_username", "rdp_username")
+    @classmethod
+    def validate_username(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is None or not value.strip(" "):
+            return None
+        value = value.strip(" ")
+        ssh = info.field_name == "ssh_username"
+        if not (_SSH_USERNAME_RE if ssh else _RDP_USERNAME_RE).fullmatch(value):
+            raise ValueError(
+                "SSH username can use letters, numbers, dots, dashes and underscores" if ssh
+                else "RDP username can use letters, numbers, dots, dashes, underscores, @ and \\"
+            )
+        return value
+
+
 class DeviceBase(BaseModel):
     display_name: str | None = Field(default=None, max_length=255)
     hostname: str | None = Field(default=None, max_length=255)
@@ -33,6 +65,7 @@ class DeviceBase(BaseModel):
     expected_status: str = "online"
     monitor_target: Literal["ip", "hostname"] = "ip"
     monitor_hostname: str | None = Field(default=None, max_length=255)
+    remote_access: RemoteAccess | None = None
     icon: str = Field(default="device", max_length=120)
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     vlan_id: str | None = Field(default=None, max_length=32)
@@ -161,6 +194,7 @@ class DeviceUpdate(BaseModel):
     expected_status: str | None = None
     monitor_target: Literal["ip", "hostname"] | None = None
     monitor_hostname: str | None = Field(default=None, max_length=255)
+    remote_access: RemoteAccess | None = None
     icon: str | None = Field(default=None, max_length=40)
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     vlan_id: str | None = Field(default=None, max_length=32)
