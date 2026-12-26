@@ -1055,7 +1055,6 @@ body.theme-dark .mon-mini-sparkline-line { stroke: #4db8cc; opacity: 0.75; }
 }
 .mon-ports-form-col {
   flex: 0 0 380px;
-  padding: 18px 20px;
   border-right: 1px solid var(--nm-surface-tint);
   display: flex;
   flex-direction: column;
@@ -1065,59 +1064,24 @@ body.theme-dark .mon-ports-form-col { border-right-color: var(--nm-border); }
 
 .mon-ports-form-col .mon-device-picker { border: none; border-radius: 0; background: transparent; }
 .mon-ports-form-col .ep-list { margin-top: 8px; }
+.mon-ports-form-col:only-child { flex: 1; border-right: 0; }
 .mon-ports-list-col {
   flex: 1;
-  padding: 18px 20px;
+  padding: var(--nm-space-5);
   overflow-y: auto;
   max-height: 480px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.mon-ports-field-label {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--nm-text-muted);
-}
-.mon-ports-field-label:not(:last-child) { margin-bottom: var(--nm-space-3); }
-body.theme-dark .mon-ports-field-label { color: var(--nm-text-faint); }
 body:not(.theme-dark) .mon-ports-list-col .incident-row { border: 1px solid var(--nm-border); background: var(--nm-table-row-bg); }
 body:not(.theme-dark) .mon-ports-list-col .incident-row .dash-panel-meta { color: var(--nm-text-muted); }
-.mon-ports-input {
-  font: inherit;
-  font-size: 13px;
-  padding: 7px 10px;
-  border: 1px solid var(--nm-border);
-  border-radius: 5px;
-  background: var(--nm-input-surface);
-  color: var(--nm-text);
-  width: 100%;
-  box-sizing: border-box;
-}
-body.theme-dark .mon-ports-input { background: var(--nm-modal-input); border-color: var(--nm-border-strong); color: var(--nm-text); }
 .mon-ports-range-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #6a8a9a;
-}
-body.theme-dark .mon-ports-range-row { color: var(--nm-text-faint); }
-.mon-ports-checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 600;
   color: var(--nm-text-muted);
-  text-transform: none;
-  letter-spacing: normal;
 }
-body.theme-dark .mon-ports-checkbox-label { color: var(--nm-text); }
 .mon-ports-sel-count {
   font-weight: 400;
   text-transform: none;

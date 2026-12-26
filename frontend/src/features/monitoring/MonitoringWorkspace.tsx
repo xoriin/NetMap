@@ -1,7 +1,7 @@
 import { useToast } from "../../components/Toast";
 import { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback, useContext, type DragEvent, type FormEvent } from "react";
 import { useSortableData } from "../../hooks/useSortableData";
-import { Search, Star, ChevronUp, ChevronDown, Activity, Gauge, HeartPulse, ShieldAlert, Timer, TrendingDown, Network, GripVertical, Pencil, SlidersHorizontal, X } from "lucide-react";
+import { Search, Star, ChevronUp, ChevronDown, Activity, Gauge, HeartPulse, ShieldAlert, Timer, TrendingDown, Network, GripVertical, Pencil, Plug, SlidersHorizontal, X } from "lucide-react";
 import { IconServer, IconWifi, IconWifiOff, IconAlertCircle, IconPlugConnected, IconGauge } from "@tabler/icons-react";
 import {
   api,
@@ -26,7 +26,7 @@ import {
   AnomalyBadge, MonStatusDot, RttSparkline, TrendBadge, UptimeBadge,
 } from "../../components/MonitorBadges";
 import { HeartbeatBar, HeartbeatTimeline } from "../../components/HeartbeatBar";
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { DeviceTypeIcon } from "../../components/DeviceTypeIcon";
 import { EntityChip } from "../../components/EntityChip";
 import { SwatchSelect, type SwatchOption } from "../../components/SwatchSelect";
@@ -677,6 +677,17 @@ export function MonitoringWorkspace({
       }
     }
     return ports.length > 0 ? ports : null;
+  }
+
+  function closePortsModal() {
+    setPortFormPort("");
+    setPortFormLabel("");
+    setPortFormScope("global");
+    setPortFormDeviceIds(new Set());
+    setPortDeviceSearch("");
+    setEditingPortTargetId(null);
+    setOrganisingPortTargets(false);
+    setShowPortsModal(false);
   }
 
   async function addPortTarget(e: FormEvent) {
@@ -1485,27 +1496,30 @@ export function MonitoringWorkspace({
       {/* Service checks modal — form on left, existing list on right */}
       {showPortsModal && (
         <Modal
-          title="Port Monitoring"
-          wide
-          onCancel={() => {
-            setPortFormPort(""); setPortFormLabel(""); setPortFormScope("global");
-            setPortFormDeviceIds(new Set()); setPortDeviceSearch(""); setEditingPortTargetId(null); setOrganisingPortTargets(false); setShowPortsModal(false);
-          }}
-          headerSubmitFormId={canManagePorts ? "service-check-form" : undefined}
-          headerSubmitLabel={canManagePorts ? (editingPortTargetId === null ? "Add" : "Update") : undefined}
-          headerSubmitDisabled={portBusy}
+          title="Port monitoring"
+          wide={portTargets.length > 0}
+          titleIcon={<Plug size={18} />}
+          onCancel={closePortsModal}
+          footer={canManagePorts ? (
+            <ModalFooterActions
+              cancelLabel="Close"
+              onCancel={closePortsModal}
+              formId="service-check-form"
+              primaryLabel={editingPortTargetId === null ? "Add check" : "Save changes"}
+              primaryDisabled={portBusy}
+            />
+          ) : undefined}
         >
           <div className="mon-ports-modal-body">
 
             {/* Left column: add form */}
             {canManagePorts && (
               <div className="mon-ports-form-col">
-                <form id="service-check-form" onSubmit={(e) => void addPortTarget(e)}>
-                  <label className="mon-ports-field-label">
+                <form id="service-check-form" className="modal-form" onSubmit={(e) => void addPortTarget(e)}>
+                  <label>
                     Service name
                     <input
                       type="text"
-                      className="mon-ports-input"
                       placeholder="e.g. HTTPS, RDP, DNS"
                       value={portFormLabel}
                       onChange={(e) => setPortFormLabel(e.target.value)}
@@ -1513,21 +1527,19 @@ export function MonitoringWorkspace({
                       autoFocus
                     />
                   </label>
-                  <label className="mon-ports-field-label">
+                  <label>
                     Port(s)
                     <input
                       type="text"
-                      className="mon-ports-input"
                       placeholder="443 or 67,68 or 8080-8090"
                       value={portFormProtocol === "dhcp" ? "67" : portFormPort}
                       onChange={(e) => setPortFormPort(e.target.value)}
                       disabled={portFormProtocol === "dhcp"}
                     />
                   </label>
-                  <label className="mon-ports-field-label">
+                  <label>
                     Protocol
                     <select
-                      className="mon-ports-input"
                       value={portFormProtocol}
                       onChange={(e) => {
                         const protocol = e.target.value as ServiceCheckType;
@@ -1552,21 +1564,19 @@ export function MonitoringWorkspace({
                   )}
                   {(portFormProtocol === "http" || portFormProtocol === "https") && (
                     <>
-                      <label className="mon-ports-field-label">
+                      <label>
                         Path (optional)
                         <input
                           type="text"
-                          className="mon-ports-input"
                           placeholder="/health"
                           value={portFormPath}
                           onChange={(e) => setPortFormPath(e.target.value)}
                           maxLength={200}
                         />
                       </label>
-                      <label className="mon-ports-field-label">
+                      <label>
                         Method
                         <select
-                          className="mon-ports-input"
                           value={portFormMethod}
                           onChange={(e) => setPortFormMethod(e.target.value as HttpMethod)}
                         >
@@ -1575,12 +1585,11 @@ export function MonitoringWorkspace({
                           ))}
                         </select>
                       </label>
-                      <label className="mon-ports-field-label">
+                      <label>
                         Expected status range
                         <div className="mon-ports-range-row">
                           <input
                             type="number"
-                            className="mon-ports-input"
                             min={100}
                             max={599}
                             value={portFormStatusMin}
@@ -1589,7 +1598,6 @@ export function MonitoringWorkspace({
                           <span>–</span>
                           <input
                             type="number"
-                            className="mon-ports-input"
                             min={100}
                             max={599}
                             value={portFormStatusMax}
@@ -1597,11 +1605,10 @@ export function MonitoringWorkspace({
                           />
                         </div>
                       </label>
-                      <label className="mon-ports-field-label">
+                      <label>
                         Timeout (seconds, optional)
                         <input
                           type="number"
-                          className="mon-ports-input"
                           placeholder="default"
                           min={1}
                           max={30}
@@ -1609,7 +1616,7 @@ export function MonitoringWorkspace({
                           onChange={(e) => setPortFormTimeout(e.target.value)}
                         />
                       </label>
-                      <label className="mon-ports-checkbox-label">
+                      <label className="checkbox-label">
                         <input
                           type="checkbox"
                           checked={portFormVerifyTls}
@@ -1617,7 +1624,7 @@ export function MonitoringWorkspace({
                         />
                         Verify TLS certificate
                       </label>
-                      <label className="mon-ports-checkbox-label">
+                      <label className="checkbox-label">
                         <input
                           type="checkbox"
                           checked={portFormFollowRedirects}
@@ -1627,10 +1634,9 @@ export function MonitoringWorkspace({
                       </label>
                     </>
                   )}
-                  <label className="mon-ports-field-label">
+                  <label>
                     Scope
                     <select
-                      className="mon-ports-input"
                       value={portFormScope}
                       onChange={(e) => {
                         const scope = e.target.value as "global" | "device";
@@ -1652,8 +1658,8 @@ export function MonitoringWorkspace({
                       d.ip_address.toLowerCase().includes(q)
                     );
                     return (
-                      <label className="mon-ports-field-label">
-                        Devices{portFormDeviceIds.size > 0 && <span className="mon-ports-sel-count"> · {portFormDeviceIds.size} selected</span>}
+                      <div className="nm-field">
+                        <span className="nm-field-label">Devices{portFormDeviceIds.size > 0 && <span className="mon-ports-sel-count"> · {portFormDeviceIds.size} selected</span>}</span>
                         <div className="mon-device-picker">
                           <div className="nm-search">
                             <Search size={14} className="nm-search-icon" aria-hidden="true" />
@@ -1691,10 +1697,10 @@ export function MonitoringWorkspace({
                             )}
                           </div>
                         </div>
-                      </label>
+                      </div>
                     );
                   })()}
-                  {portError && <span className="form-error">{portError}</span>}
+                  {portError && <div className="form-error" role="alert">{portError}</div>}
                 </form>
               </div>
             )}

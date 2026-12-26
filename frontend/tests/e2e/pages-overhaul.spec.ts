@@ -331,16 +331,17 @@ test("the ports pop-up and the bulk menu stay legible in light mode", async ({ p
   await expect(modal.locator(".incident-row").first()).toBeVisible();
   const ports = await modal.evaluate((body) => {
     const css = (el: Element | null) => (el ? getComputedStyle(el) : null);
-    const labels = [...body.querySelectorAll(".mon-ports-field-label")];
+    const labels = [...body.querySelectorAll(".modal-form > label")];
     const row = css(body.querySelector(".mon-ports-list-col .incident-row"))!;
     return {
       label: css(labels[0])!.color,
+      labelToken: (() => { const probe = document.body.appendChild(document.createElement("i")); probe.style.color = "var(--nm-modal-label)"; const value = css(probe)!.color; probe.remove(); return value; })(),
       labelGap: labels[1].getBoundingClientRect().top - labels[0].getBoundingClientRect().bottom,
       rowBorder: `${row.borderTopWidth} ${row.borderTopColor}`,
       icon: css(body.querySelector(".mon-port-chip-del"))!.color,
     };
   });
-  expect(ports.label, "field labels use the muted text token").toBe("rgb(82, 98, 114)");
+  expect(ports.label, "field labels use the shared popup label colour").toBe(ports.labelToken);
   expect(ports.labelGap, "fields do not touch the label below").toBeGreaterThanOrEqual(10);
   expect(ports.rowBorder, "each configured check has a visible edge").toBe("1px rgb(216, 220, 225)");
   expect(ports.icon, "edit and delete icons use the muted text token").toBe("rgb(82, 98, 114)");

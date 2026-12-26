@@ -176,7 +176,7 @@ test.describe("Monitoring workspace", () => {
     await page.getByRole("button", { name: /Monitored ports/ }).click();
     await page.getByRole("button", { name: "Edit Web health" }).click();
     await page.getByLabel("Method").selectOption("HEAD");
-    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
 
     await expect.poll(() => updateBody?.http_method).toBe("HEAD");
   });
