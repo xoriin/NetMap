@@ -2758,12 +2758,21 @@ body.theme-dark .fav-btn--active { color: #e8b840; }
   background: var(--nm-surface-soft);
 }
 
+.modal > .modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.modal-footer-slot { display: contents; }
+
 .modal-actions--plain {
   background: transparent;
   border-top: none;
   padding-left: 0;
   padding-right: 0;
 }
+
 
 .whats-new-modal-body {
   display: grid;

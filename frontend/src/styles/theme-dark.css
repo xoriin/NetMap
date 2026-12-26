@@ -1308,12 +1308,6 @@ body.theme-dark .topology-toolbar p {
     border-radius: 18px 18px 0 0;
   }
 
-  .device-form-body { grid-template-columns: 1fr; }
-  .device-form-col + .device-form-col {
-    border-left: none;
-    border-top: 1px solid rgba(209,220,230,0.3);
-  }
-
   .icon-mgr-modal {
     width: 100%;
     max-width: 100%;

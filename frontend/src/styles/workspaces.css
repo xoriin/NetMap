@@ -3206,7 +3206,12 @@ textarea.details-inline-input {
 .modal-form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-items: start;
   gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .modal-form-row { grid-template-columns: 1fr; }
 }
 
 .scan-form-grid {
@@ -3218,9 +3223,9 @@ textarea.details-inline-input {
 .modal-form label {
   display: grid;
   gap: 6px;
-  color: #314656;
-  font-size: 14px;
-  font-weight: 750;
+  color: var(--nm-modal-label);
+  font-size: var(--nm-text-md);
+  font-weight: 600;
 }
 
 .modal-form .checkbox-label {
@@ -3286,8 +3291,8 @@ textarea.details-inline-input {
 .modal-form textarea {
   width: 100%;
   min-height: var(--nm-control-lg);
-  border: 1px solid #c8d3dd;
-  border-radius: 6px;
+  border: 1px solid var(--nm-border-strong);
+  border-radius: var(--nm-radius-md);
   padding: 8px 10px;
 }
 

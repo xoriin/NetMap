@@ -162,6 +162,7 @@ export function ModalFooterActions({
   cancelLabel = "Cancel",
   children,
   onCancel,
+  danger = false,
   primaryDisabled = false,
   primaryLabel,
   primaryType = "submit",
@@ -170,6 +171,7 @@ export function ModalFooterActions({
   cancelLabel?: string;
   children?: React.ReactNode;
   onCancel: () => void;
+  danger?: boolean;
   primaryDisabled?: boolean;
   primaryLabel: string;
   primaryType?: "button" | "submit";
@@ -183,7 +185,7 @@ export function ModalFooterActions({
       {children}
       <button
         type={primaryType}
-        className="nm-btn nm-btn--primary"
+        className={`nm-btn ${danger ? "nm-btn--danger" : "nm-btn--primary"}`}
         form={formId}
         disabled={primaryDisabled}
       >
