@@ -31,8 +31,12 @@ class StatusPage(Base):
         CheckConstraint("heartbeat_window IN ('1h', '24h')", name="ck_status_pages_heartbeat_window"),
         CheckConstraint(
             "length(slug) BETWEEN 1 AND 48 AND slug NOT GLOB '*[^a-z0-9-]*'", name="ck_status_pages_slug"
-        ),
-        CheckConstraint("accent IS NULL OR accent GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'", name="ck_status_pages_accent"),
+        ).ddl_if(dialect="sqlite"),
+        CheckConstraint(
+            "length(slug) BETWEEN 1 AND 48 AND slug ~ '^[a-z0-9-]+$'", name="ck_status_pages_slug"
+        ).ddl_if(dialect="postgresql"),
+        CheckConstraint("accent IS NULL OR accent GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'", name="ck_status_pages_accent").ddl_if(dialect="sqlite"),
+        CheckConstraint("accent IS NULL OR accent ~ '^#[0-9a-f]{6}$'", name="ck_status_pages_accent").ddl_if(dialect="postgresql"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -119,6 +123,7 @@ class StatusIncidentSource(Base):
             "source_key", "condition_family", "page_id",
             unique=True,
             sqlite_where=text("active = 1"),
+            postgresql_where=text("active"),
         ),
     )
 

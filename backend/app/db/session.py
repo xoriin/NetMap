@@ -64,8 +64,9 @@ def init_db() -> None:
     import_all_models()
 
     Base.metadata.create_all(bind=engine)
-    _ensure_migrations_table()
-    apply_sqlite_schema_updates()
+    if engine.dialect.name == "sqlite":
+        _ensure_migrations_table()
+        apply_sqlite_schema_updates()
 
 
 def _ensure_migrations_table() -> None:
