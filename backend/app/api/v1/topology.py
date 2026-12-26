@@ -52,6 +52,8 @@ from app.schemas.topology import (
     DeviceSnmpEnrichmentPreview,
     DeviceSecurityEventSummary,
     DeviceUpdate,
+    HostnameLookupRequest,
+    HostnameLookupResult,
     RelationshipBulkDeleteRequest,
     RelationshipBulkDeleteResult,
     RelationshipCreate,
@@ -66,18 +68,20 @@ from app.schemas.topology import (
 from app.schemas.tools import PingRequest
 from app.services.search import build_device_event_counts, correlation_window_start, list_recent_device_events
 from app.services.audit.service import write_audit
+from app.services.monitoring.resolver import resolve_hostname
 from app.services.status_pages import evaluator as status_evaluator
 from app.services.status_pages import events as status_page_events
 from app.services.status_pages.sources import pages_with_items
 from app.services.rbac.permissions import has_permission
-from app.services.tools.service import ping_host
+from app.services.tools.service import enforce_rate_limit, ping_host
 from app.services.topology.service import device_to_dict, serialize_tags
 from app.services.snmp import OID_SYS_DESCR, OID_SYS_NAME, SnmpError, read_snmp_arp_table, SnmpClient, value_to_text
 from app.services.snmp_profiles import profile_credentials
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/topology", tags=["topology"])
-STATUS_PAGE_DEVICE_FIELDS = ("ip_address", "status", "lifecycle", "monitoring_paused", "expected_status")
+STATUS_PAGE_DEVICE_FIELDS = ("ip_address", "status", "lifecycle", "monitoring_paused", "expected_status",
+                             "monitor_target", "monitor_hostname")
 TOPOLOGY_AUTOSAVE_LAYOUT_NAME = "__autosave__"
 
 
@@ -389,6 +393,19 @@ def delete_topology_group(
     db.commit()
 
 
+@router.post("/devices/resolve-hostname", response_model=HostnameLookupResult)
+def lookup_hostname(
+    payload: HostnameLookupRequest,
+    current_user: Annotated[User, Depends(require_topology_write)],
+) -> HostnameLookupResult:
+    try:
+        enforce_rate_limit(current_user.id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
+    lookup = resolve_hostname(payload.hostname, fresh=True)
+    return HostnameLookupResult(hostname=payload.hostname, addresses=list(lookup.addresses), error=lookup.error)
+
+
 @router.post("/devices/live-status", response_model=DeviceLiveStatusList)
 def list_live_device_status(
     payload: DeviceLiveStatusRequest,
@@ -416,37 +433,50 @@ def list_live_device_status(
 
     def probe(device: Device) -> DeviceLiveStatus:
         checked_at = datetime.now(timezone.utc)
-        if not (device.ip_address or "").strip():
+        if hostname := device.monitored_hostname:
+            lookup = resolve_hostname(hostname)
+            if lookup.error:
+                return DeviceLiveStatus(device_id=device.id, status="unknown", last_checked_at=checked_at, error=lookup.error)
+            addresses = lookup.addresses
+        elif (device.ip_address or "").strip():
+            addresses = (device.ip_address,)
+        else:
             return DeviceLiveStatus(device_id=device.id, status="unknown", last_checked_at=checked_at, error="No IP address")
         ping_error: str | None = None
-        try:
-            result = ping_host(
-                PingRequest(
-                    host=device.ip_address,
-                    count=1,
-                    timeout_seconds=max(2, payload.timeout_seconds),
-                ),
-                # Inventory probes configured devices under the scheduler's policy.
-                # Interactive Tools keep their separate public-target opt-in.
-                allow_public_targets=True,
-            )
-            reachable = (result.received or 0) > 0
-            next_status = "online" if reachable else "offline"
-            return DeviceLiveStatus(
-                device_id=device.id,
-                status=next_status,
-                latency_ms=result.average_ms,
-                last_checked_at=checked_at,
-                error=None if reachable else result.raw_output[:200] if result.raw_output else None,
-            )
-        except Exception as exc:  # noqa: BLE001
-            ping_error = str(exc)
+        silent: DeviceLiveStatus | None = None
+        for address in addresses:
+            try:
+                result = ping_host(
+                    PingRequest(
+                        host=address,
+                        count=1,
+                        timeout_seconds=max(2, payload.timeout_seconds),
+                    ),
+                    # Inventory probes configured devices under the scheduler's policy.
+                    # Interactive Tools keep their separate public-target opt-in.
+                    allow_public_targets=True,
+                )
+                reachable = (result.received or 0) > 0
+                ping_status = DeviceLiveStatus(
+                    device_id=device.id,
+                    status="online" if reachable else "offline",
+                    latency_ms=result.average_ms,
+                    last_checked_at=checked_at,
+                    error=None if reachable else result.raw_output[:200] if result.raw_output else None,
+                )
+                if reachable:
+                    return ping_status
+                silent = silent or ping_status
+            except Exception as exc:  # noqa: BLE001
+                ping_error = str(exc)
+        if silent is not None:
+            return silent
 
         tcp_probe_timeout = max(0.5, float(payload.timeout_seconds))
-        for port in LIVE_STATUS_FALLBACK_PORTS:
+        for address, port in ((a, p) for a in addresses for p in LIVE_STATUS_FALLBACK_PORTS):
             try:
                 started = time.perf_counter()
-                with socket.create_connection((device.ip_address, port), timeout=tcp_probe_timeout):
+                with socket.create_connection((address, port), timeout=tcp_probe_timeout):
                     latency_ms = (time.perf_counter() - started) * 1000
                     return DeviceLiveStatus(
                         device_id=device.id,
@@ -858,6 +888,8 @@ def create_device(
         lifecycle=payload.lifecycle,
         monitoring_paused=payload.monitoring_paused,
         expected_status=payload.expected_status,
+        monitor_target=payload.monitor_target,
+        monitor_hostname=payload.monitor_hostname,
         icon=payload.icon,
         color=payload.color,
         vlan_id=payload.vlan_id,
@@ -1024,6 +1056,16 @@ def update_device(
         device.tags = serialize_tags(updates.pop("tags"))
     if "ip_address" in updates and updates["ip_address"] is None:
         updates["ip_address"] = ""
+    if updates.get("monitor_target", "ip") is None:
+        updates.pop("monitor_target")
+    target = updates.get("monitor_target", device.monitor_target)
+    monitor_hostname = updates.get("monitor_hostname", device.monitor_hostname)
+    if target == "hostname" and not monitor_hostname:
+        raise HTTPException(status_code=422, detail="Enter the hostname to monitor")
+    if (target, monitor_hostname) != (device.monitor_target, device.monitor_hostname):
+        device.monitor_resolved_ip = None
+        device.monitor_resolved_at = None
+        device.monitor_resolution_error = None
     monitoring_changed = any(
         field in updates and updates[field] != getattr(device, field) for field in STATUS_PAGE_DEVICE_FIELDS
     )

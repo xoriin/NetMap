@@ -8,9 +8,13 @@ VALID_EVENT_TYPES = {
     "device_offline", "device_online", "device_warning", "any_status_change",
     "device_unexpected_state", "device_expected_state_restored",
     "rtt_above", "device_flapping", "ping_loss_above", "service_down", "service_slow",
+    "device_lookup_failed", "device_lookup_restored",
     "monitor_down", "monitor_slow", "monitor_certificate_expiry",
 }
-INCIDENT_NEVER_EVENTS = {"device_online", "any_status_change", "device_expected_state_restored"}
+INCIDENT_NEVER_EVENTS = {
+    "device_online", "any_status_change", "device_expected_state_restored",
+    "device_lookup_failed", "device_lookup_restored",
+}
 VALID_CHANNELS = {"smtp", "ntfy", "telegram", "signal"}
 PROFILE_TARGET_RE = re.compile(r"^profile:[1-9][0-9]*$")
 

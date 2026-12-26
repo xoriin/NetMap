@@ -201,6 +201,8 @@ def test_rule(
         "any_status_change": "offline",
         "device_unexpected_state": "offline",
         "device_expected_state_restored": "online",
+        "device_lookup_failed": "unknown",
+        "device_lookup_restored": "online",
         "rtt_above": "online",
         "device_flapping": "online",
         "ping_loss_above": "online",

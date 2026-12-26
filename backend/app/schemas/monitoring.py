@@ -36,6 +36,11 @@ class DeviceMonitorSummary(BaseModel):
     display_name: str | None
     hostname: str | None
     ip_address: str
+    monitor_target: str = "ip"
+    monitor_hostname: str | None = None
+    monitor_resolved_ip: str | None = None
+    monitor_resolved_at: UtcDatetime | None = None
+    monitor_resolution_error: str | None = None
     device_type: str | None = None
     icon: str | None = None
     status: str

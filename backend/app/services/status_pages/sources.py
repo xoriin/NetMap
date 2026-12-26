@@ -120,7 +120,7 @@ def _device_usable(device: Device | None) -> bool:
         and device.status != "disabled"
         and not device.monitoring_paused
         and device.lifecycle == "active"
-        and bool((device.ip_address or "").strip())
+        and bool(device.monitored_hostname or (device.ip_address or "").strip())
     )
 
 

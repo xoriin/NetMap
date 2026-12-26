@@ -1,5 +1,6 @@
 import re
 from math import isfinite
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -10,6 +11,12 @@ from app.schemas.datetimes import UtcDatetime
 _ICON_RE = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
 LIFECYCLE_STATES = ("planned", "active", "retired", "ignored")
 EXPECTED_MONITOR_STATUSES = ("online", "offline")
+
+
+def _clean_hostname(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    return validate_hostname(value)
 
 
 class DeviceBase(BaseModel):
@@ -24,6 +31,8 @@ class DeviceBase(BaseModel):
     lifecycle: str = "active"
     monitoring_paused: bool = False
     expected_status: str = "online"
+    monitor_target: Literal["ip", "hostname"] = "ip"
+    monitor_hostname: str | None = Field(default=None, max_length=255)
     icon: str = Field(default="device", max_length=120)
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     vlan_id: str | None = Field(default=None, max_length=32)
@@ -77,6 +86,14 @@ class DeviceBase(BaseModel):
 
 class DeviceCreate(DeviceBase):
     claim_reservation: bool = False
+
+    _clean_monitor_hostname = field_validator("monitor_hostname")(_clean_hostname)
+
+    @model_validator(mode="after")
+    def require_monitor_hostname(self) -> "DeviceCreate":
+        if self.monitor_target == "hostname" and not self.monitor_hostname:
+            raise ValueError("Enter the hostname to monitor")
+        return self
 
     @field_validator("ip_address")
     @classmethod
@@ -141,6 +158,8 @@ class DeviceUpdate(BaseModel):
     lifecycle: str | None = None
     monitoring_paused: bool | None = None
     expected_status: str | None = None
+    monitor_target: Literal["ip", "hostname"] | None = None
+    monitor_hostname: str | None = Field(default=None, max_length=255)
     icon: str | None = Field(default=None, max_length=40)
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     vlan_id: str | None = Field(default=None, max_length=32)
@@ -151,6 +170,8 @@ class DeviceUpdate(BaseModel):
     snmp_profile_id: int | None = None
     tags: list[str] | None = Field(default=None, max_length=20)
     notes: str | None = Field(default=None, max_length=4000)
+
+    _clean_monitor_hostname = field_validator("monitor_hostname")(_clean_hostname)
 
     @field_validator("tags")
     @classmethod
@@ -234,10 +255,28 @@ class DeviceRead(DeviceBase):
     id: int
     topology_group: str
     monitor_status: str | None = None
+    monitor_resolved_ip: str | None = None
+    monitor_resolved_at: UtcDatetime | None = None
+    monitor_resolution_error: str | None = None
     last_monitored_at: UtcDatetime | None = None
     is_favourite: bool = False
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class HostnameLookupRequest(BaseModel):
+    hostname: str = Field(max_length=255)
+
+    @field_validator("hostname")
+    @classmethod
+    def validate_hostname_value(cls, value: str) -> str:
+        return validate_hostname(value)
+
+
+class HostnameLookupResult(BaseModel):
+    hostname: str
+    addresses: list[str]
+    error: str | None = None
 
 
 class DeviceSnmpEnrichmentChange(BaseModel):

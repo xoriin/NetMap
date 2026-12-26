@@ -6,6 +6,7 @@ import logging
 import socket
 import threading
 import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import case, func, select
@@ -23,6 +24,7 @@ from app.models.system_setting import SystemSetting
 from app.schemas.tools import PingRequest
 from app.services.monitoring.port_checker import check_port
 from app.services.monitoring.health import observed_health, observed_is_healthy
+from app.services.monitoring.resolver import resolve_hostname
 from app.services.status_pages import events as status_page_events
 from app.services.notifications import (
     list_notification_profiles,
@@ -45,6 +47,19 @@ DEFAULT_LOSS_WINDOW_MINUTES = 60
 MIN_LOSS_SAMPLE_SIZE = 3
 
 
+@dataclass(frozen=True)
+class ProbeResult:
+    status: str
+    rtt_ms: float | None = None
+    address: str | None = None  # what was checked; None when there was nothing to check
+    lookup_error: str | None = None
+    looked_up_at: datetime | None = None
+
+
+def _device_label(device: Device) -> str:
+    return device.display_name or device.hostname or device.ip_address or device.monitored_hostname or ""
+
+
 class AlertMonitorService:
     def __init__(self) -> None:
         self._thread: threading.Thread | None = None
@@ -53,6 +68,7 @@ class AlertMonitorService:
         self._known_health: dict[int, str] = {}
         # (device_id, port_target_id) -> was it open on the previous poll
         self._known_ports: dict[tuple[int, int], bool] = {}
+        self._lookup_failed: set[int] = set()
         self._flap_times: dict[int, list[datetime]] = {}
         self._initialized = False
         self._check_lock = threading.Lock()
@@ -117,7 +133,11 @@ class AlertMonitorService:
         finally:
             self._check_lock.release()
 
-    def _remember(self, current, health, ports, device_id: int | None) -> None:
+    def _remember(self, current, health, ports, device_id: int | None, lookup_failed: set[int]) -> None:
+        # A failed lookup says nothing about the device, so its last known state stands.
+        current = {**current, **{d: self._known[d] for d in lookup_failed if d in self._known}}
+        health = {**health, **{d: self._known_health[d] for d in lookup_failed if d in self._known_health}}
+        self._lookup_failed = lookup_failed if device_id is None else (self._lookup_failed - {device_id}) | lookup_failed
         if device_id is None:
             self._known, self._known_health, self._known_ports = current, health, ports
         else:
@@ -158,27 +178,31 @@ class AlertMonitorService:
         checked_at = datetime.now(timezone.utc)
         current: dict[int, str] = {}
         rtt_map: dict[int, float | None] = {}
+        probes: dict[int, ProbeResult] = {}
         port_map: dict[int, list[dict]] = {}
 
         workers = max(1, min(MONITOR_STATUS_WORKERS, len(devices)))
         with ThreadPoolExecutor(max_workers=workers) as executor:
-            future_map = {executor.submit(self._probe_device_status, device): device.id for device in devices}
+            future_map = {executor.submit(self._probe_device, device): device.id for device in devices}
             for future in as_completed(future_map):
                 device_id = future_map[future]
                 try:
-                    status, rtt_ms = future.result()
+                    probe = future.result()
                 except Exception:
                     logger.exception("Probe thread raised for device %d", device_id)
-                    status, rtt_ms = "unknown", None
-                current[device_id] = status
-                rtt_map[device_id] = rtt_ms
+                    probe = ProbeResult("unknown")
+                probes[device_id] = probe
+                current[device_id] = probe.status
+                rtt_map[device_id] = probe.rtt_ms
+
+        lookup_failed = {device_id for device_id, probe in probes.items() if probe.lookup_error}
 
         current_ports: dict[tuple[int, int], dict] = {}  # (device_id, target_id) -> latest result
 
         port_tasks: list[tuple[str, int, object]] = [
-            (device.ip_address, device.id, target)
+            (address, device.id, target)
             for device in devices
-            if (device.ip_address or "").strip()
+            if (address := probes[device.id].address)
             for target in (global_ports + device_extra_ports.get(device.id, []))
         ]
         if port_tasks:
@@ -241,11 +265,21 @@ class AlertMonitorService:
                     "rtt_ms": rtt_map.get(device.id),
                     "port_results": json.dumps(port_map.get(device.id, [])),
                 })
-                device_updates.append({
+                update = {
                     "id": device.id,
                     "monitor_status": status,
                     "last_monitored_at": checked_at,
-                })
+                }
+                probe = probes[device.id]
+                if probe.lookup_error:
+                    update["monitor_resolution_error"] = probe.lookup_error
+                elif probe.looked_up_at:
+                    update |= {
+                        "monitor_resolved_ip": probe.address,
+                        "monitor_resolved_at": probe.looked_up_at,
+                        "monitor_resolution_error": None,
+                    }
+                device_updates.append(update)
             if history_rows:
                 db.bulk_insert_mappings(DeviceMonitorHistory, history_rows)
             if device_updates:
@@ -276,7 +310,7 @@ class AlertMonitorService:
         }
 
         if not self._initialized and (scoped_device_id is None or scoped_device_id not in self._known):
-            self._remember(current, current_health, known_ports_now, scoped_device_id)
+            self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
             if scoped_device_id is None:
                 self._initialized = True
             logger.debug("Alert monitor: initial state learned for %d devices", len(current))
@@ -284,7 +318,7 @@ class AlertMonitorService:
 
         if not rules:
             self._clear_exits(exits, checked_at)
-            self._remember(current, current_health, known_ports_now, scoped_device_id)
+            self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
             return
 
         device_map = {d.id: d for d in devices}
@@ -302,7 +336,7 @@ class AlertMonitorService:
             fired.add((rule.id, key))
             channels = json.loads(rule.channels) if isinstance(rule.channels, str) else rule.channels
             device = device_map.get(device_id)
-            source_label = (device.display_name or device.hostname or device.ip_address) if device else ""
+            source_label = _device_label(device) if device else ""
             for channel in channels:
                 result = send_notification_target(channel, message, notif_settings, profiles)
                 logger.info("Alert '%s' fired via %s: %s", rule.name, channel, result)
@@ -328,22 +362,45 @@ class AlertMonitorService:
             ))
             return True
 
+        checked = {
+            device.id: probes[device.id].address or device.monitored_hostname or device.ip_address for device in devices
+        }
+
+        for device in devices:
+            failed = device.id in lookup_failed
+            # Muted during maintenance: tell people when it ends if the lookup is still failing.
+            muted_failure = failed and SourceRef("device", device_id=device.id).key in exits
+            if not device.monitored_hostname or (failed == (device.id in self._lookup_failed) and not muted_failure):
+                continue
+            event_type = "device_lookup_failed" if failed else "device_lookup_restored"
+            message = self._build_message(
+                event_type, _device_label(device), checked[device.id], current[device.id], app_name,
+                hostname=device.monitored_hostname, lookup_error=probes[device.id].lookup_error,
+            )
+            for rule in rules:
+                if rule.event_type not in (event_type, "any_status_change"):
+                    continue
+                if rule.device_id is not None and rule.device_id != device.id:
+                    continue
+                if self._cooldown_ok(rule, now):
+                    fire(rule, device.id, message)
+
         for device_id, new_status in current.items():
             old_status = self._known.get(device_id, "unknown")
-            if new_status == old_status:
+            if new_status == old_status or device_id in lookup_failed:
                 continue
             if old_status != "unknown":
                 changed = device_map[device_id]
                 logger.log(
                     logging.WARNING if new_status == "offline" else logging.INFO,
                     "Device %r is %s (was %s)",
-                    changed.display_name or changed.hostname or changed.ip_address, new_status, old_status,
+                    _device_label(changed), new_status, old_status,
                 )
 
             self._flap_times.setdefault(device_id, []).append(now)
 
             device = device_map[device_id]
-            label = device.display_name or device.hostname or device.ip_address
+            label = _device_label(device)
 
             for rule in rules:
                 if rule.device_id is not None and rule.device_id != device_id:
@@ -352,15 +409,15 @@ class AlertMonitorService:
                     continue
                 if not self._cooldown_ok(rule, now):
                     continue
-                fire(rule, device_id, self._build_message(rule.event_type, label, device.ip_address, new_status, app_name))
+                fire(rule, device_id, self._build_message(rule.event_type, label, checked[device_id], new_status, app_name))
 
         for device_id, new_health in current_health.items():
             old_health = self._known_health.get(device_id, "unknown")
-            if new_health == old_health or new_health == "unknown":
+            if new_health == old_health or new_health == "unknown" or device_id in lookup_failed:
                 continue
 
             device = device_map[device_id]
-            label = device.display_name or device.hostname or device.ip_address
+            label = _device_label(device)
             event_type = (
                 "device_unexpected_state"
                 if new_health == "unhealthy"
@@ -376,7 +433,7 @@ class AlertMonitorService:
                 fire(rule, device_id, self._build_message(
                     event_type,
                     label,
-                    device.ip_address,
+                    checked[device_id],
                     current.get(device_id, "unknown"),
                     app_name,
                     expected_status=device.expected_status or "online",
@@ -384,17 +441,17 @@ class AlertMonitorService:
 
         for rule, device_id, rtt in self._rtt_breaches(rules, rtt_map, now):
             device = device_map[device_id]
-            label = device.display_name or device.hostname or device.ip_address
+            label = _device_label(device)
             fire(rule, device_id, self._build_message(
-                "rtt_above", label, device.ip_address, "online", app_name,
+                "rtt_above", label, checked[device_id], "online", app_name,
                 rtt_ms=rtt, threshold_ms=rule.threshold_ms,
             ))
 
         for rule, device_id, loss_pct in self._ping_loss_breaches(rules, set(device_map), now):
             device = device_map[device_id]
-            label = device.display_name or device.hostname or device.ip_address
+            label = _device_label(device)
             fire(rule, device_id, self._build_message(
-                "ping_loss_above", label, device.ip_address, "online", app_name,
+                "ping_loss_above", label, checked[device_id], "online", app_name,
                 loss_pct=loss_pct, loss_pct_threshold=rule.loss_pct_threshold,
             ))
 
@@ -403,9 +460,9 @@ class AlertMonitorService:
             device = device_map.get(device_id)
             if device is None:
                 continue
-            label = device.display_name or device.hostname or device.ip_address
+            label = _device_label(device)
             fire(rule, device_id, self._build_message(
-                "service_down", label, device.ip_address, "offline", app_name,
+                "service_down", label, checked[device_id], "offline", app_name,
                 service_label=service_label,
             ), SourceRef("service_check", device_id=device_id, port_target_id=target_id).key)
 
@@ -413,9 +470,9 @@ class AlertMonitorService:
             device = device_map.get(device_id)
             if device is None:
                 continue
-            label = device.display_name or device.hostname or device.ip_address
+            label = _device_label(device)
             fire(rule, device_id, self._build_message(
-                "service_slow", label, device.ip_address, "online", app_name,
+                "service_slow", label, checked[device_id], "online", app_name,
                 rtt_ms=response_ms, threshold_ms=rule.threshold_ms, service_label=service_label,
             ), SourceRef("service_check", device_id=device_id, port_target_id=target_id).key)
 
@@ -440,13 +497,13 @@ class AlertMonitorService:
                 if rule.device_id is not None and rule.device_id != device_id:
                     continue
                 device = device_map[device_id]
-                label = device.display_name or device.hostname or device.ip_address
+                label = _device_label(device)
                 fire(rule, device_id, self._build_message(
-                    "device_flapping", label, device.ip_address, current.get(device_id, "unknown"),
+                    "device_flapping", label, checked[device_id], current.get(device_id, "unknown"),
                     app_name, flap_count=flap_count,
                 ))
 
-        breaches, evaluated = self._exit_breaches(exits, suppressed, rules, device_map, current, current_ports, app_name)
+        breaches, evaluated = self._exit_breaches(exits, suppressed, rules, device_map, current, current_ports, app_name, checked)
         for rule, ref, message in breaches:
             if (rule.id, ref.key) not in fired and self._cooldown_ok(rule, now) and fire(rule, ref.device_id, message, ref.key):
                 rule.last_triggered_at = now
@@ -464,36 +521,54 @@ class AlertMonitorService:
                     db.add(delivery)
                 db.commit()
 
-        self._remember(current, current_health, known_ports_now, scoped_device_id)
+        self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
+
+    def _probe_device(self, device: Device) -> ProbeResult:
+        hostname = device.monitored_hostname
+        if not hostname:
+            status, rtt_ms = self._probe_device_status(device)
+            return ProbeResult(status, rtt_ms, (device.ip_address or "").strip() or None)
+        lookup = resolve_hostname(hostname)
+        if lookup.error:
+            return ProbeResult("unknown", lookup_error=lookup.error)
+        status, rtt_ms, address = self._probe_addresses(lookup.addresses)
+        return ProbeResult(status, rtt_ms, address, looked_up_at=lookup.looked_up_at)
 
     def _probe_device_status(self, device: Device) -> tuple[str, float | None]:
         if not (device.ip_address or "").strip():
             return "unknown", None
-        try:
-            result = ping_host(PingRequest(host=device.ip_address, count=3, timeout_seconds=3), allow_public_targets=True)
-            if (result.received or 0) > 0:
-                return "online", result.average_ms
-            logger.debug(
-                "ICMP probe got 0 replies for %s (transmitted=%s, output=%r) — trying TCP fallback",
-                device.ip_address, result.transmitted,
-                (result.raw_output or "")[:200],
-            )
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("ICMP probe failed for %s: %s — trying TCP fallback", device.ip_address, exc)
+        return self._probe_addresses((device.ip_address,))[:2]
 
-        for port in LIVE_STATUS_FALLBACK_PORTS:
+    @staticmethod
+    def _probe_addresses(addresses: tuple[str, ...]) -> tuple[str, float | None, str]:
+        """Status, response time and the address that answered (or the first one, when none did)."""
+        for address in addresses:
             try:
-                started = time.perf_counter()
-                with socket.create_connection(
-                    (device.ip_address, port),
-                    timeout=LIVE_STATUS_FALLBACK_TIMEOUT_SECONDS,
-                ):
-                    return "online", round((time.perf_counter() - started) * 1000, 2)
-            except OSError:
-                continue
+                result = ping_host(PingRequest(host=address, count=3, timeout_seconds=3), allow_public_targets=True)
+                if (result.received or 0) > 0:
+                    return "online", result.average_ms, address
+                logger.debug(
+                    "ICMP probe got 0 replies for %s (transmitted=%s, output=%r) — trying TCP fallback",
+                    address, result.transmitted,
+                    (result.raw_output or "")[:200],
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("ICMP probe failed for %s: %s — trying TCP fallback", address, exc)
 
-        logger.debug("All probes failed for %s — marking offline", device.ip_address)
-        return "offline", None
+        for address in addresses:
+            for port in LIVE_STATUS_FALLBACK_PORTS:
+                try:
+                    started = time.perf_counter()
+                    with socket.create_connection(
+                        (address, port),
+                        timeout=LIVE_STATUS_FALLBACK_TIMEOUT_SECONDS,
+                    ):
+                        return "online", round((time.perf_counter() - started) * 1000, 2), address
+                except OSError:
+                    continue
+
+        logger.debug("All probes failed for %s — marking offline", ", ".join(addresses))
+        return "offline", None, addresses[0]
 
     def _prune_history(self) -> None:
         now = datetime.now(timezone.utc)
@@ -642,7 +717,7 @@ class AlertMonitorService:
             return True
         return ref.port_target_id is not None and db.get(DevicePortTarget, ref.port_target_id) is None
 
-    def _exit_breaches(self, exits, suppressed, rules, device_map, current, current_ports, app_name) -> tuple[list[tuple], set[str]]:
+    def _exit_breaches(self, exits, suppressed, rules, device_map, current, current_ports, app_name, checked) -> tuple[list[tuple], set[str]]:
         """Rules still breaching on the fresh observation of sources whose alert suppression ended, plus the keys settled.
 
         A key stays pending while it is suppressed again or its source exists but has no fresh observation this cycle.
@@ -668,14 +743,14 @@ class AlertMonitorService:
                         evaluated.add(key)
                     continue
                 evaluated.add(key)
-                label = device.display_name or device.hostname or device.ip_address
+                label = _device_label(device)
                 entry = current_ports.get((ref.device_id, ref.port_target_id), {})
                 for rule in ref_rules:
                     if evaluator.predicate(rule, ref, observation) is not True:
                         continue
                     counts = observation.loss.get(rule.loss_window_minutes or DEFAULT_LOSS_WINDOW_MINUTES)
                     found.append((rule, ref, self._build_message(
-                        rule.event_type, label, device.ip_address, current.get(ref.device_id, "unknown"), app_name,
+                        rule.event_type, label, checked[ref.device_id], current.get(ref.device_id, "unknown"), app_name,
                         rtt_ms=observation.response_ms, threshold_ms=rule.threshold_ms, flap_count=observation.flaps,
                         loss_pct=counts[1] / counts[0] * 100 if counts and counts[0] else None,
                         loss_pct_threshold=rule.loss_pct_threshold, service_label=entry.get("label"),
@@ -699,6 +774,8 @@ class AlertMonitorService:
         loss_pct_threshold: float | None = None,
         service_label: str | None = None,
         expected_status: str | None = None,
+        hostname: str | None = None,
+        lookup_error: str | None = None,
     ) -> str:
         if event_type == "rtt_above":
             rtt_text = f"{rtt_ms:.0f}" if rtt_ms is not None else "?"
@@ -721,6 +798,12 @@ class AlertMonitorService:
         if event_type == "device_flapping":
             count_text = str(flap_count) if flap_count is not None else "repeated"
             body = f"🔁 {label} ({ip}) is flapping — {count_text} status changes in the last hour"
+            return f"{app_name} Alert\n\n{body}"
+        if event_type == "device_lookup_failed":
+            body = f"🔎 {label} is not being checked: {lookup_error or 'No address found'} for {hostname or ip}"
+            return f"{app_name} Alert\n\n{body}"
+        if event_type == "device_lookup_restored":
+            body = f"✅ {label} is being checked again: {hostname or label} was found at {ip}"
             return f"{app_name} Alert\n\n{body}"
         expected_text = (expected_status or "online").upper()
         descriptions = {

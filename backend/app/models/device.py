@@ -35,6 +35,13 @@ class Device(Base):
     # online | offline — the observed state that is considered healthy
     expected_status: Mapped[str] = mapped_column(String(20), default="online", nullable=False)
     monitor_status: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, default=None)
+    # ip | hostname — what the monitor checks; the saved ip_address is never changed by a lookup
+    monitor_target: Mapped[str] = mapped_column(String(20), default="ip", server_default="ip", nullable=False)
+    monitor_hostname: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # the last address found, kept while lookups fail
+    monitor_resolved_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    monitor_resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    monitor_resolution_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
     last_monitored_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     is_favourite: Mapped[Optional[bool]] = mapped_column(nullable=True, default=False)
     icon: Mapped[str] = mapped_column(String(40), default="device", nullable=False)
@@ -60,3 +67,8 @@ class Device(Base):
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+    @property
+    def monitored_hostname(self) -> str | None:
+        """The hostname to check, or None when the saved IP address is checked."""
+        return self.monitor_hostname if self.monitor_target == "hostname" else None

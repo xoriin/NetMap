@@ -201,6 +201,7 @@ def apply_sqlite_schema_updates() -> None:
         _run_migration(conn, inspector, "0093_notification_delivery_message", _migrate_notification_delivery_message)
         _run_migration(conn, inspector, "0094_topology_group_kind", _migrate_topology_group_kind)
         _run_migration(conn, inspector, "0095_snmp_v3_profiles", _migrate_snmp_v3_profiles)
+        _run_migration(conn, inspector, "0096_device_monitor_target", _migrate_device_monitor_target)
 
 
 
@@ -2364,6 +2365,22 @@ SNMP_V3_PROFILE_COLUMNS = {
     "priv_key_encrypted": "TEXT",
     "context_name": "VARCHAR(255)",
 }
+
+
+def _migrate_device_monitor_target(conn, inspector) -> None:
+    """devices can be monitored by hostname. Existing devices stay on their IP address."""
+    if "devices" not in _live_tables(conn):
+        return
+    columns = _live_columns(conn, "devices")
+    for name, column_type in {
+        "monitor_target": "VARCHAR(20) NOT NULL DEFAULT 'ip'",
+        "monitor_hostname": "VARCHAR(255)",
+        "monitor_resolved_ip": "VARCHAR(64)",
+        "monitor_resolved_at": "DATETIME",
+        "monitor_resolution_error": "VARCHAR(255)",
+    }.items():
+        if name not in columns:
+            conn.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {column_type}"))
 
 
 def _migrate_snmp_v3_profiles(conn, inspector) -> None:
