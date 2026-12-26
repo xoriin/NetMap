@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
+from app.api.database_errors import install_database_error_handlers
 from app.api.v1.router import api_router
 from app.core.app_log import install_app_log
 from app.api_docs import (
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
     )
 
+    install_database_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

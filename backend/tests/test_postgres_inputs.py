@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import create_engine, select
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -190,3 +191,15 @@ def test_deleting_a_subnet_keeps_its_reservations(db, user):
     ipam.delete_subnet(1, user, db)
     db.expire_all()
     assert db.get(IpReservation, 1).subnet_id is None
+
+
+@pytest.mark.parametrize(("error", "sqlstate", "status"), [
+    (DataError, "22001", 422), (IntegrityError, "23503", 409), (IntegrityError, "23505", None),
+])
+def test_anything_missed_gets_a_clear_answer(error, sqlstate, status):
+    from app.api.database_errors import response_for
+
+    original = type("Original", (Exception,), {"sqlstate": sqlstate})("secret value")
+    response = response_for(error("INSERT", {}, original))
+    assert (response.status_code if response else None) == status
+    assert response is None or b"secret" not in response.body
