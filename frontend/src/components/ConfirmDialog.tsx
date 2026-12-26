@@ -1,7 +1,7 @@
 import {
   createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode,
 } from "react";
-import { TriangleAlert } from "lucide-react";
+import { CircleHelp, TriangleAlert } from "lucide-react";
 import { Modal } from "./Modal";
 
 export type ConfirmOptions = {
@@ -80,9 +80,24 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <span className="nm-confirm-title-icon" aria-hidden="true">
               <TriangleAlert size={18} />
             </span>
-          ) : undefined}
+          ) : <CircleHelp size={18} />}
+          footer={(
+            <>
+              <button type="button" className="nm-btn" onClick={() => settle(false)} autoFocus={!typeGate}>
+                {options.cancelLabel ?? "Cancel"}
+              </button>
+              <button
+                type="submit"
+                form="nm-confirm-form"
+                className={danger ? "nm-btn nm-btn--danger" : "nm-btn nm-btn--primary"}
+                disabled={confirmDisabled}
+              >
+                {options.confirmLabel ?? (danger ? "Delete" : "Confirm")}
+              </button>
+            </>
+          )}
         >
-          <form className="nm-confirm-body" onSubmit={onSubmit}>
+          <form id="nm-confirm-form" className="nm-confirm-body" onSubmit={onSubmit}>
             <div className="nm-confirm-message-row">
               <div className="nm-confirm-copy">
                 <p className="nm-confirm-message">{options.message}</p>
@@ -102,18 +117,6 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 />
               </label>
             )}
-            <div className="nm-confirm-actions">
-              <button type="button" className="nm-btn" onClick={() => settle(false)} autoFocus={!typeGate}>
-                {options.cancelLabel ?? "Cancel"}
-              </button>
-              <button
-                type="submit"
-                className={danger ? "nm-btn nm-btn--danger" : "nm-btn nm-btn--primary"}
-                disabled={confirmDisabled}
-              >
-                {options.confirmLabel ?? (danger ? "Delete" : "Confirm")}
-              </button>
-            </div>
           </form>
         </Modal>
       )}

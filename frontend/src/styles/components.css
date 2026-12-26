@@ -143,7 +143,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 18px 20px 20px;
+  padding: var(--nm-space-5);
 }
 
 .nm-confirm-message-row {
@@ -190,13 +190,6 @@
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius-sm, 6px);
   padding: 1px 5px;
-}
-
-.nm-confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
 }
 
 /* Workspace fault card (components/ErrorBoundary.tsx) */

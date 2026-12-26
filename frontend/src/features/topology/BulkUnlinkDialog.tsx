@@ -42,8 +42,16 @@ export function BulkUnlinkDialog({
       onCancel={onCancel}
       modalClassName="nm-confirm-modal"
       titleIcon={<span className="nm-confirm-title-icon" aria-hidden="true"><TriangleAlert size={18} /></span>}
+      footer={(
+        <>
+          <button type="button" className="nm-btn" onClick={onCancel} autoFocus>Cancel</button>
+          <button type="submit" form="bulk-unlink-form" className="nm-btn nm-btn--danger" disabled={count === 0 || busy}>
+            {busy ? "Removing…" : `Remove ${plural(count)}`}
+          </button>
+        </>
+      )}
     >
-      <form className="nm-confirm-body" onSubmit={submit}>
+      <form id="bulk-unlink-form" className="nm-confirm-body" onSubmit={submit}>
         <div className="nm-confirm-message-row">
           <div className="nm-confirm-copy">
             <p className="nm-confirm-message">Remove links from the {deviceCount} selected devices?</p>
@@ -60,12 +68,6 @@ export function BulkUnlinkDialog({
             <span>Every link to or from these devices <b>({touchingCount})</b></span>
           </label>
         </fieldset>
-        <div className="nm-confirm-actions">
-          <button type="button" className="nm-btn" onClick={onCancel} autoFocus>Cancel</button>
-          <button type="submit" className="nm-btn nm-btn--danger" disabled={count === 0 || busy}>
-            {busy ? "Removing…" : `Remove ${plural(count)}`}
-          </button>
-        </div>
       </form>
     </Modal>
   );
