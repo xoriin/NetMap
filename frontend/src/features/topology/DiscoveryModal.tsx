@@ -12,6 +12,7 @@ import {
   api,
 } from "../../api/client";
 import { DISCOVERY_MAX_HOSTS_WITHOUT_CONFIRMATION, estimateScanTarget } from "../../utils/ip";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { Modal } from "../../components/Modal";
 import { ScanProgress } from "../../components/ScanProgress";
 
@@ -90,6 +91,7 @@ export function DiscoveryModal({
   onCancel: () => void;
   onImported: () => Promise<void>;
 }) {
+  const confirm = useConfirm();
   const [target, setTarget] = useState("");
   const [scanType, setScanType] = useState<DiscoveryScanType>("ping");
   const [selectedGroupId, setSelectedGroupId] = useState<string>("");
@@ -427,8 +429,18 @@ export function DiscoveryModal({
     },
     { new: 0, existing: 0, changed: 0 },
   ) ?? { new: 0, existing: 0, changed: 0 };
-  function closeWindow() {
-    if (scan && !busy) writeOpenScan(null);
+  const unimported = canImport ? scanCounts.new + scanCounts.changed : 0;
+
+  async function closeWindow() {
+    if (scan && !busy) {
+      if (unimported > 0 && !(await confirm({
+        title: "Close without importing?",
+        message: `${unimported} ${unimported === 1 ? "host has" : "hosts have"} not been imported. These results will disappear when you close this window.`,
+        confirmLabel: "Close anyway",
+        cancelLabel: "Keep results",
+      }))) return;
+      writeOpenScan(null);
+    }
     onCancel();
   }
 
@@ -439,7 +451,7 @@ export function DiscoveryModal({
     <Modal
       title="Discover devices"
       titleIcon={<Radar size={18} />}
-      onCancel={closeWindow}
+      onCancel={() => void closeWindow()}
       footer={(
         <>
           {busy && activeScan && (
@@ -447,7 +459,7 @@ export function DiscoveryModal({
               {stopping ? "Stopping..." : "Stop scan"}
             </button>
           )}
-          <button type="button" className="nm-btn" onClick={closeWindow}>Cancel</button>
+          <button type="button" className="nm-btn" onClick={() => void closeWindow()}>Cancel</button>
           {importReady && scanCounts.changed > 0 && (
             <button type="button" className="nm-btn" disabled={busy} onClick={() => void updateAllChanged()}>
               Update {scanCounts.changed} existing

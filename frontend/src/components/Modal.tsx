@@ -7,6 +7,9 @@ const FOCUSABLE_SELECTOR =
 // Counter so stacked modals only release the body scroll lock when the last one closes.
 let openModalCount = 0;
 
+// Open modals, topmost last; only the topmost one answers the keyboard.
+const modalStack: object[] = [];
+
 function lockBodyScroll() {
   openModalCount += 1;
   if (openModalCount === 1) document.body.style.overflow = "hidden";
@@ -54,10 +57,19 @@ export function Modal({
   wide?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const stackEntry = useRef({}).current;
+
+  useEffect(() => {
+    modalStack.push(stackEntry);
+    return () => { modalStack.splice(modalStack.indexOf(stackEntry), 1); };
+  }, [stackEntry]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // The modal above may already have closed on this same key press.
+      if (event.defaultPrevented || modalStack[modalStack.length - 1] !== stackEntry) return;
       if (event.key === "Escape") {
+        event.preventDefault();
         if (dismissible) onCancel();
         return;
       }
@@ -83,7 +95,7 @@ export function Modal({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dismissible, onCancel]);
+  }, [dismissible, onCancel, stackEntry]);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;

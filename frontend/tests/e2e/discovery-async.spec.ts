@@ -201,14 +201,58 @@ async function finishScanWhileClosed(page: Page, results: Array<Record<string, u
   await expect(dialog).toHaveCount(0);
   await reopenScanModal(page);
   await expect(dialog.locator(".scan-row")).toHaveCount(results.length);
-  return { calls, dialog };
+  return { calls, dialog, warning: page.getByRole("dialog", { name: "Close without importing?" }) };
 }
+
+test("closing unimported results asks first, and closing anyway discards them", async ({ page }) => {
+  const { dialog, warning } = await finishScanWhileClosed(page);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(warning).toContainText("2 hosts have not been imported. These results will disappear when you close this window.");
+  await warning.getByRole("button", { name: "Keep results" }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(dialog.locator(".scan-row")).toHaveCount(2);
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await warning.getByRole("button", { name: "Close anyway" }).click();
+  await expect(dialog).toHaveCount(0);
+  await reopenScanModal(page);
+  await expect(dialog.getByLabel("Target")).toHaveValue("");
+  await expect(dialog.locator(".scan-results")).toHaveCount(0);
+});
+
+test("Escape opens the warning, then closes only the warning", async ({ page }) => {
+  const { dialog, warning } = await finishScanWhileClosed(page);
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(warning.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(warning).toHaveCount(0);
+  await expect(dialog.locator(".scan-row")).toHaveCount(2);
+});
 
 test("unimported results survive a page reload", async ({ page }) => {
   const { dialog } = await finishScanWhileClosed(page);
   await page.reload();
   await reopenScanModal(page);
   await expect(dialog.locator(".scan-row")).toHaveCount(2);
+});
+
+test("results with nothing to import close without a warning", async ({ page }) => {
+  const { dialog, warning } = await finishScanWhileClosed(page, [{ ...hosts[0], import_status: "existing", existing_device_id: 1 }]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
+});
+
+test("importing the results closes the window without a warning", async ({ page }) => {
+  const { dialog, warning } = await finishScanWhileClosed(page);
+  await page.route("**/api/v1/discovery/import", route => route.fulfill({ json: { created: 2, updated: 0, skipped: 0 } }));
+  await dialog.getByRole("button", { name: "Import selected" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
+  await reopenScanModal(page);
+  await expect(dialog.locator(".scan-results")).toHaveCount(0);
 });
 
 test("opening the window finds a manual scan started elsewhere, not a scheduled one", async ({ page }) => {
