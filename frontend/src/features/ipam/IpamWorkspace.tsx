@@ -649,34 +649,16 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
         </div>
       )}
 
-      {/* Add subnet modal */}
-      {showSubnetForm && !editingSubnet && (
-        <Modal title="Add subnet" titleIcon={<Network size={18} />} onCancel={() => { setShowSubnetForm(false); setFormError(null); }}>
-          <div className="ipam-subnet-form-modal-body">
-            <SubnetForm
-              showVlanSync
-              onSave={(p, createVlanGroup) => void saveSubnet(p, createVlanGroup)}
-              onCancel={() => { setShowSubnetForm(false); setFormError(null); }}
-              busy={formBusy}
-              error={formError}
-            />
-          </div>
-        </Modal>
-      )}
-
-      {/* Edit subnet modal */}
-      {editingSubnet && (
-        <Modal title="Edit subnet" titleIcon={<Network size={18} />} onCancel={() => { setEditingSubnet(null); setFormError(null); }}>
-          <div className="ipam-subnet-form-modal-body">
-            <SubnetForm
-              initial={editingSubnet}
-              onSave={(p) => void saveSubnet(p, false)}
-              onCancel={() => { setEditingSubnet(null); setFormError(null); }}
-              busy={formBusy}
-              error={formError}
-            />
-          </div>
-        </Modal>
+      {/* Add / edit subnet */}
+      {(showSubnetForm || editingSubnet) && (
+        <SubnetForm
+          key={editingSubnet?.id ?? "new"}
+          initial={editingSubnet ?? undefined}
+          onSave={(p, createVlanGroup) => void saveSubnet(p, createVlanGroup)}
+          onCancel={() => { setShowSubnetForm(false); setEditingSubnet(null); setFormError(null); }}
+          busy={formBusy}
+          error={formError}
+        />
       )}
 
       {/* Subnet list */}

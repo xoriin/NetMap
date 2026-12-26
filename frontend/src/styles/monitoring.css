@@ -1807,10 +1807,7 @@ body.theme-dark .mon-anomaly--anomalous { color: #f87171; background: rgba(248,1
 .ipam-conflict-row--warning .ipam-conflict-icon { color: var(--dash-amber); }
 .ipam-conflict-desc { color: var(--nm-text); line-height: 1.4; }
 
-/* Subnet form */
-.ipam-subnet-form { display: flex; flex-direction: column; gap: 10px; }
-.ipam-form-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.vlan-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vlan-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .vlan-form-grid__full { grid-column: 1 / -1; }
 
 /* DeviceForm sectioned layout */
@@ -1950,17 +1947,6 @@ body.theme-dark .ipam-reservations-panel { border-color: color-mix(in srgb, var(
   margin-bottom: 14px;
 }
 
-.ipam-vlan-sync-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--nm-text-muted);
-  margin: 8px 0 4px;
-  cursor: pointer;
-}
-.ipam-vlan-sync-label input[type="checkbox"] { width: 14px; height: 14px; cursor: pointer; accent-color: var(--nm-accent-strong); }
-body.theme-dark .ipam-vlan-sync-label { color: var(--nm-text-muted); }
 
 /* Filter tabs inside detail panel */
 .ipam-addr-tabs {
@@ -2047,7 +2033,6 @@ body.theme-dark .ipam-cidr { color: var(--nm-text-muted); background: rgba(29,15
 body.theme-dark .ipam-util-bar { background: var(--nm-track-bg); }
 body.theme-dark .ipam-util-pct { color: var(--nm-chart-label); }
 body.theme-dark .ipam-conflict-desc { color: var(--nm-text); }
-body.theme-dark .ipam-form-input { background: var(--nm-modal-input); border-color: var(--nm-btn-secondary-border); color: var(--nm-modal-label); }
 body.theme-dark .ipam-reservation-filter { color: var(--nm-text-muted); }
 body.theme-dark .ipam-addr-tab { color: var(--nm-text-faint); }
 body.theme-dark .ipam-addr-tab:hover { color: var(--nm-text); }

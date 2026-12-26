@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from "react";
+import { Network } from "lucide-react";
 import { type SubnetPayload } from "../../api/client";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 
 export function SubnetForm({
-  initial, onSave, onCancel, busy, error, showVlanSync = false,
+  initial, onSave, onCancel, busy, error,
 }: {
   initial?: Partial<SubnetPayload>;
   onSave: (p: SubnetPayload, createVlanGroup: boolean) => void;
   onCancel: () => void;
   busy: boolean;
   error: string | null;
-  showVlanSync?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [cidr, setCidr] = useState(initial?.cidr ?? "");
@@ -34,43 +35,55 @@ export function SubnetForm({
   }
 
   return (
-    <form className="ipam-subnet-form" onSubmit={submit}>
-      <div className="ipam-form-row">
-        <label className="ipam-form-label">Name *
-          <input className="ipam-form-input" value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Office LAN" />
-        </label>
-        <label className="ipam-form-label">CIDR *
-          <input className="ipam-form-input ipam-form-input--mono" value={cidr} onChange={(e) => setCidr(e.target.value)} required placeholder="e.g. 192.168.1.0/24" />
-        </label>
-        <>
-          <label className="ipam-form-label">Gateway
-            <input className="ipam-form-input ipam-form-input--mono" value={gateway} onChange={(e) => setGateway(e.target.value)} placeholder="e.g. 192.168.1.1" />
-          </label>
-          <label className="ipam-form-label">DHCP start
-            <input className="ipam-form-input ipam-form-input--mono" value={dhcpStart} onChange={(e) => setDhcpStart(e.target.value)} placeholder="e.g. 192.168.1.50" />
-          </label>
-          <label className="ipam-form-label">DHCP end
-            <input className="ipam-form-input ipam-form-input--mono" value={dhcpEnd} onChange={(e) => setDhcpEnd(e.target.value)} placeholder="e.g. 192.168.1.199" />
-          </label>
-          <label className="ipam-form-label">VLAN ID
-            <input className="ipam-form-input" value={vlan} onChange={(e) => setVlan(e.target.value)} placeholder="e.g. 10" />
-          </label>
-        </>
-      </div>
-      <label className="ipam-form-label">Description
-        <input className="ipam-form-input ipam-form-input--wide" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" />
-      </label>
-      {showVlanSync && (
-        <label className="ipam-vlan-sync-label">
-          <input type="checkbox" checked={createVlanGroup} onChange={(e) => setCreateVlanGroup(e.target.checked)} />
-          Also create a matching group in the VLANs tab
-        </label>
+    <Modal
+      title={initial ? "Edit subnet" : "Add subnet"}
+      titleIcon={<Network size={18} />}
+      onCancel={onCancel}
+      footer={(
+        <ModalFooterActions
+          onCancel={onCancel}
+          formId="subnet-form"
+          primaryLabel={busy ? "Saving…" : initial ? "Save changes" : "Add subnet"}
+          primaryDisabled={busy}
+        />
       )}
-      {error && <p className="form-error">{error}</p>}
-      <div className="ipam-form-actions">
-        <button type="submit" className="nm-btn nm-btn--primary" disabled={busy}>{busy ? "Saving…" : "Save subnet"}</button>
-        <button type="button" className="nm-btn" onClick={onCancel}>Cancel</button>
-      </div>
-    </form>
+    >
+      <form id="subnet-form" className="modal-form" onSubmit={submit}>
+        {error && <div className="form-error" role="alert">{error}</div>}
+        <div className="modal-form-row">
+          <label>Name *
+            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Office LAN" />
+          </label>
+          <label>CIDR *
+            <input className="nm-input nm-input--mono" value={cidr} onChange={(e) => setCidr(e.target.value)} required placeholder="e.g. 192.168.1.0/24" />
+          </label>
+        </div>
+        <div className="modal-form-row">
+          <label>Gateway
+            <input className="nm-input nm-input--mono" value={gateway} onChange={(e) => setGateway(e.target.value)} placeholder="e.g. 192.168.1.1" />
+          </label>
+          <label>VLAN ID
+            <input value={vlan} onChange={(e) => setVlan(e.target.value)} placeholder="e.g. 10" />
+          </label>
+        </div>
+        <div className="modal-form-row">
+          <label>DHCP start
+            <input className="nm-input nm-input--mono" value={dhcpStart} onChange={(e) => setDhcpStart(e.target.value)} placeholder="e.g. 192.168.1.50" />
+          </label>
+          <label>DHCP end
+            <input className="nm-input nm-input--mono" value={dhcpEnd} onChange={(e) => setDhcpEnd(e.target.value)} placeholder="e.g. 192.168.1.199" />
+          </label>
+        </div>
+        <label>Description
+          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" />
+        </label>
+        {!initial && (
+          <label className="checkbox-label">
+            <input type="checkbox" checked={createVlanGroup} onChange={(e) => setCreateVlanGroup(e.target.checked)} />
+            Also create a matching group in the VLANs tab
+          </label>
+        )}
+      </form>
+    </Modal>
   );
 }

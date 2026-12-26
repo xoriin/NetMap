@@ -364,8 +364,7 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
   background: var(--nm-row-selected);
 }
 
-.ipam-workspace .ipam-dhcp-importer,
-.ipam-subnet-form-modal-body {
+.ipam-workspace .ipam-dhcp-importer {
   padding: 16px 18px;
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-section);
