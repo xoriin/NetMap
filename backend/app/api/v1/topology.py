@@ -48,6 +48,7 @@ from app.schemas.topology import (
     DeviceLiveStatusList,
     DeviceLiveStatusRequest,
     DeviceRead,
+    DeviceRemotePorts,
     DeviceSnmpEnrichmentApply,
     DeviceSnmpEnrichmentApplyResult,
     DeviceSnmpEnrichmentChange,
@@ -70,6 +71,7 @@ from app.schemas.topology import (
 from app.schemas.tools import PingRequest
 from app.services.search import build_device_event_counts, correlation_window_start, list_recent_device_events
 from app.services.audit.service import write_audit
+from app.services.monitoring.remote_ports import open_remote_ports
 from app.services.monitoring.resolver import resolve_hostname
 from app.services.status_pages import evaluator as status_evaluator
 from app.services.status_pages import events as status_page_events
@@ -1022,6 +1024,18 @@ def get_device(
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
     return DeviceRead(**device_to_dict(device))
+
+
+@router.get("/devices/{device_id}/remote-ports", response_model=DeviceRemotePorts)
+def get_device_remote_ports(
+    device_id: int,
+    _current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> DeviceRemotePorts:
+    device = db.get(Device, device_id)
+    if device is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+    return DeviceRemotePorts(**open_remote_ports(device))
 
 
 @router.patch("/devices/{device_id}", response_model=DeviceRead)

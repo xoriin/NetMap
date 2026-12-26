@@ -71,13 +71,13 @@ def _lookup(hostname: str) -> Lookup:
     found = list(dict.fromkeys(info[4][0] for info in infos))
     if not found:
         return failed(NOT_FOUND)
-    allowed = [address for address in found if _allowed(address)]
+    allowed = [address for address in found if address_allowed(address)]
     if not allowed:
         return failed(BLOCKED)
     allowed.sort(key=lambda address: ip_address(address).version)
     return Lookup(tuple(allowed[:MAX_ADDRESSES]), None, datetime.now(timezone.utc))
 
 
-def _allowed(address: str) -> bool:
+def address_allowed(address: str) -> bool:
     ip = ip_address(address)
     return not (ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved)

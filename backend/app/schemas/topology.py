@@ -308,6 +308,11 @@ class HostnameLookupRequest(BaseModel):
         return validate_hostname(value)
 
 
+class DeviceRemotePorts(BaseModel):
+    ssh: bool
+    rdp: bool
+
+
 class HostnameLookupResult(BaseModel):
     hostname: str
     addresses: list[str]

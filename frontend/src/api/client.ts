@@ -188,7 +188,7 @@ export type MonitorTargetInfo = {
   monitor_resolution_error?: string | null;
 };
 
-/** SSH and RDP connect settings. Null means NetMap picks from the OS. Never holds a password. */
+/** SSH and RDP connect settings. Null means NetMap goes by the open ports. Never holds a password. */
 export type RemoteAccess = {
   ssh: boolean;
   ssh_username: string | null;
@@ -197,6 +197,8 @@ export type RemoteAccess = {
   rdp_username: string | null;
   rdp_port: number;
 };
+
+export type RemotePorts = { ssh: boolean; rdp: boolean };
 
 export type HostnameLookup = { hostname: string; addresses: string[]; error: string | null };
 
@@ -1910,6 +1912,8 @@ export const api = {
       token,
       body: JSON.stringify(payload),
     }),
+  deviceRemotePorts: (token: string, deviceId: number, signal?: AbortSignal) =>
+    request<RemotePorts>(`/api/v1/topology/devices/${deviceId}/remote-ports`, { token, signal }),
   resolveHostname: (token: string, hostname: string) =>
     request<HostnameLookup>("/api/v1/topology/devices/resolve-hostname", {
       method: "POST",

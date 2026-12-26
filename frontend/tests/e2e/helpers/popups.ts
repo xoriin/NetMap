@@ -19,7 +19,7 @@ export const FORM_POPUPS: Popup[] = [
   } },
   { name: "Remote access", at: "/inventory", open: async (page) => {
     await page.getByRole("button", { name: "Open router-01 details" }).click();
-    await page.locator('dt:has-text("Connect") + dd').getByRole("button", { name: "Set up" }).click();
+    await page.getByRole("button", { name: "Remote access", exact: true }).click();
     await page.getByRole("dialog", { name: "Remote access" }).getByLabel("SSH", { exact: true }).check();
   } },
   { name: "Scan", at: "/inventory", open: menu("Scan the network") },

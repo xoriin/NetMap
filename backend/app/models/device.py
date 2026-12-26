@@ -42,7 +42,7 @@ class Device(Base):
     monitor_resolved_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     monitor_resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     monitor_resolution_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # SSH and RDP connect settings; empty means NetMap picks from the OS. Never holds a password.
+    # SSH and RDP connect settings; empty means NetMap goes by the open ports. Never holds a password.
     remote_access: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     last_monitored_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     is_favourite: Mapped[Optional[bool]] = mapped_column(nullable=True, default=False)

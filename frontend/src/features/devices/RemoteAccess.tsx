@@ -1,21 +1,37 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Monitor, Plug, Settings2, ShieldCheck, Terminal } from "lucide-react";
-import type { Device, RemoteAccess } from "../../api/client";
+import { api, type Device, type RemoteAccess, type RemotePorts } from "../../api/client";
 import { CopyButton } from "../../components/CopyButton";
 import { Modal, ModalFooterActions } from "../../components/Modal";
 import { downloadTextFile } from "../../utils/download";
 import { deviceLabel } from "../../utils/format";
 import {
-  RDP_USERNAME_PATTERN, SSH_USERNAME_PATTERN, cleanRemoteAccess, connectHost, rdpFile, remoteAccessFor, sshCommand, sshLink,
+  RDP_USERNAME_PATTERN, SSH_USERNAME_PATTERN, cleanRemoteAccess, connectHost, rdpFile, remoteAccessFor, sshCommand, sshLink, visibleRemoteAccess,
 } from "../../utils/remoteAccess";
 
-/** The Connect row in device details. Both buttons open a client on the viewer's own computer. */
-export function RemoteAccessRow({ device, canEdit, onEdit }: { device: Device; canEdit: boolean; onEdit: () => void }) {
-  const access = remoteAccessFor(device);
-  const enabled = access.ssh || access.rdp;
-  if (!enabled && !canEdit) return null;
+/** Which of the device's SSH and RDP ports answer. Null while checking. */
+export function useRemotePorts(accessToken: string, device: Device): RemotePorts | null {
   const host = connectHost(device);
+  const key = host ? JSON.stringify([device.id, host, device.remote_access ?? null]) : null;
+  const [found, setFound] = useState<{ key: string; ports: RemotePorts } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    const controller = new AbortController();
+    const finish = (ports: RemotePorts) => { if (!controller.signal.aborted) setFound({ key, ports }); };
+    api.deviceRemotePorts(accessToken, device.id, controller.signal).then(finish, () => finish({ ssh: false, rdp: false }));
+    return () => controller.abort();
+  }, [accessToken, device.id, key]);
+  if (!key) return { ssh: false, rdp: false };
+  return found?.key === key ? found.ports : null;
+}
+
+/** The Connect row in device details, shown only for open ports. The buttons open a client on the viewer's own computer. */
+export function RemoteAccessRow({ device, ports, canEdit, onEdit }: { device: Device; ports: RemotePorts | null; canEdit: boolean; onEdit: () => void }) {
+  const access = remoteAccessFor(device, ports);
+  const visible = visibleRemoteAccess(device, ports);
+  const host = connectHost(device);
+  if (!host || (!visible.ssh && !visible.rdp)) return null;
 
   function downloadRdp(address: string) {
     const name = deviceLabel(device).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "device";
@@ -26,38 +42,33 @@ export function RemoteAccessRow({ device, canEdit, onEdit }: { device: Device; c
     <>
       <dt><span className="details-field-icon"><Plug size={12} /></span>Connect</dt>
       <dd>
-        {!enabled ? (
-          <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" onClick={onEdit}>Set up</button>
-        ) : (
-          <span className="details-copy-row details-connect">
-            {!host && <span className="details-monitor-meta">Needs a valid address</span>}
-            {host && access.ssh && (
-              <>
-                <a className="nm-btn nm-btn--sm nm-btn--secondary" href={sshLink(host, access)} title="Opens your SSH client">
-                  <Terminal size={14} aria-hidden="true" />SSH
-                </a>
-                <CopyButton value={sshCommand(host, access)} label="SSH command" />
-              </>
-            )}
-            {host && access.rdp && (
-              <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" title="Downloads a file that opens Remote Desktop" onClick={() => downloadRdp(host)}>
-                <Monitor size={14} aria-hidden="true" />RDP
-              </button>
-            )}
-            {canEdit && (
-              <button type="button" className="nm-btn nm-btn--icon nm-btn--icon-sm" aria-label="Remote access settings" title="Remote access settings" onClick={onEdit}>
-                <Settings2 size={12} aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        )}
+        <span className="details-copy-row details-connect">
+          {visible.ssh && (
+            <>
+              <a className="nm-btn nm-btn--sm nm-btn--secondary" href={sshLink(host, access)} title="Opens your SSH client">
+                <Terminal size={14} aria-hidden="true" />SSH
+              </a>
+              <CopyButton value={sshCommand(host, access)} label="SSH command" />
+            </>
+          )}
+          {visible.rdp && (
+            <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" title="Downloads a file that opens Remote Desktop" onClick={() => downloadRdp(host)}>
+              <Monitor size={14} aria-hidden="true" />RDP
+            </button>
+          )}
+          {canEdit && (
+            <button type="button" className="nm-btn nm-btn--icon nm-btn--icon-sm" aria-label="Remote access settings" title="Remote access settings" onClick={onEdit}>
+              <Settings2 size={12} aria-hidden="true" />
+            </button>
+          )}
+        </span>
       </dd>
     </>
   );
 }
 
-export function RemoteAccessModal({ device, onCancel, onSave }: { device: Device; onCancel: () => void; onSave: (value: RemoteAccess) => void }) {
-  const [value, setValue] = useState(() => remoteAccessFor(device));
+export function RemoteAccessModal({ device, ports, onCancel, onSave }: { device: Device; ports: RemotePorts | null; onCancel: () => void; onSave: (value: RemoteAccess) => void }) {
+  const [value, setValue] = useState(() => remoteAccessFor(device, ports));
   const formId = "remote-access-form";
   const update = (changes: Partial<RemoteAccess>) => setValue((current) => ({ ...current, ...changes }));
 

@@ -31,7 +31,8 @@ import {
 } from "../../api/client";
 import { deviceLabel, statusColor, formatDeviceTypeLabel, deviceVlanDisplay, formatEventTime } from "../../utils/format";
 import { MonitorTargetModal } from "./MonitorTargetFields";
-import { RemoteAccessModal, RemoteAccessRow } from "./RemoteAccess";
+import { visibleRemoteAccess } from "../../utils/remoteAccess";
+import { RemoteAccessModal, RemoteAccessRow, useRemotePorts } from "./RemoteAccess";
 import { lastFoundText, lookupAge, monitoredHostname } from "../../utils/monitorTarget";
 import { buildDevicePayload, isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceTypeChipFor, groupChipFor, siteChipFor } from "../../utils/entityColor";
@@ -81,6 +82,9 @@ export function DeviceDetails({
   securityLoading: boolean;
   securitySummary: DeviceSecurityEventSummary | null;
 }) {
+  const remotePorts = useRemotePorts(accessToken, device);
+  const connectVisible = visibleRemoteAccess(device, remotePorts);
+  const connectHidden = remotePorts !== null && !connectVisible.ssh && !connectVisible.rdp;
   const typeOptions = deviceTypes && deviceTypes.length > 0
     ? deviceTypes
     : deviceTypeOptions.map((value) => ({ value, label: formatDeviceTypeLabel(value), icon: value === "other" ? "device" : value }));
@@ -219,7 +223,7 @@ export function DeviceDetails({
       )}
 
       {editingField === "remote_access" && (
-        <RemoteAccessModal device={device} onCancel={cancelEdit} onSave={(remote_access) => void commitField({ remote_access })} />
+        <RemoteAccessModal device={device} ports={remotePorts} onCancel={cancelEdit} onSave={(remote_access) => void commitField({ remote_access })} />
       )}
 
       <div className="device-detail-tabs">
@@ -289,7 +293,7 @@ export function DeviceDetails({
             <span className="details-copy-row"><span className="nm-ip">{device.ip_address}</span><CopyButton value={device.ip_address} label="IP address" /></span>
           ) : "Not set"}
         </dd>
-        <RemoteAccessRow device={device} canEdit={editHint} onEdit={() => startEdit("remote_access", "")} />
+        <RemoteAccessRow device={device} ports={remotePorts} canEdit={editHint} onEdit={() => startEdit("remote_access", "")} />
         <dt><span className="details-field-icon"><Activity size={12} /></span>Monitored by</dt>
         <dd {...editable("monitor_target", "")}>{monitorHostname ?? "IP address"}</dd>
         {monitorHostname && (
@@ -587,12 +591,15 @@ export function DeviceDetails({
         <dt><span className="details-field-icon"><IconCalendar size={12} /></span>Created</dt>
         <dd>{new Date(device.created_at).toLocaleString([], { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</dd>
       </dl>
-      {canWrite && (assignedSnmpProfile || onClone || onDelete) && (
+      {canWrite && (assignedSnmpProfile || connectHidden || onClone || onDelete) && (
         <div className="detail-actions detail-actions--device">
           {assignedSnmpProfile && (
             <button type="button" className="nm-btn nm-btn--sm" disabled={disabled || snmpBusy} onClick={() => void previewSnmpEnrichment()}>
               {snmpBusy ? "Checking..." : "SNMP ARP preview"}
             </button>
+          )}
+          {connectHidden && (
+            <button type="button" className="nm-btn nm-btn--sm" disabled={disabled} onClick={() => startEdit("remote_access", "")}>Remote access</button>
           )}
           {onClone && <button type="button" className="nm-btn nm-btn--sm" disabled={disabled} onClick={onClone}>Clone</button>}
           {onDelete && <button type="button" className="nm-btn nm-btn--sm nm-btn--danger" disabled={disabled} onClick={onDelete}>Delete</button>}
