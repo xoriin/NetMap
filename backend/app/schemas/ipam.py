@@ -14,25 +14,25 @@ class SubnetCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     cidr: str = Field(..., min_length=1, max_length=50)
     description: str | None = None
-    vlan_id: str | None = None
+    vlan_id: str | None = Field(None, max_length=32)
     site_id: int | None = None
-    gateway: str | None = None
-    dhcp_start: str | None = None
-    dhcp_end: str | None = None
-    dns_servers: str | None = None
+    gateway: str | None = Field(None, max_length=64)
+    dhcp_start: str | None = Field(None, max_length=64)
+    dhcp_end: str | None = Field(None, max_length=64)
+    dns_servers: str | None = Field(None, max_length=255)
     notes: str | None = None
 
 
 class SubnetUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
-    cidr: str | None = None
+    cidr: str | None = Field(None, max_length=50)
     description: str | None = None
-    vlan_id: str | None = None
+    vlan_id: str | None = Field(None, max_length=32)
     site_id: int | None = None
-    gateway: str | None = None
-    dhcp_start: str | None = None
-    dhcp_end: str | None = None
-    dns_servers: str | None = None
+    gateway: str | None = Field(None, max_length=64)
+    dhcp_start: str | None = Field(None, max_length=64)
+    dhcp_end: str | None = Field(None, max_length=64)
+    dns_servers: str | None = Field(None, max_length=255)
     notes: str | None = None
 
 
@@ -95,7 +95,7 @@ class IpReservationCreate(BaseModel):
     ip_address: str = Field(..., min_length=1, max_length=64)
     subnet_id: int | None = None
     label: str = Field(..., min_length=1, max_length=120)
-    mac_address: str | None = None
+    mac_address: str | None = Field(None, max_length=64)
     notes: str | None = None
     expires_at: UtcDatetime | None = None
 
@@ -103,7 +103,7 @@ class IpReservationCreate(BaseModel):
 class IpReservationUpdate(BaseModel):
     label: str | None = Field(None, min_length=1, max_length=120)
     subnet_id: int | None = None
-    mac_address: str | None = None
+    mac_address: str | None = Field(None, max_length=64)
     notes: str | None = None
     expires_at: UtcDatetime | None = None
 

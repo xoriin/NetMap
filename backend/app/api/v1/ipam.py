@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_ipam_write
 from app.api.references import require_reference
+from app.db.limits import fit
 from app.db.session import get_db
 from app.models.device import Device
 from app.models.dhcp_lease import DhcpLease
@@ -745,6 +746,7 @@ def import_dhcp_leases(
     existing_map = {row.ip_address: row for row in db.scalars(select(DhcpLease)).all()}
     imported = 0
     for entry in parsed:
+        entry = {name: fit(DhcpLease, name, value) for name, value in entry.items()}
         existing = existing_map.get(entry["ip_address"])
         if existing:
             for k, v in entry.items():

@@ -4,17 +4,21 @@ from datetime import datetime, timezone
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from pydantic import ValidationError
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models, schemas  # noqa: F401
 from app.api.v1 import discovery, ipam, tools, topology
 from app.db.session import Base, import_all_models
+from app.models.audit_log import AuditLog
 from app.models.device import Device
+from app.models.dhcp_lease import DhcpLease
 from app.models.discovery import DiscoverySchedule
 from app.models.external_ip import ExternalIpAddress
 from app.models.ip_reservation import IpReservation
+from app.models.lldp import LldpNeighbour
 from app.models.site import Site
 from app.models.snmp_profile import SnmpProfile
 from app.models.subnet import Subnet
@@ -22,6 +26,8 @@ from app.models.topology_group import TopologyGroup
 from app.models.user import User
 from app.schemas import discovery as discovery_schemas
 from app.schemas import ipam as ipam_schemas
+from app.schemas import oidc as oidc_schemas
+from app.schemas import topology as topology_schemas
 
 import_all_models()
 
@@ -40,6 +46,72 @@ def db():
 @pytest.fixture
 def user(db):
     return db.get(User, 1)
+
+
+PAIRS = [
+    (topology_schemas.DeviceCreate, Device), (topology_schemas.DeviceUpdate, Device),
+    (ipam_schemas.SubnetCreate, Subnet), (ipam_schemas.SubnetUpdate, Subnet),
+    (ipam_schemas.IpReservationCreate, IpReservation), (ipam_schemas.IpReservationUpdate, IpReservation),
+    (ipam_schemas.ExternalIpAddressUpdate, ExternalIpAddress),
+    (discovery_schemas.DiscoveryScheduleCreate, DiscoverySchedule),
+    (discovery_schemas.DiscoveryScheduleUpdate, DiscoverySchedule),
+]
+
+
+@pytest.mark.parametrize(("schema", "model"), PAIRS, ids=lambda value: value.__name__)
+def test_inputs_are_no_longer_than_their_column(schema, model):
+    too_long = []
+    for name, field in schema.model_fields.items():
+        column = model.__table__.c.get(name)
+        length = getattr(getattr(column, "type", None), "length", None)
+        if not length or "str" not in str(field.annotation):
+            continue
+        try:
+            row = schema.model_construct()
+            schema.__pydantic_validator__.validate_assignment(row, name, "a" * (length + 1))
+        except ValidationError:
+            continue
+        too_long.append(name)
+    assert too_long == []
+
+
+def test_oidc_issuer_fits_the_identity_table():
+    with pytest.raises(ValidationError):
+        oidc_schemas.OidcSettingsUpdate(issuer="https://" + "a" * 248)
+
+
+def test_reading_a_device_with_an_old_long_icon_still_works():
+    assert topology_schemas.DeviceRead.model_fields["icon"].metadata != topology_schemas.DeviceCreate.model_fields["icon"].metadata
+
+
+def test_collected_values_are_cut_to_fit(db):
+    from app.services.audit.service import write_audit
+    from app.services.lldp import LldpNeighbourData, upsert_lldp_neighbours
+
+    host = discovery_schemas.DiscoveryHost(ip_address="10.0.0.1", hostname="h" * 300, vendor="v" * 200, os="o" * 300)
+    assert (len(host.hostname), len(host.vendor), len(host.os)) == (255, 120, 255)
+
+    db.add(Device(id=1, ip_address="10.0.0.1"))
+    db.flush()
+    write_audit(db, "test.action", target="t" * 400)
+    neighbour = LldpNeighbourData(
+        local_port_index=1, local_port_id="a" * 300, local_port_desc="b" * 300, remote_chassis_id="c" * 100,
+        remote_port_id="d" * 300, remote_port_desc="e" * 300, remote_sys_name="f" * 300, remote_mgmt_addr=None,
+    )
+    upsert_lldp_neighbours(db, 1, [neighbour])
+    upsert_lldp_neighbours(db, 1, [neighbour])
+    db.commit()
+    assert len(db.scalar(select(AuditLog)).target) == 255
+    row = db.scalars(select(LldpNeighbour)).one()
+    assert (len(row.remote_chassis_id), len(row.remote_port_desc)) == (64, 255)
+
+
+def test_imported_leases_are_cut_to_fit(db, user, monkeypatch):
+    lease = {"ip_address": "10.0.0.5", "mac_address": "aa:bb:cc:dd:ee:ff", "hostname": "h" * 300}
+    monkeypatch.setattr(ipam, "auto_parse", lambda _content: [dict(lease)])
+    for _ in range(2):
+        ipam.import_dhcp_leases(ipam_schemas.DhcpImportRequest(content="x"), user, db)
+    assert len(db.scalars(select(DhcpLease)).one().hostname) == 255
 
 
 def _refused(call, *args):

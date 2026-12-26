@@ -2,6 +2,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
+from app.db.limits import fit
 from app.models.audit_log import AuditLog
 
 logger = logging.getLogger(__name__)
@@ -17,7 +18,7 @@ def write_audit(
     event = AuditLog(
         actor_user_id=actor_user_id,
         action=action,
-        target=target,
+        target=fit(AuditLog, "target", target),
         detail=detail,
     )
     db.add(event)

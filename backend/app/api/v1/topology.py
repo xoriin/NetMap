@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user, require_security_view, require_topology_write
 from app.db.firewall_session import get_firewall_db
+from app.db.limits import fit
 from app.db.session import get_db
 from app.models.device import Device
 from app.models.discovery import DiscoverySchedule
@@ -1207,7 +1208,7 @@ def apply_device_snmp_arp_enrichment(
         target = db.get(Device, change.device_id)
         if target is None:
             continue
-        setattr(target, change.field, change.suggested)
+        setattr(target, change.field, fit(Device, change.field, change.suggested))
         updated_ids.add(target.id)
     write_audit(
         db,

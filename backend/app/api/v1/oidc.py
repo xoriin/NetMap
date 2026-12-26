@@ -295,7 +295,7 @@ def _finish_reauth(
                     user_id=user.id,
                     email=email,
                     email_verified=claims.get("email_verified") is True,
-                    display_name=(str(claims.get("name") or "").strip() or None),
+                    display_name=(str(claims.get("name") or "").strip()[:100] or None),
                 )
             )
             write_audit(

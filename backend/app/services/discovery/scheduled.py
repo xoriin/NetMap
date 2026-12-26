@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
+from app.db.limits import fit
 from app.models.device import Device
 from app.models.discovery import DiscoveryObservation, DiscoveryScan, DiscoverySchedule
 from app.models.snmp_profile import SnmpProfile
@@ -423,7 +424,7 @@ def _upsert_observation(
         existing.ip_address = host.ip_address
         existing.mac_address = normalized_mac
         existing.hostname = host.hostname
-        existing.summary = summary
+        existing.summary = fit(DiscoveryObservation, "summary", summary)
         existing.details_json = json.dumps(details)
         existing.last_seen_at = now
         return existing
@@ -436,7 +437,7 @@ def _upsert_observation(
         ip_address=host.ip_address,
         mac_address=normalized_mac,
         hostname=host.hostname,
-        summary=summary,
+        summary=fit(DiscoveryObservation, "summary", summary),
         details_json=json.dumps(details),
         first_seen_at=now,
         last_seen_at=now,

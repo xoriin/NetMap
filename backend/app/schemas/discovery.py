@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from app.core.validation import normalize_ip
 from app.schemas.datetimes import UtcDatetime
@@ -27,6 +27,9 @@ class DiscoveryStart(BaseModel):
         return [normalize_ip(target) for target in targets if target.strip()]
 
 
+_HOST_LENGTHS = {"hostname": 255, "mac_address": 64, "vendor": 120, "os": 255}
+
+
 class DiscoveryHost(BaseModel):
     ip_address: str
     hostname: str | None = None
@@ -39,6 +42,12 @@ class DiscoveryHost(BaseModel):
     existing_device_id: int | None = None
     import_status: Literal["new", "existing", "changed"] = "new"
     proposed_updates: list[str] = Field(default_factory=list)
+
+    # What a scan reports is stored in device columns of these sizes.
+    @field_validator("hostname", "mac_address", "vendor", "os")
+    @classmethod
+    def cut_to_device_column(cls, value: str | None, info: ValidationInfo) -> str | None:
+        return value[: _HOST_LENGTHS[info.field_name]] if value else value
 
     @field_validator("ip_address")
     @classmethod

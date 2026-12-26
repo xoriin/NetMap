@@ -14,6 +14,7 @@ from app.db.firewall_session import (
     is_corrupt_firewall_db_error,
     reset_firewall_db_after_corruption,
 )
+from app.db.limits import fit_columns
 from app.models.firewall_event import FirewallEvent
 from app.services.syslog.parser import ParsedFirewallEvent, parse_syslog_line
 from app.websocket.firewall_events import firewall_event_broadcaster
@@ -76,7 +77,7 @@ def store_syslog_line(raw_line: bytes | str, sender_host: str | None = None) -> 
 
 
 def event_from_parsed(parsed: ParsedFirewallEvent) -> FirewallEvent:
-    return FirewallEvent(
+    event = FirewallEvent(
         event_time=parsed.event_time,
         source_host=parsed.source_host,
         src_ip=parsed.src_ip,
@@ -92,6 +93,8 @@ def event_from_parsed(parsed: ParsedFirewallEvent) -> FirewallEvent:
         reason=parsed.reason,
         raw_log=parsed.raw_log,
     )
+    fit_columns(event)
+    return event
 
 
 def cleanup_expired_events() -> int:

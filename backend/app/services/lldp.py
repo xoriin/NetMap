@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.limits import fit, fit_columns
 from app.models.device import Device
 from app.models.lldp import LldpNeighbour
 from app.services.discovery.scheduled import normalize_mac
@@ -206,7 +207,7 @@ def upsert_lldp_neighbours(
             select(LldpNeighbour).where(
                 LldpNeighbour.source_device_id == source_device_id,
                 LldpNeighbour.local_port_index == n.local_port_index,
-                LldpNeighbour.remote_chassis_id == n.remote_chassis_id,
+                LldpNeighbour.remote_chassis_id == fit(LldpNeighbour, "remote_chassis_id", n.remote_chassis_id),
             ).limit(1)
         ).first()
         if existing:
@@ -218,6 +219,7 @@ def upsert_lldp_neighbours(
             existing.remote_mgmt_addr = n.remote_mgmt_addr
             existing.matched_device_id = matched_id
             existing.last_seen = now
+            fit_columns(existing)
             results.append(existing)
         else:
             row = LldpNeighbour(
@@ -235,6 +237,7 @@ def upsert_lldp_neighbours(
                 last_seen=now,
                 created_at=now,
             )
+            fit_columns(row)
             db.add(row)
             results.append(row)
     db.flush()

@@ -85,6 +85,7 @@ class DeviceBase(BaseModel):
         return value
 
 class DeviceCreate(DeviceBase):
+    icon: str = Field(default="device", max_length=40)
     claim_reservation: bool = False
 
     _clean_monitor_hostname = field_validator("monitor_hostname")(_clean_hostname)

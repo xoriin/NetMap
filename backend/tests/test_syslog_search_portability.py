@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.api.v1.syslog import apply_event_filters
 from app.db.firewall_session import FirewallBase, setup_firewall_fts
 from app.models.firewall_event import FirewallEvent
+from app.services.syslog.parser import ParsedFirewallEvent
+from app.services.syslog.storage import event_from_parsed
 
 LOGS = [
     "pf block tcp from 10.0.0.5 to 10.0.0.10",
@@ -71,3 +73,12 @@ def test_both_databases_find_the_same_events():
         found = {q: (_search(old, q, "sqlite"), _search(new, q, "postgresql")) for q in QUERIES}
     assert {q: pair for q, pair in found.items() if pair[0] != pair[1]} == {}
     assert sum(1 for pair in found.values() if pair[0]) > 25
+
+
+def test_events_fit_their_columns():
+    fields = dict.fromkeys(ParsedFirewallEvent.__dataclass_fields__)
+    fields.update(raw_log="ab", source_host="h" * 300, interface="i" * 200, reason="r" * 400)
+    parsed = ParsedFirewallEvent(**fields)
+    event = event_from_parsed(parsed)
+    assert (len(event.source_host), len(event.interface), len(event.reason)) == (255, 80, 255)
+    assert event.raw_log == "ab"

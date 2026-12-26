@@ -43,7 +43,7 @@ class OidcSettingsRead(BaseModel):
 
 class OidcSettingsUpdate(BaseModel):
     enabled: bool | None = None
-    issuer: str | None = Field(default=None, max_length=512)
+    issuer: str | None = Field(default=None, max_length=255)
     client_id: str | None = Field(default=None, max_length=255)
     # Write-only: omitted = unchanged, "" = clear, other value = rotate.
     client_secret: str | None = Field(default=None, max_length=512)

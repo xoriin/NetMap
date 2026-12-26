@@ -119,7 +119,7 @@ _RESET_UNKNOWN_IP_MAX_ATTEMPTS = 20
 def _check_reset_rate_limit(db: Session, ip_address: str | None, account: str | None = None) -> bool:
     """Return True if the request should be silently dropped due to rate limiting."""
     limits = [(f"reset:ip:{ip_address}", _RESET_MAX_ATTEMPTS) if ip_address else ("reset:ip:unknown", _RESET_UNKNOWN_IP_MAX_ATTEMPTS)]
-    account_key = (account or "").strip().lower()[:254]
+    account_key = (account or "").strip().lower()[:240]  # leaves room for the prefix in a 255-character column
     if account_key:
         limits.append((f"reset:account:{account_key}", _RESET_ACCOUNT_MAX_ATTEMPTS))
     now = datetime.now(timezone.utc)
