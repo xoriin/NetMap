@@ -276,6 +276,7 @@ export function MonitoringWorkspace({
     window.addEventListener("popstate", syncMonitoringView);
     window.addEventListener("hashchange", syncMonitoringView);
     window.addEventListener(MONITORING_VIEW_CHANGE_EVENT, syncMonitoringView);
+    syncMonitoringView();
     return () => {
       window.removeEventListener("popstate", syncMonitoringView);
       window.removeEventListener("hashchange", syncMonitoringView);

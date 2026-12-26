@@ -180,6 +180,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
     window.addEventListener(IPAM_VIEW_CHANGE_EVENT, sync);
+    sync();
     return () => {
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);

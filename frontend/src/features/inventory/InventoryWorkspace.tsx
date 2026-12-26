@@ -669,6 +669,7 @@ export function InventoryWorkspace({
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
     window.addEventListener(INVENTORY_VIEW_CHANGE_EVENT, sync);
+    sync();
     return () => {
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);

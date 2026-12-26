@@ -63,14 +63,18 @@ export function AdminWorkspace({
   const users = usersQuery.data ?? [];
 
   useEffect(() => {
-    const syncAdminTab = () => {
-      setAuditFocusUserId(null);
+    const showRequestedTab = () => {
       const requested = readAdminTabFromLocation();
       setActiveTab(allowedTabs.some((tab) => tab.id === requested) ? requested : allowedTabs[0]?.id ?? "system");
+    };
+    const syncAdminTab = () => {
+      setAuditFocusUserId(null);
+      showRequestedTab();
     };
     window.addEventListener("popstate", syncAdminTab);
     window.addEventListener("hashchange", syncAdminTab);
     window.addEventListener(ADMIN_TAB_CHANGE_EVENT, syncAdminTab);
+    showRequestedTab();
     return () => {
       window.removeEventListener("popstate", syncAdminTab);
       window.removeEventListener("hashchange", syncAdminTab);
