@@ -10,7 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_ipam_write
@@ -414,6 +414,7 @@ def delete_subnet(
     subnet = db.get(Subnet, subnet_id)
     if not subnet:
         raise HTTPException(status_code=404, detail="Subnet not found")
+    db.execute(update(IpReservation).where(IpReservation.subnet_id == subnet_id).values(subnet_id=None))
     db.delete(subnet)
     db.commit()
 

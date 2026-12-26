@@ -1,12 +1,14 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_snmp_profile_manage, require_tools_active, require_tools_passive
 from app.api.v1.admin import load_settings
 from app.db.session import get_db
+from app.models.device import Device
+from app.models.discovery import DiscoverySchedule
 from app.models.user import User
 from app.schemas.tools import (
     DnsLookupRequest,
@@ -308,5 +310,7 @@ def delete_snmp_profile(
         target=f"snmp_profile:{profile.id}",
         detail=profile.name,
     )
+    for model in (Device, DiscoverySchedule):
+        db.execute(update(model).where(model.snmp_profile_id == profile_id).values(snmp_profile_id=None))
     db.delete(profile)
     db.commit()

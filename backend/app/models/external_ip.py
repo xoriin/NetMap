@@ -11,7 +11,7 @@ class ExternalIpPool(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    location_id: Mapped[int | None] = mapped_column(ForeignKey("external_locations.id"), nullable=True)
+    location_id: Mapped[int | None] = mapped_column(ForeignKey("external_locations.id", ondelete="SET NULL"), nullable=True)
     # Ranges live in `external_ip_ranges`. The pool no longer carries a privileged
     # "primary" CIDR of its own — it is purely an allocation source (migration 0071).
     provider_id: Mapped[int | None] = mapped_column(

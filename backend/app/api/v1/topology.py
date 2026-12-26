@@ -9,7 +9,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import DatabaseError as SQLAlchemyDatabaseError
 from sqlalchemy.orm import Session, selectinload
 
@@ -17,6 +17,7 @@ from app.api.deps import get_current_user, require_security_view, require_topolo
 from app.db.firewall_session import get_firewall_db
 from app.db.session import get_db
 from app.models.device import Device
+from app.models.discovery import DiscoverySchedule
 from app.models.ip_reservation import IpReservation
 from app.models.relationship import DeviceRelationship
 from app.models.site import Site
@@ -383,6 +384,8 @@ def delete_topology_group(
     for device in devices:
         device.topology_group_id = None
         device.topology_group = None
+    db.execute(update(DiscoverySchedule).where(DiscoverySchedule.topology_group_id == group.id).values(topology_group_id=None))
+    db.flush()
     db.delete(group)
     write_audit(
         db,
@@ -569,6 +572,9 @@ def delete_site(
     devices = db.scalars(select(Device).where(Device.site_id == site_id)).all()
     for device in devices:
         device.site_id = None
+    for model in (Subnet, DiscoverySchedule):
+        db.execute(update(model).where(model.site_id == site_id).values(site_id=None))
+    db.flush()
     db.delete(site)
     write_audit(db, action="topology.site_deleted", actor_user_id=current_user.id, target=f"site:{site.name}")
     db.commit()

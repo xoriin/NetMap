@@ -12,7 +12,7 @@ class IpReservation(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     ip_address: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     subnet_id: Mapped[int | None] = mapped_column(
-        ForeignKey("subnets.id", ondelete="CASCADE"), nullable=True, index=True
+        ForeignKey("subnets.id", ondelete="SET NULL"), nullable=True, index=True
     )
     label: Mapped[str] = mapped_column(String(120), nullable=False)
     mac_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
