@@ -121,7 +121,7 @@ test("a failed async scan shows its error", async ({ page }) => {
   await dialog.getByRole("button", { name: "Start scan" }).click();
   await expect(dialog.getByRole("status")).toContainText("Scan queued");
   await nextPoll(page, calls);
-  await expect(dialog.locator(".nm-alert--error")).toHaveText("Nmap discovery failed: exit status 1");
+  await expect(dialog.locator(".form-error")).toHaveText("Nmap discovery failed: exit status 1");
   await expect(dialog.getByRole("status")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Start scan" })).toBeEnabled();
 });
@@ -137,7 +137,7 @@ test("a 409 attaches to the scan that is already running", async ({ page }) => {
   await expect(status).toContainText("A scan of 10.0.0.0/24 was already running, so this shows its progress instead of starting another.");
   await expect(status).toContainText("Running basic port detection.");
   await expect(status).toContainText(/100 of 254 addresses scanned · 0:3\d elapsed/);
-  await expect(dialog.locator(".nm-alert--error")).toHaveCount(0);
+  await expect(dialog.locator(".form-error")).toHaveCount(0);
   await nextPoll(page, calls);
   await expect(dialog.locator(".scan-summary")).toContainText("Basic port detection · Completed");
   expect(calls.posts).toBe(1);
@@ -227,7 +227,7 @@ test("Stop scan cancels a running scan and says so without an error", async ({ p
 
   await nextPoll(page, calls);
   await expect(dialog.locator(".nm-alert--info")).toHaveText("Scan of 192.168.50.0/24 cancelled.");
-  await expect(dialog.locator(".nm-alert--error")).toHaveCount(0);
+  await expect(dialog.locator(".form-error")).toHaveCount(0);
   await expect(dialog.locator(".scan-results")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /^(Stop scan|Stopping\.\.\.)$/ })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Start scan" })).toBeEnabled();
@@ -256,7 +256,7 @@ test("a scan that finishes before Stop arrives shows its results", async ({ page
   await dialog.getByRole("button", { name: "Start scan" }).click();
   await dialog.getByRole("button", { name: "Stop scan" }).click();
   await nextPoll(page, calls);
-  await expect(dialog.locator(".nm-alert--error")).toHaveCount(0);
+  await expect(dialog.locator(".form-error")).toHaveCount(0);
   await expect(dialog.locator(".scan-row")).toHaveCount(2);
 });
 
@@ -268,7 +268,7 @@ test("a failed Stop request reports the error and can be retried", async ({ page
   const dialog = await openScanModal(page);
   await dialog.getByRole("button", { name: "Start scan" }).click();
   await dialog.getByRole("button", { name: "Stop scan" }).click();
-  await expect(dialog.locator(".nm-alert--error")).toContainText("Discovery management is not permitted for your role");
+  await expect(dialog.locator(".form-error")).toContainText("Discovery management is not permitted for your role");
   await expect(dialog.getByRole("button", { name: "Stop scan" })).toBeEnabled();
 });
 

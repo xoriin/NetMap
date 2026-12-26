@@ -1672,9 +1672,6 @@ body.theme-dark .modal .modal-form .nm-pick-filter input:not([type="checkbox"]):
   color: var(--nm-text-muted);
 }
 
-.modal .modal-actions--plain {
-  background: transparent;
-}
 
 body.theme-dark .modal {
   border-color: var(--nm-border);

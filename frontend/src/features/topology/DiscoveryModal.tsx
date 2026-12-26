@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Plus, Radar, X } from "lucide-react";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   ApiError,
@@ -351,11 +351,39 @@ export function DiscoveryModal({
     },
     { new: 0, existing: 0, changed: 0 },
   ) ?? { new: 0, existing: 0, changed: 0 };
+  const importReady = canImport && scan !== null && scan.results.length > 0;
   const activeScanStartedAt = activeScan ? parseServerTime(activeScan.started_at ?? activeScan.created_at) : Number.NaN;
   const activeScanElapsed = Number.isNaN(activeScanStartedAt) ? null : Math.max(0, Math.floor((now - activeScanStartedAt) / 1_000));
   return (
-    <Modal title="Discover devices" onCancel={onCancel}>
-      <form className="modal-form" onSubmit={(e) => void submit(e)}>
+    <Modal
+      title="Discover devices"
+      titleIcon={<Radar size={18} />}
+      onCancel={onCancel}
+      footer={(
+        <>
+          {busy && activeScan && (
+            <button type="button" className="nm-btn nm-btn--danger" disabled={stopping} onClick={() => void stopScan()}>
+              {stopping ? "Stopping..." : "Stop scan"}
+            </button>
+          )}
+          <button type="button" className="nm-btn" onClick={onCancel}>Cancel</button>
+          {importReady && scanCounts.changed > 0 && (
+            <button type="button" className="nm-btn" disabled={busy} onClick={() => void updateAllChanged()}>
+              Update {scanCounts.changed} existing
+            </button>
+          )}
+          <button type="submit" form="discovery-form" className={importReady ? "nm-btn" : "nm-btn nm-btn--primary"} disabled={!canStartScan}>
+            {busy ? "Scanning..." : "Start scan"}
+          </button>
+          {importReady && (
+            <button type="button" className="nm-btn nm-btn--primary" disabled={busy || selectedIps.size === 0} onClick={() => void importSelected()}>
+              Import selected
+            </button>
+          )}
+        </>
+      )}
+    >
+      <form id="discovery-form" className="modal-form" onSubmit={(e) => void submit(e)}>
         <div className="scan-form-grid">
           <label>
             Target
@@ -530,21 +558,8 @@ export function DiscoveryModal({
             note={attached ? `A scan of ${activeScan.target} was already running, so this shows its progress instead of starting another.` : null}
           />
         ) : <ScanProgress scanType={scanType} />)}
-        {error && <div className="nm-alert nm-alert--error">{error}</div>}
+        {error && <div className="form-error" role="alert">{error}</div>}
         {notice && <div className="nm-alert nm-alert--info" role="status">{notice}</div>}
-        <div className="modal-actions modal-actions--plain">
-          {busy && activeScan && (
-            <button type="button" className="nm-btn nm-btn--danger" disabled={stopping} onClick={() => void stopScan()}>
-              {stopping ? "Stopping..." : "Stop scan"}
-            </button>
-          )}
-          <button type="button" className="nm-btn" onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="submit" className="nm-btn nm-btn--primary" disabled={!canStartScan}>
-            {busy ? "Scanning..." : "Start scan"}
-          </button>
-        </div>
       </form>
       {scan && (
         <div className="scan-results">
@@ -604,7 +619,7 @@ export function DiscoveryModal({
                   </label>
                 ))}
               </div>
-              {canImport && <div className="scan-target-info">
+              {canImport && <div className="modal-form scan-import-options">
                 <label>
                   Existing devices
                   <select value={importMode} onChange={(event) => setImportMode(event.target.value as typeof importMode)}>
@@ -613,9 +628,10 @@ export function DiscoveryModal({
                     <option value="override_existing">Override selected existing fields</option>
                   </select>
                 </label>
-                <div className="scan-confirm-check" style={{ alignItems: "flex-start" }}>
-                  <span className="dash-panel-meta">Fields</span>
-                  <label>
+                <div className="nm-field" role="group" aria-label="Fields to update">
+                  <span className="nm-field-label">Fields to update</span>
+                  <div className="scan-import-fields">
+                  <label className="checkbox-label">
                     <input
                       checked={updateIpOnMacMatch}
                       disabled={importMode === "new_only"}
@@ -624,7 +640,7 @@ export function DiscoveryModal({
                     />
                     Update IP when MAC matches
                   </label>
-                  <label>
+                  <label className="checkbox-label">
                     <input
                       checked={updateFields.includes("hostname")}
                       disabled={importMode === "new_only"}
@@ -633,7 +649,7 @@ export function DiscoveryModal({
                     />
                     Hostname
                   </label>
-                  <label>
+                  <label className="checkbox-label">
                     <input
                       checked={updateFields.includes("mac_address")}
                       disabled={importMode === "new_only"}
@@ -642,7 +658,7 @@ export function DiscoveryModal({
                     />
                     MAC
                   </label>
-                  <label>
+                  <label className="checkbox-label">
                     <input
                       checked={updateFields.includes("vendor")}
                       disabled={importMode === "new_only"}
@@ -651,7 +667,7 @@ export function DiscoveryModal({
                     />
                     Vendor
                   </label>
-                  <label>
+                  <label className="checkbox-label">
                     <input
                       checked={updateFields.includes("os")}
                       disabled={importMode === "new_only"}
@@ -660,18 +676,10 @@ export function DiscoveryModal({
                     />
                     OS
                   </label>
+                  </div>
                 </div>
               </div>}
-              {canImport ? <div className="modal-actions modal-actions--plain scan-import-actions">
-                <button type="button" className="nm-btn nm-btn--primary" disabled={busy || selectedIps.size === 0} onClick={() => void importSelected()}>
-                  Import selected
-                </button>
-                {scanCounts.changed > 0 && (
-                  <button type="button" className="nm-btn" disabled={busy} onClick={() => void updateAllChanged()}>
-                    Update {scanCounts.changed} existing
-                  </button>
-                )}
-              </div> : <div className="tool-note">You can review these results. Importing or updating inventory also requires Edit inventory &amp; topology.</div>}
+              {!canImport && <div className="tool-note">You can review these results. Importing or updating inventory also requires Edit inventory &amp; topology.</div>}
             </>
           )}
         </div>

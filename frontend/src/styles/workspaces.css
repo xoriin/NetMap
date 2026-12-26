@@ -535,8 +535,7 @@ body.route-topology .graph-surface {
 .security-content,
 .details-heading,
 .detail-actions,
-.modal-header,
-.modal-actions {
+.modal-header {
   display: flex;
   gap: 12px;
 }
@@ -601,9 +600,7 @@ body.route-topology .graph-surface {
   margin: 0;
 }
 
-.detail-actions button:not(.nm-btn),
-.modal-actions button,
-.modal-header button {
+.detail-actions button:not(.nm-btn) {
   min-height: 38px;
   border: 0;
   border-radius: 8px;
@@ -616,14 +613,12 @@ body.route-topology .graph-surface {
   transition: opacity 0.15s, box-shadow 0.15s;
 }
 
-.detail-actions button:not(.nm-btn):hover,
-.modal-actions button:hover {
+.detail-actions button:not(.nm-btn):hover {
   opacity: 0.9;
   box-shadow: 0 2px 8px rgba(29, 100, 114, 0.32);
 }
 
-.detail-actions button:not(.nm-btn):disabled,
-.modal-actions button:disabled {
+.detail-actions button:not(.nm-btn):disabled {
   cursor: not-allowed;
   opacity: 0.5;
   box-shadow: none;
@@ -3552,25 +3547,20 @@ body.theme-dark .ep-empty { color: var(--nm-text-faint); }
 
 /* ── End Endpoint Picker ─────────────────────────────────────────────────────── */
 
-.modal-actions {
-  justify-content: flex-end;
-}
-
-.modal-actions button:first-child {
-  background: rgba(29, 100, 114, 0.06);
-  border: 1px solid rgba(29, 100, 114, 0.35);
-  color: var(--nm-accent-strong);
-  box-shadow: none;
-}
-.modal-actions button:first-child:hover:not(:disabled) {
-  background: rgba(29, 100, 114, 0.12);
-  border-color: rgba(29, 100, 114, 0.5);
-  opacity: 1;
-}
 
 .scan-results {
-  border-top: 1px solid var(--nm-surface-tint);
+  border-top: 1px solid var(--nm-border);
   padding: 0 20px 20px;
+}
+
+.scan-results .scan-import-options {
+  padding: 14px 0 0;
+}
+
+.scan-import-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
 }
 
 .scan-observation-row {
