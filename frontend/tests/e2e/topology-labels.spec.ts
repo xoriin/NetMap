@@ -76,7 +76,7 @@ test.describe("Topology display reset", () => {
   test("Reset to defaults returns every slider to its default", async ({ page }) => {
     const { panel, slider, reset } = await openDisplay(page);
     const resetBox = (await reset.boundingBox())!;
-    const selectBox = (await panel.locator("select").boundingBox())!;
+    const selectBox = (await panel.locator("select[aria-label=Group]").boundingBox())!;
     expect(Math.abs(resetBox.x - selectBox.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(resetBox.width - selectBox.width)).toBeLessThanOrEqual(1);
     for (const [name, value] of Object.entries(DEFAULTS)) await expect(slider(name).locator("span"), name).toHaveText(value);

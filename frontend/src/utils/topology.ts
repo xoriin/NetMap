@@ -1,6 +1,6 @@
 import type { MutableRefObject } from "react";
 import type { Core } from "cytoscape";
-import type { Device, TopologyGraph } from "../api/client";
+import type { Device, TopologyGraph, TopologyPreset } from "../api/client";
 import type { DiagramLayout, DiagramLayoutOptions } from "../types";
 import { topologyLayoutStoragePrefix, topologyLayoutVersion, topologyDisplayPrefsStoragePrefix } from "../constants";
 import { compareGroupLabels, compareDevices, devicesByHierarchy } from "./sort";
@@ -185,6 +185,7 @@ export function topologyDisplayPrefsKey(userId: number) {
 export type GroupLayoutShape = "grid" | "radial";
 
 export type TopologyDisplayPrefsLocal = {
+  preset?: TopologyPreset;
   groups: Record<string, { nodeScalePercent: number; spacingScalePercent: number; maxDevicesPerRow: number; labelFontSize?: number; layoutShape?: GroupLayoutShape; maxRings?: number }>;
   groupZoneOpacityPercent?: number;
   showGroupZoneBorders?: boolean;
@@ -216,6 +217,7 @@ export function readTopologyDisplayPrefs(userId: number): TopologyDisplayPrefsLo
   try {
     const parsed = JSON.parse(raw) as TopologyDisplayPrefsLocal;
     return {
+      preset: parsed.preset,
       groups: parsed.groups ?? {},
       groupZoneOpacityPercent: clampGroupZoneOpacityPercent(parsed.groupZoneOpacityPercent),
       showGroupZoneBorders: parsed.showGroupZoneBorders,

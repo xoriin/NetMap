@@ -33,7 +33,7 @@ async function boot(page: Page, { groups = {} as Partial<Prefs>, list = devices,
   await expect(page.locator(".topology-overlay-node").first()).toBeVisible();
   await page.getByRole("button", { name: "Display" }).click();
 }
-const chooseAll = (page: Page) => panel(page).locator("select").selectOption({ label: "All groups" });
+const chooseAll = (page: Page) => panel(page).locator("select[aria-label=Group]").selectOption({ label: "All groups" });
 
 const boxOf = (positions: Positions, name: string) => {
   const own = devices.filter((d) => d.topology_group === name).map((d) => positions[`device-${d.id}`]);
@@ -110,13 +110,13 @@ test("one Undo takes back a whole slider drag", async ({ page }) => {
 
 test("Display starts on All groups", async ({ page }) => {
   await boot(page);
-  await expect(panel(page).locator("select option:checked")).toHaveText("All groups");
+  await expect(panel(page).locator("select[aria-label=Group] option:checked")).toHaveText("All groups");
   await expect(panel(page).getByRole("button", { name: "Reset groups" })).toBeEnabled();
 });
 
 test("Auto-arrange on one group leaves the others where they are", async ({ page }) => {
   await boot(page);
-  await panel(page).locator("select").selectOption({ label: "Core" });
+  await panel(page).locator("select[aria-label=Group]").selectOption({ label: "Core" });
   await panel(page).getByRole("button", { name: "Auto-arrange" }).click();
   await expect.poll(() => saved(page).then((p) => p["device-5"])).not.toEqual(start["device-5"]);
   const after = await saved(page);
@@ -159,7 +159,7 @@ test("hidden groups keep their settings and are not covered", async ({ page }) =
 test("a single group can still be changed on its own", async ({ page }) => {
   await boot(page);
   await chooseAll(page);
-  await panel(page).locator("select").selectOption({ label: "Core" });
+  await panel(page).locator("select[aria-label=Group]").selectOption({ label: "Core" });
   await slider(page, "Spacing").fill("150");
   await expect.poll(async () => Object.keys(await prefs(page))).toEqual(["Core"]);
   expect((await saved(page))["device-2"]).toEqual(start["device-2"]);
@@ -167,5 +167,5 @@ test("a single group can still be changed on its own", async ({ page }) => {
 
 test("All groups is not offered when there is only one", async ({ page }) => {
   await boot(page, { list: devices.filter((d) => d.topology_group === "Core") });
-  await expect(panel(page).locator("select option")).toHaveText(["Core"]);
+  await expect(panel(page).locator("select[aria-label=Group] option")).toHaveText(["Core"]);
 });

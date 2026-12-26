@@ -315,7 +315,13 @@ export type LayoutPosition = {
   y: number;
 };
 
+export type TopologyPreset = {
+  key: "vlan" | "location" | "subnet" | "type" | "health";
+  labels: Record<number, string>;
+};
+
 export type TopologyDisplayPrefs = {
+  preset?: TopologyPreset;
   groupDisplayPrefs?: Record<string, {
     nodeScalePercent: number;
     spacingScalePercent: number;

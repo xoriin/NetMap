@@ -409,7 +409,7 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
 
   const visible = [...blocks.values()].filter((block) => shown.has(block.id))
     .sort((a, b) => compareGroupLabels([...a.names][0], [...b.names][0]));
-  if (visible.length < 2) return { positions, devicesPerRow: {} };
+  if (!visible.length) return { positions, devicesPerRow: {} };
   const variants = new Map(visible.map((block) => [block.id, block.style.radial
     ? [measure(asPlaced(block), reachOf(block), null)]
     : groupVariants(enabled(block), relationships, block.style, reachOf(block))]));

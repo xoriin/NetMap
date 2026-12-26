@@ -1,3 +1,4 @@
+import { presets } from "./layoutPresets";
 import { useMemo, useState } from "react";
 import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
 import { IconWifi, IconWifiOff } from "@tabler/icons-react";
@@ -195,6 +196,8 @@ export function TopologyToolbar({
   onSelectGroupForDisplay,
   onSetGroupPref,
   onLayoutShapeChange,
+  onPreset,
+  activePreset,
   onAutoArrange,
   onResetGroup,
   onResetDisplaySliders,
@@ -245,6 +248,8 @@ export function TopologyToolbar({
   onSelectGroupForDisplay: (groupName: string) => void;
   onSetGroupPref: (patch: Partial<GroupDisplayPref>) => void;
   onLayoutShapeChange: (shape: GroupLayoutShape) => void;
+  onPreset: (key: keyof typeof presets) => void;
+  activePreset: keyof typeof presets;
   onAutoArrange: () => void;
   onResetGroup: () => void;
   onResetDisplaySliders: () => void;
@@ -364,8 +369,19 @@ export function TopologyToolbar({
             </div>
           )}
           <label>
+            Arrange whole map
+            <select className="nm-select" aria-label="Arrange whole map" value="" disabled={!totalDeviceCount}
+              onChange={(event) => {
+                onPreset(event.target.value as keyof typeof presets);
+                if (phoneLayout) close();
+              }}>
+              <option value="" disabled>{presets[activePreset]} · Choose preset…</option>
+              {Object.entries(presets).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <label>
             Group
-            <select value={selectedGroupForDisplay} onChange={(e) => onSelectGroupForDisplay(e.target.value)}>
+            <select aria-label="Group" value={selectedGroupForDisplay} onChange={(e) => onSelectGroupForDisplay(e.target.value)}>
               {visibleGroupNames.length > 1 && <option value={ALL_GROUPS}>All groups</option>}
               {visibleGroupNames.map((groupName) => (
                 <option key={`display-${groupName}`} value={groupName}>{groupName}</option>

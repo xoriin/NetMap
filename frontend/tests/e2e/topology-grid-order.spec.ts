@@ -63,7 +63,7 @@ async function boot(page: Page, group: string) {
   await page.goto("/topology");
   await expect(page.locator(".topology-overlay-node")).toHaveCount(6);
   await page.getByRole("button", { name: "Display" }).click();
-  await panel(page).locator("select").selectOption({ label: group });
+  await panel(page).locator("select[aria-label=Group]").selectOption({ label: group });
 }
 
 for (const group of ["ISPs", "All groups"]) {

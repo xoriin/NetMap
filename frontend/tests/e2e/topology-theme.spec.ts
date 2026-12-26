@@ -215,7 +215,7 @@ test("Topology device label sizes can be adjusted independently per group", asyn
   await expect(page.locator(".topology-overlay-node")).toHaveCount(2, { timeout: 8000 });
 
   await page.getByRole("button", { name: "Display" }).click();
-  const groupSelect = page.locator(".toolbar-display-panel select");
+  const groupSelect = page.locator(".toolbar-display-panel select[aria-label=Group]");
   const labelSlider = page.locator(".toolbar-display-panel label", { hasText: "Device labels" }).locator('input[type="range"]');
   const coreLabel = page.locator('.topology-overlay-node[title="router-01"] .topology-overlay-label');
   const edgeLabel = page.locator('.topology-overlay-node[title="switch-01"] .topology-overlay-label');

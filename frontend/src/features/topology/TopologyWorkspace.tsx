@@ -1,3 +1,4 @@
+import { presetGraph, presets, snapshotPreset, validPreset } from "./layoutPresets";
 import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import "./topology.css";
@@ -168,6 +169,7 @@ export function TopologyWorkspace({
   const [showNodeLabels, setShowNodeLabels] = useState<boolean>(() => {
     try { return readTopologyDisplayPrefs(userId).showNodeLabels ?? true; } catch { return true; }
   });
+  const [preset, setPreset] = useState(() => validPreset(readTopologyDisplayPrefs(userId).preset));
   const [chosenDisplayGroup, setChosenDisplayGroup] = useState(ALL_GROUPS);
   const [groupDisplayPrefs, setGroupDisplayPrefs] = useState<Record<string, GroupDisplayPref>>({});
   const [overlayNodes, setOverlayNodes] = useState<
@@ -202,7 +204,7 @@ export function TopologyWorkspace({
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
   const [removedLinks, setRemovedLinks] = useState<Relationship[] | null>(null);
-  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number }; groupPrefs: Record<string, GroupDisplayPref>; change?: { key: string; label: string } } | null>(null);
+  const [arrangeUndo, setArrangeUndo] = useState<{ positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number }; groupPrefs: Record<string, GroupDisplayPref>; view?: { preset: typeof preset; hiddenGroupNames: Set<string>; chosenDisplayGroup: string; showGroupZones: boolean }; change?: { key: string; label: string } } | null>(null);
   const [minimapNodes, setMinimapNodes] = useState<MiniMapNode[]>([]);
   const [minimapExtent, setMinimapExtent] = useState<MiniMapExtent | null>(null);
   const deviceTapRef = useRef<(deviceId: number, point: ScreenPoint | null) => void>(() => {});
@@ -549,7 +551,7 @@ export function TopologyWorkspace({
     setSelectedRelationshipId(null);
   };
 
-  zoneLinkTapRef.current = linkMode ? (group, point) => void handleLinkTap(`group:${group}`, point) : null;
+  zoneLinkTapRef.current = linkMode && !preset ? (group, point) => void handleLinkTap(`group:${group}`, point) : null;
 
   linkKeyRef.current = (event: KeyboardEvent) => {
     if (!canWrite || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -591,6 +593,7 @@ export function TopologyWorkspace({
   };
 
   const currentDisplayPrefsRef = useRef({
+    preset,
     groupDisplayPrefs,
     edgeLabelFontSize,
     nodeLabelFontSize,
@@ -602,6 +605,7 @@ export function TopologyWorkspace({
     showGroupZones,
   });
   currentDisplayPrefsRef.current = {
+    preset,
     groupDisplayPrefs,
     edgeLabelFontSize,
     nodeLabelFontSize,
@@ -625,6 +629,7 @@ export function TopologyWorkspace({
         name: "__autosave__",
         positions: sanitizedPositions,
         display_prefs: {
+          preset: dp.preset,
           groupDisplayPrefs: dp.groupDisplayPrefs,
           edgeLabelFontSize: dp.edgeLabelFontSize,
           nodeLabelFontSize: dp.nodeLabelFontSize,
@@ -683,6 +688,7 @@ export function TopologyWorkspace({
     window.localStorage.setItem(savedTopologyLayoutKey(userId), JSON.stringify(autosavePositions));
     fitOnNextRenderRef.current = true;
     skipPersistOnNextRenderRef.current = true;
+    setPreset(validPreset(layout.display_prefs?.preset));
     if (layout.display_prefs) {
       const dp = layout.display_prefs;
       if (dp.groupDisplayPrefs !== undefined) setGroupDisplayPrefs(dp.groupDisplayPrefs);
@@ -704,6 +710,7 @@ export function TopologyWorkspace({
   function currentDisplayPrefsSnapshot(): TopologyDisplayPrefs {
     const dp = currentDisplayPrefsRef.current;
     return {
+      preset: dp.preset,
       groupDisplayPrefs: dp.groupDisplayPrefs,
       edgeLabelFontSize: dp.edgeLabelFontSize,
       nodeLabelFontSize: dp.nodeLabelFontSize,
@@ -723,7 +730,7 @@ export function TopologyWorkspace({
   }
 
   function loadNamedLayout(layout: TopologyLayout) {
-    applyAutosaveLayout(layout);
+    flushSync(() => applyAutosaveLayout(layout));
     // Persist the loaded layout as the new autosave canvas state immediately;
     // the display-prefs effect re-saves with the freshly applied prefs after
     // this render if they changed.
@@ -734,6 +741,7 @@ export function TopologyWorkspace({
   useEffect(() => {
     layoutPositionsRef.current = readSavedTopologyLayout(userId);
     const displayPrefs = readTopologyDisplayPrefs(userId);
+    setPreset(validPreset(displayPrefs.preset));
     setGroupDisplayPrefs(displayPrefs.groups);
     setNodeLabelFontSize(displayPrefs.nodeLabelFontSize ?? (Number(localStorage.getItem(`netmap.node-label-size.${userId}`)) || DEFAULT_NODE_LABEL_FONT_SIZE));
     setEdgeLabelFontSize(Number(localStorage.getItem(`netmap.edge-label-size.${userId}`)) || DEFAULT_EDGE_LABEL_FONT_SIZE);
@@ -743,6 +751,7 @@ export function TopologyWorkspace({
 
   useEffect(() => {
     writeTopologyDisplayPrefs(userId, {
+      preset,
       groups: groupDisplayPrefs,
       groupZoneOpacityPercent,
       showGroupZoneBorders,
@@ -751,11 +760,11 @@ export function TopologyWorkspace({
       showGroupZones,
       nodeLabelFontSize,
     });
-  }, [groupDisplayPrefs, groupZoneOpacityPercent, nodeLabelFontSize, showGroupZoneBorders, showGroupZones, showNodeIcons, showNodeLabels, userId]);
+  }, [preset, groupDisplayPrefs, groupZoneOpacityPercent, nodeLabelFontSize, showGroupZoneBorders, showGroupZones, showNodeIcons, showNodeLabels, userId]);
 
   useEffect(() => {
     serverSaveLayoutRef.current(layoutPositionsRef.current);
-  }, [groupDisplayPrefs, edgeLabelFontSize, groupZoneOpacityPercent, hiddenGroupNames, nodeLabelFontSize, showGroupZoneBorders, showGroupZones, showNodeIcons, showNodeLabels]);
+  }, [preset, groupDisplayPrefs, edgeLabelFontSize, groupZoneOpacityPercent, hiddenGroupNames, nodeLabelFontSize, showGroupZoneBorders, showGroupZones, showNodeIcons, showNodeLabels]);
 
   useEffect(() => {
     if (!accessToken) {
@@ -829,16 +838,17 @@ export function TopologyWorkspace({
     () => new Map(liveStatuses.map((row) => [row.device_id, row])),
     [liveStatuses],
   );
+  const canvasGraph = useMemo(() => presetGraph(liveGraph, preset), [liveGraph, preset]);
   const filteredGraph = useMemo(() => {
     const disabledIds = new Set(
-      liveGraph.devices.filter((d) => d.status === "disabled").map((d) => d.id),
+      canvasGraph.devices.filter((d) => d.status === "disabled").map((d) => d.id),
     );
     let base: TopologyGraph = disabledIds.size > 0 ? {
-      devices: liveGraph.devices.filter((d) => d.status !== "disabled"),
-      relationships: liveGraph.relationships.filter(
+      devices: canvasGraph.devices.filter((d) => d.status !== "disabled"),
+      relationships: canvasGraph.relationships.filter(
         (r) => !disabledIds.has(r.source_device_id) && !disabledIds.has(r.target_device_id),
       ),
-    } : liveGraph;
+    } : canvasGraph;
 
     if (selectedSiteId !== null) {
       const siteDeviceIds = new Set(
@@ -867,32 +877,32 @@ export function TopologyWorkspace({
     }
 
     return base;
-  }, [hiddenGroupNames, liveGraph, selectedSiteId]);
+  }, [hiddenGroupNames, canvasGraph, selectedSiteId]);
   const visibleGroupNames = useMemo(
     () => [...new Set(filteredGraph.devices.map((device) => device.topology_group))].sort(compareGroupLabels),
     [filteredGraph.devices],
   );
 
-  // All groups from liveGraph (includes hidden ones — needed for the visibility panel)
+  // All groups from canvasGraph (includes hidden ones — needed for the visibility panel)
   const allGroupNames = useMemo(() => {
     const names = new Set<string>();
-    for (const d of liveGraph.devices) {
+    for (const d of canvasGraph.devices) {
       if (d.status !== "disabled") names.add(d.topology_group ?? "Ungrouped");
     }
     return [...names].sort(compareGroupLabels);
-  }, [liveGraph.devices]);
+  }, [canvasGraph.devices]);
 
   // Device count per group (non-disabled), shared by the entity list and the
   // toolbar's group-visibility dropdown.
   const groupDeviceCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const d of liveGraph.devices) {
+    for (const d of canvasGraph.devices) {
       if (d.status === "disabled") continue;
       const name = d.topology_group ?? "Ungrouped";
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return counts;
-  }, [liveGraph.devices]);
+  }, [canvasGraph.devices]);
 
   useEffect(() => {
     localStorage.setItem(`netmap.topology-hidden-groups.${userId}`, JSON.stringify([...hiddenGroupNames]));
@@ -946,13 +956,14 @@ export function TopologyWorkspace({
 
   const groupMetaByName = useMemo(() => {
     const map = new Map<string, { kind: "network" | "cloud"; provider: string | null }>();
+    if (preset) return map;
     for (const group of groups) {
       const meta = { kind: group.kind === "cloud" ? "cloud" as const : "network" as const, provider: group.provider ?? null };
       map.set(group.name, meta);
       if (group.display_name) map.set(group.display_name, meta);
     }
     return map;
-  }, [groups]);
+  }, [groups, preset]);
 
   const refreshOverlayNodes = useCallback(() => {
     const cy = cyRef.current;
@@ -1798,34 +1809,49 @@ export function TopologyWorkspace({
     refreshOverlayNodes();
   }
 
-  function groupGateway(name: string) {
+  function groupGateway(name: string, view: typeof preset | null = preset) {
+    if (view) return null;
     return groups.find((group) => group.name === name || group.display_name === name)?.gateway ?? null;
   }
 
-  function arrangeGroups() {
+  function arrangeGroups(key?: keyof typeof presets) {
     const cy = cyRef.current;
-    if (!cy || visibleGroupNames.length < 2) return;
+    if (!cy || (!key && visibleGroupNames.length < 2)) return;
+    const nextPreset = key ? snapshotPreset(key, liveGraph.devices, sites, liveStatusByDeviceId) : preset;
+    const nextGraph = key ? presetGraph(liveGraph, nextPreset) : canvasGraph;
+    const shown = key ? nextGraph.devices.filter(d => d.status !== "disabled") : filteredGraph.devices;
+    if (!shown.length) return;
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
     const before = layoutPositionsRef.current;
     const { positions, devicesPerRow } = arrangeTopologyGroups({
-      devices: liveGraph.devices,
-      visibleDeviceIds: new Set(filteredGraph.devices.map((device) => device.id)),
+      devices: nextGraph.devices,
+      visibleDeviceIds: new Set(shown.map((device) => device.id)),
       relationships: liveGraph.relationships,
       positions: before,
       hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
       groupStyle: (name) => {
         const pref = groupDisplayPrefs[name] ?? DEFAULT_GROUP_DISPLAY;
-        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: groupDisplayPrefs[name]?.layoutShape === "radial", gateway: groupGateway(name) };
+        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: !key && pref.layoutShape === "radial", gateway: groupGateway(name, nextPreset ?? null) };
       },
       aspect: mapArea(cy).width / mapArea(cy).height,
     });
-    const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs };
+    const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs,
+      view: key ? { preset, hiddenGroupNames, chosenDisplayGroup, showGroupZones } : undefined,
+    };
+    if (key) {
+      flushSync(() => {
+        setPreset(nextPreset);
+        setHiddenGroupNames(new Set());
+        setChosenDisplayGroup(ALL_GROUPS);
+        setShowGroupZones(true);
+      });
+    }
     applyPositions(positions);
     setGroupDisplayPrefs((current) => ({
       ...current,
       ...Object.fromEntries(Object.entries(devicesPerRow)
-        .filter(([name, perRow]) => (current[name] ?? DEFAULT_GROUP_DISPLAY).maxDevicesPerRow !== perRow)
-        .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], maxDevicesPerRow: perRow }])),
+        .filter(([name, perRow]) => key || (current[name] ?? DEFAULT_GROUP_DISPLAY).maxDevicesPerRow !== perRow)
+        .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], ...(key && { layoutShape: "grid" as const }), maxDevicesPerRow: perRow }])),
     }));
     flushSync(() => setArrangeUndo(undo));
     fitClearOfControls(cy);
@@ -1833,8 +1859,17 @@ export function TopologyWorkspace({
 
   function undoArrangeGroups() {
     if (!arrangeUndo) return;
+    flushSync(() => {
+      setGroupDisplayPrefs(arrangeUndo.groupPrefs);
+      const view = arrangeUndo.view;
+      if (view) {
+        setPreset(view.preset);
+        setHiddenGroupNames(view.hiddenGroupNames);
+        setChosenDisplayGroup(view.chosenDisplayGroup);
+        setShowGroupZones(view.showGroupZones);
+      }
+    });
     applyPositions(arrangeUndo.positions);
-    setGroupDisplayPrefs(arrangeUndo.groupPrefs);
     cyRef.current?.viewport({ zoom: arrangeUndo.zoom, pan: arrangeUndo.pan });
     setArrangeUndo(null);
   }
@@ -1973,7 +2008,7 @@ export function TopologyWorkspace({
 
   function spaceOut(cy: Core, before: Record<string, { x: number; y: number }>, after: Record<string, { x: number; y: number }>) {
     return keepGroupsApart({
-      devices: liveGraph.devices,
+      devices: canvasGraph.devices,
       before,
       after,
       hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
@@ -2197,6 +2232,8 @@ export function TopologyWorkspace({
         onSelectGroupForDisplay={setChosenDisplayGroup}
         onSetGroupPref={setGroupPref}
         onLayoutShapeChange={changeLayoutShape}
+        activePreset={preset?.key ?? "hierarchy"}
+        onPreset={arrangeGroups}
         onAutoArrange={autoArrangeSelected}
         onResetGroup={resetSelectedGroup}
         onResetDisplaySliders={resetDisplaySliders}
