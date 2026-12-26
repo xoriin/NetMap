@@ -1,3 +1,4 @@
+import { matchesTags, MonitoringTags, TagFilter } from "./MonitoringTags";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Globe, Plus, Search, Star } from "lucide-react";
@@ -124,6 +125,7 @@ export function MonitorsPanel({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [history, setHistory] = useState<MonitorCheckHistoryPoint[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -189,9 +191,10 @@ export function MonitorsPanel({
     return monitors.filter((monitor) => {
       const effectiveStatus = !monitor.enabled ? "paused" : monitor.last_status ?? "unknown";
       if (statusFilter !== "all" && effectiveStatus !== statusFilter) return false;
-      return !query || monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query);
+      if (!matchesTags(monitor, selectedTags)) return false;
+      return !query || monitor.tags?.some(tag => tag.toLowerCase().includes(query)) || monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query);
     });
-  }, [monitors, searchQuery, statusFilter]);
+  }, [monitors, searchQuery, statusFilter, selectedTags]);
 
   const paginatedMonitors = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -200,7 +203,7 @@ export function MonitorsPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [filteredMonitors.length, pageSize, searchQuery, statusFilter]);
+  }, [filteredMonitors.length, pageSize, searchQuery, statusFilter, selectedTags]);
 
   useEffect(() => {
     window.localStorage.setItem(MONITORS_PAGE_SIZE_KEY, String(pageSize));
@@ -380,6 +383,7 @@ export function MonitorsPanel({
             <option value="paused">Paused</option>
             <option value="unknown">Awaiting check</option>
           </select>
+          <TagFilter rows={monitors} selected={selectedTags} onChange={setSelectedTags} />
           <div className="mon-search-wrap nm-search monitors-search-wrap">
             <Search size={14} className="nm-search-icon" aria-hidden="true" />
             <input
@@ -454,7 +458,7 @@ export function MonitorsPanel({
                       </button>
                     </td>
                     <td className="monitors-dot-cell"><span className={`mon-dot mon-dot-${monitor.last_status ?? "unknown"}`} /></td>
-                    <td className="monitors-text-cell" title={monitor.name}>{monitor.name}</td>
+                    <td className="monitors-text-cell" title={monitor.name}>{monitor.name}<MonitoringTags tags={monitor.tags} /></td>
                     <td className="monitors-heartbeat-cell">
                       {monitor.heartbeat.length > 0 ? (
                         <HeartbeatBar beats={monitor.heartbeat} size="sm" />

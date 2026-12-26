@@ -1,3 +1,4 @@
+import { matchesTags, MonitoringTags, TagFilter } from "./MonitoringTags";
 import { useToast } from "../../components/Toast";
 import { monitoredDeviceName, monitoredHostname } from "../../utils/monitorTarget";
 import { LookupWarning, MonitorAddress } from "./HostnameStatus";
@@ -259,6 +260,7 @@ export function MonitoringWorkspace({
   });
   const [filterHealth, setFilterHealth] = useState("all");
   const [filterDeviceType, setFilterDeviceType] = useState("all");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [filterVlan, setFilterVlan] = useState("all");
   const [favouriteFilter, setFavouriteFilter] = useState(false);
   const [phoneFiltersOpen, setPhoneFiltersOpen] = useState(false);
@@ -499,6 +501,7 @@ export function MonitoringWorkspace({
       return {
         ...device,
         device_type: device.device_type ?? inventoryDevice?.device_type ?? null,
+        tags: inventoryDevice?.tags ?? [],
         icon: device.icon ?? inventoryDevice?.icon ?? null,
       };
     }),
@@ -604,7 +607,8 @@ export function MonitoringWorkspace({
             (d.hostname ?? "").toLowerCase().includes(q) ||
             d.ip_address.toLowerCase().includes(q) ||
             (monitoredHostname(d) ?? "").toLowerCase().includes(q) ||
-            (d.device_type ?? "").toLowerCase().includes(q),
+            (d.device_type ?? "").toLowerCase().includes(q) ||
+            d.tags.some(tag => tag.toLowerCase().includes(q)),
         )
       : [...displayDevices];
 
@@ -615,6 +619,7 @@ export function MonitoringWorkspace({
     if (filterDeviceType !== "all") {
       filtered = filtered.filter((d) => filterDeviceType === "none" ? !d.device_type : d.device_type === filterDeviceType);
     }
+    if (selectedTags.length) filtered = filtered.filter(d => matchesTags(d, selectedTags));
     if (filterVlan !== "all") filtered = filtered.filter((d) => d.vlan_id === filterVlan);
     if (favouriteFilter) filtered = filtered.filter((d) => favouriteIds.has(d.device_id));
 
@@ -647,7 +652,7 @@ export function MonitoringWorkspace({
       }
     });
     return filtered;
-  }, [displayDevices, searchQ, filterGroup, filterSite, filterStatus, filterHealth, filterDeviceType, filterVlan, favouriteFilter, favouriteIds, sortKey, sortDir]);
+  }, [displayDevices, searchQ, filterGroup, filterSite, filterStatus, filterHealth, filterDeviceType, filterVlan, selectedTags, favouriteFilter, favouriteIds, sortKey, sortDir]);
 
   const paginatedDevices = useMemo(() => {
     const start = (devicesPage - 1) * devicesPageSize;
@@ -656,7 +661,7 @@ export function MonitoringWorkspace({
 
   useEffect(() => {
     setDevicesPage(1);
-  }, [filteredDevices.length, devicesPageSize]);
+  }, [filteredDevices.length, devicesPageSize, selectedTags]);
 
   useEffect(() => {
     window.localStorage.setItem(MON_DEVICES_PAGE_SIZE_KEY, String(devicesPageSize));
@@ -1160,7 +1165,7 @@ export function MonitoringWorkspace({
                   <SlidersHorizontal size={14} aria-hidden="true" />
                   Filters
                   {(() => {
-                    const active = [filterStatus, filterHealth, filterDeviceType, filterGroup, filterSite, filterVlan].filter((value) => value !== "all").length + (favouriteFilter ? 1 : 0);
+                    const active = [filterStatus, filterHealth, filterDeviceType, filterGroup, filterSite, filterVlan].filter((value) => value !== "all").length + (favouriteFilter ? 1 : 0) + (selectedTags.length ? 1 : 0);
                     return active > 0 ? <span className="nm-phone-filters-count">{active}</span> : null;
                   })()}
                 </button>
@@ -1195,6 +1200,7 @@ export function MonitoringWorkspace({
                 {vlanOptions.length > 0 && (
                   <SwatchSelect ariaLabel="Filter by VLAN" className="mon-filter-picker" value={filterVlan} options={vlanFilterOptions} onChange={setFilterVlan} />
                 )}
+                <TagFilter rows={displayDevices} selected={selectedTags} onChange={setSelectedTags} />
                 <button
                   type="button"
                   className={`nm-btn nm-btn--secondary inv-fav-filter${favouriteFilter ? " inv-fav-filter--on" : ""}`}
@@ -1388,6 +1394,7 @@ export function MonitoringWorkspace({
                             >
                               {monitoredHostname(d) ?? d.ip_address}{monitoredHostname(d) && d.monitor_resolution_error ? " · lookup failed" : ""}
                             </span>
+                            <MonitoringTags tags={d.tags} />
                           </div>
                           {d.heartbeat.length > 0 && <HeartbeatBar beats={d.heartbeat.slice(-48)} health={d.heartbeat_health.slice(-48)} size="sm" />}
                         </div>

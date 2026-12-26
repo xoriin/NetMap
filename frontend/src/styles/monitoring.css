@@ -3579,3 +3579,43 @@ body.route-monitoring .workspace > .mon-layout--overview { flex: 0 0 auto; }
 .mon-layout--overview > .nm-console,
 .mon-layout--overview > .nm-pair { margin-top: var(--nm-space-4); }
 .mon-layout--overview > .mon-device-insights { margin-top: 0; margin-bottom: var(--nm-space-4); }
+
+/* Devices and Endpoints share the same compact tag line and toolbar filter. */
+.mon-row-tags {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--nm-text-xs);
+  font-weight: 400;
+  color: var(--nm-text-muted);
+}
+.mon-row-tags svg { vertical-align: middle; }
+.mon-tag-filter.nm-menu { position: relative; }
+.mon-tag-filter .nm-menu-panel {
+  max-width: calc(100vw - 32px);
+  max-height: var(--nm-menu-space);
+  overflow: auto;
+  white-space: normal;
+}
+.mon-tag-options { display: grid; gap: var(--nm-space-1); }
+.mon-tag-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--nm-space-2);
+  min-height: var(--nm-control-sm);
+  overflow-wrap: anywhere;
+}
+.mon-tag-options input { flex-shrink: 0; }
+@media (max-width: 760px) {
+  .mon-row-tags { white-space: normal; overflow-wrap: anywhere; }
+}
+
+@media (min-width: 761px) {
+  .monitors-table-toolbar:has(.mon-tag-filter) { flex-wrap: wrap; }
+  .monitors-table-toolbar:has(.mon-tag-filter) .mon-panel-controls { flex-basis: 500px; }
+  @container (min-width: 961px) and (max-width: 1120px) {
+    .mon-device-window-header .mon-panel-controls:has(.mon-tag-filter) { gap: var(--nm-space-1); }
+    .mon-device-window-header .mon-panel-controls:has(.mon-tag-filter) .mon-filter-picker { min-width: 74px; }
+  }
+}
