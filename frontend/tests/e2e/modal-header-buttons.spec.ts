@@ -16,11 +16,16 @@ for (const theme of ["light", "dark"]) {
     await page.goto("/ipam");
     await page.locator(".ipam-subnets-table tbody tr").first().click();
     const actions = page.locator(".modal-header-actions").first();
-    const reserve = await actions.getByRole("button", { name: /Reserve next IP/ }).boundingBox();
-    const close = await actions.getByRole("button", { name: "Close" }).boundingBox();
-    expect(reserve?.height).toBe(close?.height);
-    expect(close?.width).toBe(close?.height);
-    expect(reserve?.y).toBe(close?.y);
+    await expect(actions.getByRole("button", { name: /Reserve next IP/ })).toBeVisible();
+    // Measured together: the popup changes height while its addresses load.
+    const [reserve, close] = await actions.evaluate(el => ["Reserve next IP", "Close"].map(name => {
+      const button = [...el.querySelectorAll("button")].find(b => (b.getAttribute("aria-label") ?? b.textContent ?? "").includes(name));
+      const { y, width, height } = button!.getBoundingClientRect();
+      return { y, width, height };
+    }));
+    expect(reserve.height).toBe(close.height);
+    expect(close.width).toBe(close.height);
+    expect(reserve.y).toBe(close.y);
     const radii = await actions.locator("button").evaluateAll(els => els.map(el => getComputedStyle(el).borderRadius));
     expect(new Set(radii).size).toBe(1);
   });
