@@ -1,6 +1,8 @@
 import json
 import logging
 import math
+import os
+import pty
 import re
 import shutil
 import socket
@@ -35,6 +37,9 @@ PORT_SCAN_MIN_PARALLELISM = 64
 PORT_SCAN_SUBNET_HOST_TIMEOUT_SECONDS = 90
 # nmap writes hosts one batch at a time; smaller batches leave results behind at a deadline.
 PORT_SCAN_MAX_HOSTGROUP = 64
+# A ping sweep lists its hosts only when a whole batch ends, so count from nmap's percentage until then.
+PING_PROGRESS_INTERVAL = "3s"
+PING_PROGRESS = re.compile(r'<taskprogress task="(?:ARP )?Ping Scan"[^>]* percent="([\d.]+)"')
 
 
 class ScanCancelled(Exception):
@@ -198,6 +203,8 @@ def run_nmap_scan(
                 "-PR",
                 "-PE",
                 "-T3",
+                "--stats-every",
+                PING_PROGRESS_INTERVAL,
                 "--host-timeout",
                 f"{ping_host_timeout_seconds(target)}s",
             ]
@@ -224,9 +231,10 @@ def run_nmap_scan(
 
     command.extend(target.command_targets())
     timeout_seconds = discovery_process_timeout_seconds(target, scan_type)
+    options = {"batch_size": ping_batch_sizer(target)} if scan_type == "ping" and on_progress is not None else {}
 
     try:
-        completed = _run_nmap_process(command, timeout_seconds, on_progress, cancel_event)
+        completed = _run_nmap_process(command, timeout_seconds, on_progress, cancel_event, **options)
     except subprocess.TimeoutExpired as exc:
         hosts = enrich_hosts_from_neighbor_table(resolve_hostnames(parse_partial_nmap_xml(exc.output or "")))
         raise ScanTimedOut(discovery_timeout_message(timeout_seconds, target.host_count), hosts) from exc
@@ -256,22 +264,65 @@ def _run_nmap_process(
     timeout_seconds: float,
     on_progress: Callable[[int], None] | None = None,
     cancel_event: threading.Event | None = None,
+    *,
+    batch_size: Callable[[int], int] | None = None,
 ) -> subprocess.CompletedProcess:
+    """Run nmap. ``batch_size`` gives the size of the ping batch that starts after N finished hosts."""
     if cancel_event is not None and cancel_event.is_set():
         raise ScanCancelled()
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if batch_size is None:
+        return _follow_nmap_process(command, timeout_seconds, on_progress, cancel_event, None, None)
+    terminal = _open_terminal()
+    if terminal is None:
+        return _follow_nmap_process(command, timeout_seconds, on_progress, cancel_event, batch_size, None)
+    controller, stdin = terminal
+    try:
+        return _follow_nmap_process(
+            ["setsid", "--ctty", *command], timeout_seconds, on_progress, cancel_event, batch_size, stdin
+        )
+    finally:
+        os.close(stdin)
+        os.close(controller)
+
+
+def _open_terminal() -> tuple[int, int] | None:
+    """Without a terminal nmap reports a ping sweep's progress only every 30 seconds."""
+    if shutil.which("setsid") is None:
+        return None
+    try:
+        return pty.openpty()
+    except OSError:
+        return None
+
+
+def _follow_nmap_process(
+    command: list[str],
+    timeout_seconds: float,
+    on_progress: Callable[[int], None] | None,
+    cancel_event: threading.Event | None,
+    batch_size: Callable[[int], int] | None,
+    stdin: int | None,
+) -> subprocess.CompletedProcess:
+    process = subprocess.Popen(command, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     stdout_lines: list[str] = []
     stderr_chunks: list[str] = []
 
     def read_stdout() -> None:
         done = 0
+        reported = 0
         for line in process.stdout:
             stdout_lines.append(line)
-            count = line.count("<status state=")
-            if count and on_progress is not None:
-                done += count
+            if on_progress is None:
+                continue
+            done += line.count("<status state=")
+            current = done
+            progress = PING_PROGRESS.search(line) if batch_size is not None else None
+            if progress:
+                current += int(batch_size(done) * min(float(progress[1]), 100) / 100)
+            if current > reported:
+                reported = current
                 try:
-                    on_progress(done)
+                    on_progress(current)
                 except Exception:
                     logger.exception("Discovery progress callback failed")
 
@@ -300,6 +351,43 @@ def _run_nmap_process(
     for reader in readers:
         reader.join()
     return subprocess.CompletedProcess(command, process.returncode, "".join(stdout_lines), "".join(stderr_chunks))
+
+
+def local_networks() -> list:
+    ip_path = shutil.which("ip")
+    if ip_path is None:
+        return []
+    try:
+        completed = subprocess.run(
+            [ip_path, "-j", "-4", "addr", "show"], capture_output=True, check=False, text=True, timeout=5
+        )
+        return [
+            ip_network(f"{address['local']}/{address['prefixlen']}", strict=False)
+            for link in json.loads(completed.stdout)
+            for address in link.get("addr_info", [])
+        ]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def ping_batch_sizer(target: DiscoveryTarget) -> Callable[[int], int]:
+    """nmap sweeps local (ARP) and routed addresses in separate batches; size the one after N hosts."""
+    try:
+        addresses = [address for item in target.command_targets() for address in ip_network(item, strict=False)]
+    except ValueError:
+        addresses = []
+    if len(addresses) != target.host_count:
+        return lambda done: max(0, target.host_count - done)
+    networks = local_networks()
+    local = [any(address in network for network in networks) for address in addresses]
+
+    def size(done: int) -> int:
+        end = done
+        while end < len(local) and local[end] == local[done]:
+            end += 1
+        return end - done
+
+    return size
 
 
 def _stop_process(process: subprocess.Popen) -> None:
