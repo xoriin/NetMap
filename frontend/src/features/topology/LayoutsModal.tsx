@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type TopologyDisplayPrefs, type TopologyLayout } from "../../api/client";
 import type { LayoutPosition } from "../../api/client";
+import { LayoutGrid } from "lucide-react";
 import { Modal } from "../../components/Modal";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
@@ -177,9 +178,9 @@ export function LayoutsModal({
   }
 
   return (
-    <Modal title="Saved layouts" onCancel={onClose} size="lg">
+    <Modal title="Saved layouts" titleIcon={<LayoutGrid size={18} />} onCancel={onClose} size="lg">
       <div className="modal-body layouts-modal-body">
-        <form className="modal-form" onSubmit={(e) => void saveCurrent(e)}>
+        <form className="modal-form layouts-modal-form" onSubmit={(e) => void saveCurrent(e)}>
           <label>
             Save current layout as
             <input
@@ -189,14 +190,14 @@ export function LayoutsModal({
               onChange={(e) => setNewName(e.target.value)}
             />
           </label>
-          <div className="modal-actions modal-actions--plain">
+          <div className="layouts-modal-form-actions">
             <button type="submit" className="nm-btn nm-btn--primary" disabled={busy || !newName.trim()}>
               Save
             </button>
           </div>
         </form>
 
-        <form className="modal-form" onSubmit={(e) => void importFromCode(e)}>
+        <form className="modal-form layouts-modal-form" onSubmit={(e) => void importFromCode(e)}>
           <label>
             Import a shared layout
             <input
@@ -206,11 +207,11 @@ export function LayoutsModal({
               onChange={(e) => setImportCode(e.target.value)}
             />
           </label>
-          <div className="modal-actions modal-actions--plain">
-            <button type="button" className="nm-btn nm-btn--secondary" disabled={busy || !importCode.trim()} onClick={() => void previewCode()}>
+          <div className="layouts-modal-form-actions">
+            <button type="button" className="nm-btn" disabled={busy || !importCode.trim()} onClick={() => void previewCode()}>
               Preview
             </button>
-            <button type="submit" className="nm-btn nm-btn--secondary" disabled={busy || !importCode.trim()}>
+            <button type="submit" className="nm-btn" disabled={busy || !importCode.trim()}>
               Import
             </button>
           </div>

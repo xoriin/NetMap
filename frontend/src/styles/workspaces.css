@@ -898,6 +898,19 @@ body.theme-dark .topology-overlay-label {
   padding: 0;
 }
 
+.layouts-modal-body .layouts-modal-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.layouts-modal-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.layouts-modal-form-actions .nm-btn { height: var(--nm-control-lg); }
+
 .layouts-modal-body .auth-field-hint {
   margin: 0;
   color: var(--nm-text-muted);
