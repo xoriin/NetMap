@@ -1,11 +1,11 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Link2, Search } from "lucide-react";
 import { type Device, type Relationship, type RelationshipPayload } from "../../api/client";
 import { deviceLabel, blankToNull } from "../../utils/format";
 import { compareGroupLabels } from "../../utils/sort";
 import { parseRelationshipVisualEndpoints, stripRelationshipMetadata, composeRelationshipNotes } from "../../utils/relationship";
-import { Modal } from "../../components/Modal";
+import { Modal, ModalFooterActions } from "../../components/Modal";
 import { resolveLinkEndpoint } from "./linkMode";
 
 // ── EndpointPicker ────────────────────────────────────────────────────────────
@@ -392,7 +392,12 @@ export function RelationshipEditForm({
   }
 
   return (
-    <Modal title="Edit link" onCancel={onCancel}>
+    <Modal
+      title="Edit link"
+      titleIcon={<Link2 size={18} />}
+      onCancel={onCancel}
+      footer={<ModalFooterActions onCancel={onCancel} formId={formId} primaryLabel="Save changes" primaryDisabled={busy} />}
+    >
       <form id={formId} className="modal-form relationship-form" onSubmit={submit}>
         <label>
           Source
@@ -410,27 +415,19 @@ export function RelationshipEditForm({
           Link speed
           <LinkSpeedSelect value={linkSpeed} onChange={setLinkSpeed} />
         </label>
-        <label>
-          <span className="inline-toggle">
-            <input type="checkbox" checked={allowOutbound} onChange={(e) => setAllowOutbound(e.target.checked)} />
-            Allow traffic source → target
-          </span>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={allowOutbound} onChange={(e) => setAllowOutbound(e.target.checked)} />
+          Allow traffic source → target
         </label>
-        <label>
-          <span className="inline-toggle">
-            <input type="checkbox" checked={allowInbound} onChange={(e) => setAllowInbound(e.target.checked)} />
-            Allow traffic target → source
-          </span>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={allowInbound} onChange={(e) => setAllowInbound(e.target.checked)} />
+          Allow traffic target → source
         </label>
         <label>
           Notes
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
         </label>
-        {formError && <div className="form-error">{formError}</div>}
-        <div className="modal-actions modal-actions--plain">
-          <button type="button" className="nm-btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="nm-btn nm-btn--primary" disabled={busy}>Save changes</button>
-        </div>
+        {formError && <div className="form-error" role="alert">{formError}</div>}
       </form>
     </Modal>
   );
@@ -498,8 +495,20 @@ export function RelationshipForm({
   }
 
   return (
-    <Modal title="Add link" onCancel={onCancel}>
-      <form className="modal-form relationship-form" onSubmit={submit}>
+    <Modal
+      title="Add link"
+      titleIcon={<Link2 size={18} />}
+      onCancel={onCancel}
+      footer={(
+        <ModalFooterActions
+          onCancel={onCancel}
+          formId="relationship-add-form"
+          primaryLabel="Add link"
+          primaryDisabled={busy || !sourceEndpoint || !targetEndpoint}
+        />
+      )}
+    >
+      <form id="relationship-add-form" className="modal-form relationship-form" onSubmit={submit}>
         <label>
           Source
           <EndpointPicker value={sourceEndpoint} onChange={setSourceEndpoint} devices={devices} groupNames={groupNames} />
@@ -516,29 +525,19 @@ export function RelationshipForm({
           Link speed
           <LinkSpeedSelect value={linkSpeed} onChange={setLinkSpeed} />
         </label>
-        <label>
-          <span className="inline-toggle">
-            <input type="checkbox" checked={allowOutbound} onChange={(e) => setAllowOutbound(e.target.checked)} />
-            Allow traffic source → target
-          </span>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={allowOutbound} onChange={(e) => setAllowOutbound(e.target.checked)} />
+          Allow traffic source → target
         </label>
-        <label>
-          <span className="inline-toggle">
-            <input type="checkbox" checked={allowInbound} onChange={(e) => setAllowInbound(e.target.checked)} />
-            Allow traffic target → source
-          </span>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={allowInbound} onChange={(e) => setAllowInbound(e.target.checked)} />
+          Allow traffic target → source
         </label>
         <label>
           Notes
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
         </label>
-        {formError && <div className="form-error">{formError}</div>}
-        <div className="modal-actions modal-actions--plain">
-          <button type="button" className="nm-btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="nm-btn nm-btn--primary" disabled={busy || !sourceEndpoint || !targetEndpoint}>
-            Save
-          </button>
-        </div>
+        {formError && <div className="form-error" role="alert">{formError}</div>}
       </form>
     </Modal>
   );
