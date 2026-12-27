@@ -156,3 +156,34 @@ test("Reset to defaults lets Auto-arrange choose again", async ({ page }) => {
   await menu(page).getByRole("button", { name: "Reset to defaults" }).click();
   await expect.poll(chosen).toBeFalsy();
 });
+
+/** Links to the Cloud group that run across another of its devices. */
+function linksOverDevices(positions: Positions) {
+  return cloudIds.flatMap((end) => {
+    const [from, to] = [positions["device-1"], positions[end]];
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    return cloudIds.filter((id) => {
+      const p = positions[id];
+      const along = ((p.x - from.x) * dx + (p.y - from.y) * dy) / (dx * dx + dy * dy);
+      return id !== end && along > 0 && along < 1 && Math.abs((p.x - from.x) * dy - (p.y - from.y) * dx) / Math.hypot(dx, dy) < 27;
+    }).map((id) => `${end} over ${id}`);
+  });
+}
+
+test("one long row is kept clear of its own links and stays on screen", async ({ page }) => {
+  await boot(page);
+  await menu(page).getByRole("button", { name: "Auto-arrange" }).click();
+  await expect(page.getByText("Groups arranged")).toBeVisible();
+  await openDisplay(page);
+  await choose(page, "Cloud");
+  await perRow(page).fill("5");
+  await expect.poll(() => cloudRows(page)).toEqual([5]);
+  const now = await saved(page);
+  expect(linksOverDevices(now)).toEqual([]);
+  expect(apart(now)).toBe(true);
+  const map = (await page.locator(".graph-surface").boundingBox())!;
+  await expect.poll(async () => {
+    const boxes = await page.locator(".topology-overlay-node").evaluateAll((nodes) => nodes.map((node) => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { left, right, top, bottom }; }));
+    return boxes.length === devices.length && boxes.every((box) => box.left >= map.x && box.right <= map.x + map.width && box.top >= map.y && box.bottom <= map.y + map.height);
+  }).toBe(true);
+});

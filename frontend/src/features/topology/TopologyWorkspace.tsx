@@ -26,7 +26,7 @@ import { compareGroupLabels } from "../../utils/sort";
 import { deviceLabel, statusColor } from "../../utils/format";
 import { isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceIconUrl, deviceIconPath, resolveDeviceIcon } from "../../icons";
-import { MAX_DEVICES_PER_ROW, MIN_DEVICES_PER_ROW, arrangeTopologyGroups, groupsCollide, keepGroupsApart } from "../../utils/groupArrange";
+import { MAX_DEVICES_PER_ROW, MIN_DEVICES_PER_ROW, arrangeTopologyGroups, groupsCollide, keepGroupsApart, placeReshapedGroup } from "../../utils/groupArrange";
 import { scaleGroup, straightenRows, wrapRows } from "../../utils/groupRows";
 import { CELL_X, CELL_Y, layoutGroupDevices } from "../../utils/groupTree";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
@@ -2066,17 +2066,18 @@ export function TopologyWorkspace({
       const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
       for (const [id, place] of arranged) next[id] = { x: Math.round(centreX + place.x - middle), y: Math.round(top + place.y) };
     }
-    applyPositions(spaceOut(cy, before, next));
+    applyPositions(spaceOut(cy, before, next, exact));
   }
 
   /** With All groups selected the gaps are kept; one group only moves the others if it would cover them. */
-  function spaceOut(cy: Core, before: Record<string, { x: number; y: number }>, after: Record<string, { x: number; y: number }>) {
+  function spaceOut(cy: Core, before: Record<string, { x: number; y: number }>, after: Record<string, { x: number; y: number }>, reshaped = false) {
     const move = {
       devices: canvasGraph.devices,
       before,
       after,
       hitSize: (device: Device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
     };
+    if (reshaped && !allGroupsSelected) return placeReshapedGroup({ ...move, group: selectedGroupForDisplay, relationships: liveGraph.relationships });
     return allGroupsSelected || groupsCollide(move) ? keepGroupsApart(move) : after;
   }
 
@@ -2237,10 +2238,15 @@ export function TopologyWorkspace({
 
   function applyMaxPerRowChange(value: number) {
     const displayOf = (name: string) => ({ ...groupDisplay(name), maxDevicesPerRow: value, perRowChosen: !allGroupsSelected || undefined });
-    changeDisplay("per row", () => {
+    const cy = cyRef.current;
+    const names = new Set(displayGroups);
+    const shownIds = filteredGraph.devices.filter((device) => names.has(device.topology_group ?? "Ungrouped") && cy?.$id(`device-${device.id}`).nonempty()).map((device) => device.id);
+    const wasInView = cy !== null && inView(cy, shownIds);
+    flushSync(() => changeDisplay("per row", () => {
       respaceGroups(displayGroups.filter((name) => groupDisplay(name).layoutShape !== "radial"), displayOf, true);
       saveGroupDisplay(displayOf);
-    });
+    }));
+    if (cy && wasInView && !inView(cy, shownIds)) fitClearOfControls(cy);
   }
 
   function applyMaxRingsChange(value: number) {
@@ -2632,6 +2638,14 @@ function mapArea(cy: Core) {
     width: Math.max(120, cy.width() - MAP_MARGIN * 2),
     height: Math.max(120, cy.height() - top - MAP_MARGIN),
   };
+}
+
+function inView(cy: Core, deviceIds: number[]) {
+  const margin = 40 * cy.zoom();
+  return deviceIds.every((id) => {
+    const { x, y } = cy.$id(`device-${id}`).renderedPosition();
+    return x >= margin && y >= margin && x <= cy.width() - margin && y <= cy.height() - margin;
+  });
 }
 
 function fitClearOfControls(cy: Core) {

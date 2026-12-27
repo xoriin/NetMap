@@ -574,3 +574,39 @@ export function keepGroupsApart({ devices, before, after, hitSize }: Move): Reco
   });
   return next;
 }
+
+/**
+ * Places a group whose rows have just changed. The other groups make room for it, unless that leaves its links
+ * running across its own devices: then it goes above or below them instead, in line with what it is linked to.
+ */
+export function placeReshapedGroup({ group, relationships, ...move }: Move & { group: string; relationships: Relationship[] }): Record<string, Point> {
+  const { devices, before, after } = move;
+  const kept = groupsCollide(move) ? keepGroupsApart(move) : after;
+  const own = new Set(devices.filter((device) => (device.topology_group ?? "Ungrouped") === group && device.status !== "disabled").map((device) => `device-${device.id}`));
+  const links = relationships.flatMap((link) => {
+    const [a, b] = [`device-${link.source_device_id}`, `device-${link.target_device_id}`];
+    return own.has(a) === own.has(b) ? [] : [own.has(a) ? { inner: a, outer: b } : { inner: b, outer: a }];
+  }).filter(({ inner, outer }) => before[inner] && before[outer]);
+  const covered = (places: Record<string, Point>) => links.reduce((sum, { inner, outer }) => sum
+    + [...own].filter((id) => id !== inner && places[id] && touches(places[outer], places[inner], places[id], ICON_REACH)).length, 0);
+  if (covered(kept) <= covered(before)) return kept;
+
+  const boxes = groupBoxes({ ...move, before: after });
+  const target = boxes.find((box) => box.id === groupId(group));
+  if (!target) return kept;
+  const { width, height, centre } = target.now;
+  const x = links.reduce((sum, { outer }) => sum + after[outer].x, 0) / links.length;
+  const inWay = boxes.filter((box) => box !== target && Math.abs(box.now.centre.x - x) < (box.now.width + width) / 2 + GROUP_GAP).map((box) => box.now);
+  if (inWay.length === 0) return kept;
+  const above = Math.min(...inWay.map((box) => box.centre.y - box.height / 2)) - DRAWN_GAPS.height - height / 2;
+  const below = Math.max(...inWay.map((box) => box.centre.y + box.height / 2)) + DRAWN_GAPS.height + height / 2;
+  let best = kept;
+  for (const y of [below, above]) {
+    const next = { ...after };
+    for (const id of [target.id, ...target.own.map((device) => `device-${device.id}`)]) {
+      if (after[id]) next[id] = { x: Math.round(after[id].x + x - centre.x), y: Math.round(after[id].y + y - centre.y) };
+    }
+    if (covered(next) < covered(best)) best = next;
+  }
+  return best;
+}
