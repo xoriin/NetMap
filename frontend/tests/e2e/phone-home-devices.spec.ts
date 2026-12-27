@@ -120,8 +120,8 @@ test("the bottom bar has Home, Devices, Map, IPAM and More", async ({ page }) =>
   await bar(page).getByRole("link", { name: "Devices" }).click();
   await expect(title(page)).toHaveText("Devices");
   await expect(bar(page).getByRole("link", { name: "Devices" })).toHaveAttribute("aria-current", "page");
-  await bar(page).getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Monitoring" })).toBeVisible();
+  await bar(page).getByRole("link", { name: "More" }).click();
+  await expect(page.locator(".phone-page").getByRole("link", { name: "Monitoring" })).toBeVisible();
 });
 
 test("Devices puts what is down first and starts on the first screen", async ({ page }) => {

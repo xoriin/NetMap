@@ -2,7 +2,7 @@ import { useEffect, useReducer } from "react";
 import type { AppRoute } from "../../routes";
 
 export type PhonePage =
-  | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "map" | "fullmap" | "other" }
+  | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "map" | "fullmap" | "more" | "other" }
   | { id: "group"; group: string }
   | { id: "device" | "activity"; deviceId: number };
 
@@ -15,7 +15,7 @@ function decodeGroup(value: string): string {
 
 export function readPhonePage(): PhonePage {
   const { pathname, hash } = window.location;
-  if (pathname === "/overview") return { id: hash === "#charts" ? "charts" : "home" };
+  if (pathname === "/overview") return { id: hash === "#charts" ? "charts" : hash === "#more" ? "more" : "home" };
   if (pathname === "/monitoring" && (hash === "#endpoints" || hash === "#monitors")) return { id: "endpoints" };
   if (pathname === "/topology") {
     if (hash === "#full") return { id: "fullmap" };

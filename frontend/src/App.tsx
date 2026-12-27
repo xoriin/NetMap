@@ -23,9 +23,10 @@ import { ResetPasswordView } from "./features/auth/ResetPasswordView";
 import { SignOutDeviceView } from "./features/auth/SignOutDeviceView";
 import { type SsoCallback, consumeSsoCallback, discardSsoProfileNotice } from "./features/auth/ssoCallback";
 import { Sidebar, AppTopbar, clearStickySidebarMenus } from "./Sidebar";
-import { MobileMoreSheet, MobileSectionTabs, MobileTabBar } from "./MobileNav";
+import { MobileSectionTabs, MobileTabBar } from "./MobileNav";
 import { DashboardView } from "./views/DashboardView";
-import { openPhonePage } from "./features/phone/phoneNavigation";
+import { openPhonePage, usePhonePage } from "./features/phone/phoneNavigation";
+import { PhoneMore } from "./features/phone/PhoneMore";
 import { PhoneTopbar } from "./features/phone/PhoneTopbar";
 import { WhatsNewModal, shouldShowWhatsNew } from "./components/WhatsNewModal";
 import { RuntimeSecurityAlert } from "./components/RuntimeSecurityAlert";
@@ -64,7 +65,7 @@ function WorkspaceApp() {
   const idleTimeoutMs = (appSettings?.idle_timeout_minutes ?? 0) * 60 * 1000;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readBool(storageKeys.sidebarCollapsed));
   const isPhone = useMediaQuery("(max-width: 760px)");
-  const [moreOpen, setMoreOpen] = useState(false);
+  const phonePage = usePhonePage(currentRoute);
   const { theme, toggleTheme } = useTheme();
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
   const [dismissedUpdate, setDismissedUpdate] = useState<string | null>(null);
@@ -75,7 +76,6 @@ function WorkspaceApp() {
   });
   const [signOutToken, setSignOutToken] = useState<string | null>(() => new URLSearchParams(window.location.search).get("signout_token"));
 
-  useEffect(() => { setMoreOpen(false); }, [currentRoute, isPhone]);
 
   const accessToken = tokens?.access_token ?? null;
   const canViewSecurity = userHasPermission(user, "security_view");
@@ -542,6 +542,7 @@ function WorkspaceApp() {
             </div>
           )}
           <ChartViewsProvider key={user.id} token={accessToken}>
+          {isPhone && phonePage.id === "more" ? <PhoneMore routes={visibleRoutes} user={user} onLogout={() => void handleLogout("user")} /> : (
           <DashboardView
             accessToken={accessToken}
             currentRoute={currentRoute}
@@ -565,6 +566,7 @@ function WorkspaceApp() {
             onOpenWhatsNew={openWhatsNew}
             versionInfo={versionInfo}
           />
+          )}
           </ChartViewsProvider>
           {showWhatsNew && versionInfo && (
             <WhatsNewModal versionInfo={versionInfo} onClose={closeWhatsNew} />
@@ -576,19 +578,8 @@ function WorkspaceApp() {
         <MobileTabBar
           routes={visibleRoutes}
           currentRoute={currentRoute}
-          moreOpen={moreOpen}
           openObservationCount={openObservationCount}
           onNavigate={goToRoute}
-          onToggleMore={() => setMoreOpen((open) => !open)}
-        />
-      )}
-      {isPhone && moreOpen && (
-        <MobileMoreSheet
-          routes={visibleRoutes}
-          currentRoute={currentRoute}
-          onNavigate={(route) => { setMoreOpen(false); goToRoute(route); }}
-          onClose={() => setMoreOpen(false)}
-          onLogout={() => void handleLogout("user")}
         />
       )}
     </main>

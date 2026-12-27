@@ -13,7 +13,7 @@ async function boot(page: import("@playwright/test").Page, width = 375) {
   for (const path of ["admin/cloud-providers", "ipam/external/addresses"]) await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json: [] }));
 }
 
-test("phone navigation uses bottom tabs with a More sheet for everything else", async ({ page }) => {
+test("phone navigation uses bottom tabs with a More page for everything else", async ({ page }) => {
   await boot(page);
   await page.goto("/overview");
   await expect(page.locator(".sidebar")).toBeHidden();
@@ -25,17 +25,13 @@ test("phone navigation uses bottom tabs with a More sheet for everything else", 
   await tabs.getByRole("link", { name: "Devices" }).click();
   await expect(page).toHaveURL(/\/inventory/);
   await expect(tabs.getByRole("link", { name: "Devices" })).toHaveAttribute("aria-current", "page");
-  await tabs.getByRole("button", { name: "More" }).click();
-  const sheet = page.getByRole("dialog", { name: "More" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Docs" })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
-  await sheet.getByRole("link", { name: "Profile" }).click();
+  await tabs.getByRole("link", { name: "More" }).click();
+  const more = page.locator(".phone-page");
+  await expect(more.getByRole("link", { name: "Docs" })).toBeVisible();
+  await expect(more.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await more.getByRole("link", { name: "Profile" }).click();
   await expect(page).toHaveURL(/\/profile/);
-  await expect(sheet).toBeHidden();
-  await tabs.getByRole("button", { name: "More" }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "More" })).toBeHidden();
+  await expect(more).toHaveCount(0);
 });
 
 test("pages with sub-sections get a section switcher on a phone", async ({ page }) => {
@@ -63,7 +59,7 @@ for (const route of ["/overview", "/inventory", "/monitoring", "/topology", "/vl
     await expect(page.locator(".app-topbar")).toBeVisible();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-    const [icon, title] = [await page.locator(".app-topbar-icon").boundingBox(), await page.locator(".app-topbar-copy strong").boundingBox()];
+    const [icon, title] = [await page.locator(".app-topbar-icon, .phone-back").filter({ visible: true }).boundingBox(), await page.locator(".app-topbar-copy strong").boundingBox()];
     expect(title!.x).toBeGreaterThan(icon!.x + icon!.width);
     expect(Math.abs((title!.y + title!.height / 2) - (icon!.y + icon!.height / 2))).toBeLessThan(6);
   });

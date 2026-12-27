@@ -426,9 +426,9 @@ export function Sidebar({
   );
 }
 
-export function AppTopbar({ currentRoute, user, note, title }: { currentRoute: AppRoute; user: User; note?: ReactNode; title?: string }) {
+export function AppTopbar({ currentRoute, user, note, title, icon }: { currentRoute: AppRoute; user: User; note?: ReactNode; title?: string; icon?: (typeof appRoutes)[number]["icon"] }) {
   const route = appRouteByHref.get(currentRoute) ?? appRoutes[0];
-  const Icon = route.icon;
+  const Icon = icon ?? route.icon;
   const copy = appRouteCopy[currentRoute] ?? { title: route.label, subtitle: "" };
   const adminSection = useAdminSectionLabel(user);
   const [now, setNow] = useState(new Date());
