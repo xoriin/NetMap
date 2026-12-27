@@ -2644,15 +2644,18 @@ function fitClearOfControls(cy: Core) {
       x1: box.x1 * zoom + pan.x, x2: box.x2 * zoom + pan.x,
       y1: box.y1 * zoom + pan.y, y2: box.y2 * zoom + pan.y,
     })), []).map((title) => Math.max(8 - title.x, title.x + title.width + 8 - cy.width())));
+    const full = view(0);
     let margins = 0;
-    let fitted = view(margins);
+    let fitted = full;
     for (let tries = 0; tries < 5; tries++) {
       const over = spill(fitted);
-      if (over <= 0) break;
+      if (over <= 0) return fitted;
       margins += over + 1;
+      if (margins > area.width * 0.15) break;
       fitted = view(margins);
     }
-    return fitted;
+    // On a phone the names can be wider than the screen: keep the map large instead.
+    return full;
   };
   const best = viewFor(full);
   const miniMap = cy.container()?.parentElement?.querySelector<HTMLElement>(".topo-minimap");

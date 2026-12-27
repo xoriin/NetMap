@@ -77,3 +77,20 @@ test("a name moves back inside its box when there is room for it", async ({ page
     return title.y + title.height <= Math.min(...icons.map((icon) => icon.top)) && await header.evaluate((el) => !el.classList.contains("is-above"));
   }).toBe(true);
 });
+
+test("long names do not shrink the map on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await setupCoreMocks(page);
+  await setupTopologyMocks(page, devices);
+  await page.goto("/topology");
+  await expect(page.locator(".topology-group-header")).toHaveCount(7);
+  await page.getByRole("button", { name: "Display" }).click();
+  await page.getByRole("button", { name: "Auto-arrange" }).click();
+  await expect(page.getByText("Groups arranged")).toBeVisible();
+  const map = (await page.locator(".graph-canvas").boundingBox())!;
+  await expect.poll(async () => {
+    const icons = await boxes(page, ".topology-overlay-node");
+    const [wide, high] = [Math.max(...icons.map((icon) => icon.right)) - Math.min(...icons.map((icon) => icon.left)), Math.max(...icons.map((icon) => icon.bottom)) - Math.min(...icons.map((icon) => icon.top))];
+    return Math.max(wide / map.width, high / map.height);
+  }).toBeGreaterThan(0.55);
+});
