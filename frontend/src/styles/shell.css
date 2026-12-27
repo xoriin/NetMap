@@ -232,14 +232,9 @@
   overflow: hidden;
 }
 
-.sidebar-version-update {
+.sidebar-update-link,
+.sidebar-update-link:hover {
   color: var(--nm-warning);
-  text-decoration: none;
-  opacity: 1;
-}
-
-.sidebar-version-update:hover {
-  text-decoration: underline;
 }
 
 .sidebar-link {

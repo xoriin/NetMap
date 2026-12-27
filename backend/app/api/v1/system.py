@@ -10,16 +10,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_diagnostics_view
+from app.api.deps import bearer_scheme, get_current_user, require_diagnostics_view, require_super_admin
 from app.core.config import installed_app_channel, installed_app_version, settings
 from app.db.session import get_db
 from app.models.device import Device
 from app.models.monitor_history import DeviceMonitorHistory
-from app.models.user import User
+from app.models.notice_dismissal import NoticeDismissal
+from app.models.user import User, UserRole
 from app.schemas.datetimes import utc_isoformat, utc_isoformat_or_none
 from app.api.v1.monitoring import monitoring_cache_status
 from app.services.changelog import changelog_for_installed_version, changelog_release_to_dict
@@ -68,10 +71,59 @@ def _version_tuple(version: str) -> tuple[int, int, int] | None:
     return tuple(int(part) for part in match.groups())
 
 
+def _viewer(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> User | None:
+    try:
+        return get_current_user(credentials, request, db)
+    except HTTPException:
+        return None
+
+
+def _update_notice_id(version: str) -> str:
+    # Feed notice ids cannot contain dots, so this never matches one.
+    return f"update-{version}"
+
+
+def _update_dismissed(db: Session, user: User, version: str) -> bool:
+    return db.scalar(select(NoticeDismissal.id).where(
+        NoticeDismissal.user_id == user.id, NoticeDismissal.notice_id == _update_notice_id(version)
+    )) is not None
+
+
+class DismissUpdateRequest(BaseModel):
+    version: str = Field(pattern=r"^\d{1,6}\.\d{1,6}\.\d{1,6}$")
+
+
 @router.get("/version")
-def get_version() -> dict:
+def get_version(
+    viewer: Annotated[User | None, Depends(_viewer)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """The installed version for anyone; newer releases for SuperAdmins only."""
+    admin = viewer if viewer is not None and viewer.role == UserRole.SUPER_ADMIN else None
+    payload = version_payload(include_latest=admin is not None)
+    latest = payload["latest"]
+    payload["update_dismissed"] = bool(admin and latest and _update_dismissed(db, admin, latest))
+    return payload
+
+
+@router.post("/version/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+def dismiss_update(
+    payload: DismissUpdateRequest,
+    current_user: Annotated[User, Depends(require_super_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    if not _update_dismissed(db, current_user, payload.version):
+        db.add(NoticeDismissal(user_id=current_user.id, notice_id=_update_notice_id(payload.version)))
+        db.commit()
+
+
+def version_payload(*, include_latest: bool) -> dict:
     current = installed_app_version(settings.app_version).lstrip("v")
-    latest = _fetch_latest_version()
+    latest = _fetch_latest_version() if include_latest else None
     current_tuple = _version_tuple(current)
     latest_tuple = _version_tuple(latest) if latest else None
     up_to_date = latest_tuple is None or (current_tuple is not None and current_tuple >= latest_tuple)

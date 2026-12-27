@@ -1447,6 +1447,7 @@ export type VersionInfo = {
   channel: string | null;
   latest: string | null;
   up_to_date: boolean;
+  update_dismissed?: boolean;
   release_url: string;
   current_release_url: string;
   whats_new: ChangelogRelease[];
@@ -2709,6 +2710,8 @@ export const api = {
   deleteSavedSecuritySearch: (token: string, id: number) =>
     request<void>(`/api/v1/syslog/searches/${id}`, { method: "DELETE", token }),
   getVersion: (token: string) => request<VersionInfo>("/api/v1/system/version", { token }),
+  dismissUpdate: (token: string, version: string) =>
+    request<void>("/api/v1/system/version/dismiss", { method: "POST", token, body: JSON.stringify({ version }) }),
   getSystemDiagnostics: (token: string) => request<SystemDiagnostics>("/api/v1/system/diagnostics", { token }),
   lldpScan: (token: string, deviceId: number) =>
     request<LldpScanResult>(`/api/v1/lldp/scan/${deviceId}`, { method: "POST", token }),

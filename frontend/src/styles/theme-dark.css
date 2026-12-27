@@ -332,6 +332,11 @@ body.theme-dark .sidebar-logout:hover {
   color: var(--nm-shell-text);
 }
 
+body.theme-dark .sidebar-update-link,
+body.theme-dark .sidebar-update-link:hover {
+  color: var(--nm-warning);
+}
+
 body.theme-dark .app-topbar {
   border-bottom-color: var(--nm-border);
   background: color-mix(in srgb, var(--nm-surface) 94%, transparent);

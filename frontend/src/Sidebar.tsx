@@ -56,6 +56,7 @@ function useStickyMenu(key: string, fallback: boolean) {
 import { BookOpen, ChevronDown, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import { type AppRoute, appRoutes, appRouteByHref, appRouteCopy } from "./routes";
 import { type User, type VersionInfo } from "./api/client";
+import { UpdateSidebarLink, availableUpdate } from "./components/UpdateNotice";
 import { SpaLink } from "./components/SpaLink";
 import { useTheme } from "./providers/ThemeProvider";
 import {
@@ -124,6 +125,7 @@ export function Sidebar({
   const [monitoringMenuExpanded, setMonitoringMenuExpanded] = useStickyMenu("monitoring", currentRoute === "/monitoring");
   const visibleMonitoringViews = availableMonitoringViews(user);
   const shownMonitoringView = visibleMonitoringViews.some((view) => view.id === activeMonitoringView) ? activeMonitoringView : "devices";
+  const update = availableUpdate(versionInfo, user);
   const versionLabel = versionInfo
     ? `${versionInfo.channel ? `${versionInfo.channel}: ` : "v"}${versionInfo.current}`
     : "";
@@ -375,6 +377,7 @@ export function Sidebar({
           })}
       </nav>
       <div className="sidebar-footer-actions">
+        {update && versionInfo && <UpdateSidebarLink version={update} url={versionInfo.release_url} collapsed={collapsed} />}
         <button
           type="button"
           className="sidebar-collapse-btn sidebar-collapse-btn--footer"
@@ -408,14 +411,7 @@ export function Sidebar({
       {versionInfo && (
         <div className="sidebar-version" title={collapsed ? versionLabel : undefined}>
           {!collapsed && (
-            <span>
-              {versionLabel}
-              {!versionInfo.up_to_date && versionInfo.latest && (
-                <a href={versionInfo.release_url} target="_blank" rel="noreferrer" className="sidebar-version-update">
-                  {" "}↑ v{versionInfo.latest}
-                </a>
-              )}
-            </span>
+            <span>{versionLabel}</span>
           )}
         </div>
       )}

@@ -149,7 +149,7 @@ export async function setupCoreMocks(page: Page, announcement: string | null = n
     route.fulfill({ json: mockUser })
   );
   await page.route("**/api/v1/system/version", (route) =>
-    route.fulfill({ json: { version: "1.2.4", latest: "1.2.4", update_available: false } })
+    route.fulfill({ json: { version: "1.2.4", latest: "1.2.4", up_to_date: true } })
   );
   await page.route("**/api/v1/icon-packs", (route) =>
     route.fulfill({ json: [] })

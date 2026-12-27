@@ -28,6 +28,7 @@ import { DashboardView } from "./views/DashboardView";
 import { WhatsNewModal, shouldShowWhatsNew } from "./components/WhatsNewModal";
 import { RuntimeSecurityAlert } from "./components/RuntimeSecurityAlert";
 import { NoticeBanners } from "./components/ReleaseNotices";
+import { UpdateBanner, availableUpdate } from "./components/UpdateNotice";
 import { userHasPermission } from "./utils/permissions";
 import { availableAdminTabs } from "./features/admin/adminNavigation";
 import { StatusPageRoute } from "./features/status-pages/StatusPageRoute";
@@ -64,6 +65,7 @@ function WorkspaceApp() {
   const [moreOpen, setMoreOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
+  const [dismissedUpdate, setDismissedUpdate] = useState<string | null>(null);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [resetToken, setResetToken] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -490,6 +492,8 @@ function WorkspaceApp() {
     .filter((route) => !route.devPreview || user?.role === "SuperAdmin")
     .filter((route) => route.href !== "/exports" || canAccessExports);
 
+  const update = user ? availableUpdate(versionInfo, user) : null;
+
   return (
     <EntityColorProvider enabled={user?.entity_colors_enabled ?? true}>
     <main className={sidebarCollapsed && !isPhone ? "app-shell app-shell--sidebar-collapsed" : "app-shell"}>
@@ -520,6 +524,9 @@ function WorkspaceApp() {
           {error && <div className="error-banner">{error}</div>}
           {user.role === "SuperAdmin" && accessToken && <RuntimeSecurityAlert accessToken={accessToken} />}
           {accessToken && <NoticeBanners accessToken={accessToken} />}
+          {accessToken && versionInfo && update && (sidebarCollapsed || isPhone) && !versionInfo.update_dismissed && dismissedUpdate !== update && (
+            <UpdateBanner accessToken={accessToken} version={update} versionInfo={versionInfo} onDismissed={() => setDismissedUpdate(update)} />
+          )}
           {appSettings?.announcement && (
             <div className="dash-alert dash-alert--overview-bar dash-alert--announcement">
               <span className="dash-alert-dot dash-alert-dot--purple" aria-hidden="true" />

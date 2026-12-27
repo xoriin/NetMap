@@ -38,7 +38,7 @@ def test_version_endpoint_links_to_latest_release_tag() -> None:
         patch("app.api.v1.system._fetch_latest_version", return_value="1.2.4"),
         patch("app.api.v1.system.changelog_for_installed_version", return_value=[]),
     ):
-        payload = system.get_version()
+        payload = system.version_payload(include_latest=True)
 
     assert payload["current"] == "1.2.3"
     assert payload["latest"] == "1.2.4"
