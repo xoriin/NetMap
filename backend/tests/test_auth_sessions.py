@@ -72,14 +72,50 @@ def test_replayed_rotated_refresh_token_ends_the_family(client_and_db):
     assert db.query(AuditLog).filter(AuditLog.action == "auth.refresh_replay_detected").count() == 1
 
 
-def test_concurrent_refresh_inside_the_grace_period_does_not_end_the_session(client_and_db):
+def test_a_reload_that_lost_the_new_cookie_gets_the_same_one_again(client_and_db):
     client, db = client_and_db
     _user(db)
     _access, refresh = _login(client)
     first = _refresh(client, refresh)
-    assert first.status_code == 200
+    again = _refresh(client, refresh)
+    assert again.status_code == 200
+    assert _me(client, again.json()["access_token"]) == 200
+    # The same token, not a second one, so a thief and the owner can never both hold a working copy.
+    lost, resent = (decode_token(_cookie(r, "netmap_refresh"), "refresh") for r in (first, again))
+    assert {k: lost[k] for k in ("sub", "jti", "exp", "sid", "sv")} == {k: resent[k] for k in ("sub", "jti", "exp", "sid", "sv")}
+    assert _refresh(client, _cookie(again, "netmap_refresh")).status_code == 200
+
+
+def test_a_retired_token_is_refused_once_its_replacement_was_used(client_and_db):
+    client, db = client_and_db
+    _user(db)
+    _access, refresh = _login(client)
+    second = _refresh(client, _cookie(_refresh(client, refresh), "netmap_refresh"))
+    assert second.status_code == 200
     assert _refresh(client, refresh).status_code == 401
-    assert _me(client, first.json()["access_token"]) == 200
+    assert _me(client, second.json()["access_token"]) == 200
+
+
+def test_using_a_resent_token_twice_still_ends_the_session(client_and_db):
+    client, db = client_and_db
+    _user(db)
+    _access, refresh = _login(client)
+    owner = _cookie(_refresh(client, refresh), "netmap_refresh")
+    thief = _cookie(_refresh(client, refresh), "netmap_refresh")
+    current = _refresh(client, owner)
+    assert current.status_code == 200
+    _age_rotation(db)
+    assert _refresh(client, thief).status_code == 401
+    assert _me(client, current.json()["access_token"]) == 401
+
+
+def test_signing_out_also_stops_the_token_before_it(client_and_db):
+    client, db = client_and_db
+    _user(db)
+    _access, refresh = _login(client)
+    replacement = _cookie(_refresh(client, refresh), "netmap_refresh")
+    assert client.post("/api/v1/auth/logout", json={"refresh_token": replacement}).status_code == 204
+    assert _refresh(client, refresh).status_code == 401
 
 
 def test_legacy_refresh_token_joins_a_new_session_and_replay_still_ends_it(client_and_db):

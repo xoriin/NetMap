@@ -63,6 +63,7 @@ from app.services.auth import (
     is_locked,
     record_login_failure,
     register_refresh_token,
+    reissue_replacement,
     revoke_all_user_refresh_tokens,
     revoke_refresh_token_state,
     throttle_subjects,
@@ -418,6 +419,11 @@ def refresh(
     user = db.get(User, int(token_payload["sub"]))
     if user is None or not user.is_active or not token_version_matches(token_payload, user.token_version):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    reissued = reissue_replacement(db, user=user, refresh_token=refresh_token_value)
+    if reissued is not None:
+        _set_auth_cookies(response, *reissued)
+        return TokenPair(access_token=reissued[0])
 
     prior_state = validate_refresh_token_state(db, user=user, refresh_token=refresh_token_value)
     # Refresh tokens from before per-device sessions start a new session here.

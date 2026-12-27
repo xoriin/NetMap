@@ -76,14 +76,43 @@ def validate_refresh_token_state(
 ROTATION_REPLAY_GRACE = timedelta(seconds=10)
 
 
+def reissue_replacement(db: Session, *, user: User, refresh_token: str) -> tuple[str, str] | None:
+    """The replacement for a just-rotated refresh token, when a page reload may have lost it.
+
+    Same jti, so it is the same token again and replay detection still sees any second use."""
+    state = db.scalar(select(RefreshTokenState).where(RefreshTokenState.jti == get_token_jti(refresh_token, "refresh")))
+    if state is None or state.user_id != user.id or state.revoked_reason != "rotated" or not state.replaced_by_jti:
+        return None
+    now = datetime.now(timezone.utc)
+    if state.revoked_at is None or now - _as_utc(state.revoked_at) >= ROTATION_REPLAY_GRACE:
+        return None
+    replacement = db.scalar(select(RefreshTokenState).where(RefreshTokenState.jti == state.replaced_by_jti))
+    if (
+        replacement is None
+        or replacement.user_id != user.id
+        or replacement.revoked_at is not None
+        or replacement.session_id is None
+        or not _session_row_active(db, replacement.session_id, user.id)
+    ):
+        return None
+    claims = {"sv": int(user.token_version or 0), "sid": replacement.session_id}
+    expires_at = int(_as_utc(replacement.expires_at).timestamp())
+    return (
+        create_access_token(user.id, claims),
+        create_refresh_token(user.id, {**claims, "jti": replacement.jti, "exp": expires_at}),
+    )
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
 def _handle_rotated_refresh_replay(db: Session, state: RefreshTokenState) -> None:
     """A refresh token that was already rotated is being used again: whoever holds
     it is not the legitimate client, so end the whole family it belongs to."""
     revoked_at = state.revoked_at
     if revoked_at is not None:
-        if revoked_at.tzinfo is None:
-            revoked_at = revoked_at.replace(tzinfo=timezone.utc)
-        if datetime.now(timezone.utc) - revoked_at < ROTATION_REPLAY_GRACE:
+        if datetime.now(timezone.utc) - _as_utc(revoked_at) < ROTATION_REPLAY_GRACE:
             return
     now = datetime.now(timezone.utc)
     session_ids: set[str] = set()
