@@ -337,6 +337,36 @@ body:not(.theme-dark) .inventory-layout .inventory-row.active {
 }
 
 
+/* With details open the list keeps the columns that fit, by its own width; the panel shows the rest.
+   Saved column widths and dragging pause until everything fits again. */
+@media (min-width: 981px) {
+  .inventory-layout--devices .details-open .inventory-surface { container: inventory-list / inline-size; }
+}
+@container inventory-list (max-width: 1399px) {
+  .inventory-table .inventory-table-header,
+  .inventory-table .inventory-row {
+    width: 100%;
+    grid-template-columns: 48px minmax(130px, 1.5fr) minmax(104px, 0.9fr) minmax(112px, 1fr) minmax(152px, 1.1fr) minmax(56px, 0.5fr) minmax(104px, 1fr) minmax(112px, 1fr);
+  }
+  .inventory-table :is(.inventory-table-header, .inventory-row) > :nth-child(5),
+  .inventory-table .inventory-col-resize-handle { display: none; }
+}
+@container inventory-list (max-width: 1179px) {
+  .inventory-table .inventory-table-header,
+  .inventory-table .inventory-row { grid-template-columns: 48px minmax(130px, 1.5fr) minmax(104px, 0.9fr) minmax(112px, 1fr) minmax(152px, 1.1fr) minmax(56px, 0.5fr) minmax(104px, 1fr); }
+  .inventory-table :is(.inventory-table-header, .inventory-row) > :nth-child(9) { display: none; }
+}
+@container inventory-list (max-width: 899px) {
+  .inventory-table .inventory-table-header,
+  .inventory-table .inventory-row { grid-template-columns: 48px minmax(130px, 1.5fr) minmax(104px, 0.8fr) minmax(112px, 1fr) minmax(152px, 1fr) minmax(104px, 0.9fr); }
+  .inventory-table :is(.inventory-table-header, .inventory-row) > :nth-child(7) { display: none; }
+}
+@container inventory-list (max-width: 719px) {
+  .inventory-table .inventory-table-header,
+  .inventory-table .inventory-row { gap: 8px; grid-template-columns: 48px minmax(118px, 1.4fr) minmax(100px, 0.9fr) minmax(108px, 1fr) minmax(152px, 1fr); }
+  .inventory-table :is(.inventory-table-header, .inventory-row) > :nth-child(8) { display: none; }
+}
+
 /* Cloud records carry provider/account metadata in eight columns. Preserve readable
    column widths inside the existing table scrollport at narrow workspace widths. */
 .inventory-cloud-layout .inventory-table-header,
