@@ -22,7 +22,7 @@ async function boot(page: Page, theme: "light" | "slate" | "zinc", width = 1440)
   await setupCoreMocks(page);
   await setupTopologyMocks(page, devices, []);
   await page.setViewportSize({ width, height: 900 });
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(page.locator(".topology-overlay-node")).toHaveCount(devices.length);
 }
 

@@ -23,7 +23,7 @@ async function openMap(page: Page, width: number) {
   await setupCoreMocks(page);
   await setupTopologyMocks(page, devices, pairs.map(([source_device_id, target_device_id, relationship_type], i) =>
     mockRelationship({ id: i + 1, source_device_id, target_device_id, relationship_type, link_speed_mbps: 2500 })));
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(page.locator(".topology-group-header")).toHaveCount(7);
   await page.locator(".topology-toolbar--ribbon").getByRole("button", { name: "Display" }).click();
   await page.getByRole("button", { name: "Auto-arrange" }).click();
@@ -68,7 +68,7 @@ for (const width of [1600, 1100]) {
 test("a name moves back inside its box when there is room for it", async ({ page }) => {
   await setupCoreMocks(page);
   await setupTopologyMocks(page, devices.slice(0, 2));
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   const header = page.locator(".topology-group-header");
   await expect(header).toHaveCount(1);
   await expect.poll(async () => {
@@ -82,7 +82,7 @@ test("long names do not shrink the map on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await setupCoreMocks(page);
   await setupTopologyMocks(page, devices);
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(page.locator(".topology-group-header")).toHaveCount(7);
   await page.getByRole("button", { name: "Display" }).click();
   await page.getByRole("button", { name: "Auto-arrange" }).click();

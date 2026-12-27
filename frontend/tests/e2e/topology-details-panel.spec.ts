@@ -13,7 +13,7 @@ async function boot(page: Page, width: number, theme: "light" | "dark" = "dark")
   await page.setViewportSize({ width, height: 1000 });
   await setupCoreMocks(page);
   await setupTopologyMocks(page, devices, []);
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(page.locator(".topology-overlay-node")).toHaveCount(devices.length);
 }
 

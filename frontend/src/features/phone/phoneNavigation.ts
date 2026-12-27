@@ -2,13 +2,25 @@ import { useEffect, useReducer } from "react";
 import type { AppRoute } from "../../routes";
 
 export type PhonePage =
-  | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "other" }
+  | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "map" | "fullmap" | "other" }
+  | { id: "group"; group: string }
   | { id: "device" | "activity"; deviceId: number };
+
+const GROUP = "#group-";
+export const phoneGroupUrl = (name: string) => `/topology${GROUP}${encodeURIComponent(name)}`;
+
+function decodeGroup(value: string): string {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
 
 export function readPhonePage(): PhonePage {
   const { pathname, hash } = window.location;
   if (pathname === "/overview") return { id: hash === "#charts" ? "charts" : "home" };
   if (pathname === "/monitoring" && (hash === "#endpoints" || hash === "#monitors")) return { id: "endpoints" };
+  if (pathname === "/topology") {
+    if (hash === "#full") return { id: "fullmap" };
+    return hash.startsWith(GROUP) ? { id: "group", group: decodeGroup(hash.slice(GROUP.length)) } : { id: "map" };
+  }
   if (pathname !== "/inventory") return { id: "other" };
   if (hash === "#cloud-assets") return { id: "cloud" };
   const device = /^#device-(\d+)(-activity)?$/.exec(hash);

@@ -10,9 +10,13 @@ import { userHasPermission } from "../utils/permissions";
 import { useIconPacks } from "../providers/IconPackProvider";
 import { whenIdle } from "../utils/idle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { usePhonePage } from "../features/phone/phoneNavigation";
+import { openPhonePage, usePhonePage } from "../features/phone/phoneNavigation";
 
 const pageLoaders = {
+  PhoneMap: () =>
+    import("../features/phone/PhoneMap").then((m) => ({ default: m.PhoneMap })),
+  PhoneGroupPage: () =>
+    import("../features/phone/PhoneMap").then((m) => ({ default: m.PhoneGroupPage })),
   PhoneHome: () =>
     import("../features/phone/PhoneHome").then((m) => ({ default: m.PhoneHome })),
   OverviewWorkspace: () =>
@@ -41,6 +45,8 @@ const pageLoaders = {
     import("../features/monitoring/MonitoringWorkspace").then((m) => ({ default: m.MonitoringWorkspace })),
 };
 const PhoneHome = lazy(pageLoaders.PhoneHome);
+const PhoneMap = lazy(pageLoaders.PhoneMap);
+const PhoneGroupPage = lazy(pageLoaders.PhoneGroupPage);
 const OverviewWorkspace = lazy(pageLoaders.OverviewWorkspace);
 const SecurityWorkspace = lazy(pageLoaders.SecurityWorkspace);
 const ToolsWorkspace = lazy(pageLoaders.ToolsWorkspace);
@@ -99,7 +105,9 @@ export function DashboardView({
 }) {
   const { theme } = useTheme();
   const phonePage = usePhonePage(currentRoute);
-  const phoneHome = useMediaQuery("(max-width: 760px)") && phonePage.id === "home";
+  const phoneLayout = useMediaQuery("(max-width: 760px)");
+  const phoneHome = phoneLayout && phonePage.id === "home";
+  const phoneMap = phoneLayout && (phonePage.id === "map" || phonePage.id === "group");
   const canWrite = userHasPermission(user, "topology_write");
   const canViewSecurity = userHasPermission(user, "security_view");
   const canWriteIpam = userHasPermission(user, "ipam_write");
@@ -146,7 +154,8 @@ export function DashboardView({
 
   function jumpToTopologyDevice(deviceId: number) {
     setJumpTarget({ deviceId, token: Date.now() });
-    onNavigate("/topology");
+    if (phoneLayout) openPhonePage("/topology#full");
+    else onNavigate("/topology");
   }
 
   return (
@@ -170,7 +179,10 @@ export function DashboardView({
           user={user}
         />
       )}
-      {currentRoute === "/topology" && (
+      {currentRoute === "/topology" && phoneMap && accessToken && (phonePage.id === "group"
+        ? <PhoneGroupPage key={phonePage.group} accessToken={accessToken} graph={graph} name={phonePage.group} />
+        : <PhoneMap accessToken={accessToken} graph={graph} />)}
+      {currentRoute === "/topology" && !phoneMap && (
         <TopologyWorkspace
           accessToken={accessToken}
           canViewSecurity={canViewSecurity}

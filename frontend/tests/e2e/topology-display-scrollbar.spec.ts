@@ -4,7 +4,7 @@ import { bootToolbar as boot } from "./helpers/toolbar";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 async function openDisplay(page: Page, width: number, height: number) {
-  await boot(page, width, "/topology", { height });
+  await boot(page, width, "/topology#full", { height });
   await page.locator(".topology-toolbar--ribbon").getByRole("button", { name: "Display" }).click();
   const body = page.locator(".toolbar-display-body");
   await expect(body).toBeVisible();

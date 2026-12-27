@@ -53,12 +53,12 @@ test("the Display panel scrolls instead of running off a short window", async ({
 });
 
 test("phones keep the plain Topology buttons", async ({ page }) => {
-  await boot(page, 390, "/topology");
+  await boot(page, 390, "/topology#full");
   for (const name of ["Fit", "Reset view", "Scan", "Add link", "Link mode"]) await expect(ribbon(page).getByRole("button", { name, exact: true })).toBeVisible();
 });
 
 test("the Groups and Display menus stay inside a phone screen", async ({ page }) => {
-  await boot(page, 390, "/topology");
+  await boot(page, 390, "/topology#full");
   for (const [name, selector] of [["Groups", ".toolbar-groups-panel"], ["Display", ".toolbar-display-panel"]]) {
     await ribbon(page).getByRole("button", { name }).click();
     await expectInsideScreen(page.locator(selector), 390);

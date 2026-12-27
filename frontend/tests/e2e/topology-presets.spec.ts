@@ -24,7 +24,7 @@ for (const [theme, width] of [["light", 1440], ["slate", 820], ["zinc", 390]] as
       monitor_status: "offline", expected_status: i % 2 ? "offline" : "online",
     }));
     await setupTopologyMocks(page, devices, []);
-    await page.goto("/topology");
+    await page.goto("/topology#full");
     const headers = page.locator(".topology-group-header__identity");
     await expect(headers).toHaveText("Original");
     const arrange = (key: string) => choose(page, key);
@@ -68,7 +68,7 @@ test("a named preset restores the saved boxes and coordinates without editing in
     layouts.set(layout.name, layout);
     return route.fulfill({ json: layout });
   });
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   const headers = page.locator(".topology-group-header__identity");
   await expect(headers).toHaveText("Routers");
   const arrange = (key: string) => choose(page, key);
@@ -99,7 +99,7 @@ async function openMap(page: Page, devices: ReturnType<typeof mockDevice>[], gro
   await setupCoreMocks(page);
   await setupTopologyMocks(page, devices);
   await page.route("**/api/v1/topology/groups*", route => route.fulfill({ json: groups }));
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(seen(page).first()).toBeVisible();
 }
 
@@ -193,7 +193,7 @@ test("Hierarchy brings back the map as it was, even after other layouts and a re
     if (route.request().method() !== "GET") autosave = { ...autosave, ...route.request().postDataJSON(), updated_at: new Date().toISOString() };
     return route.fulfill({ json: route.request().method() === "GET" ? [autosave] : autosave });
   });
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(seen(page)).toHaveCount(2);
   await expect.poll(async () => (await placed(page))["device-1"]).toEqual([0, 40]);
   const before = await placed(page);

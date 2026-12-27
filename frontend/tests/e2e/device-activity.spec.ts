@@ -32,7 +32,7 @@ async function open(page: Page, { where = "topology", theme = "dark", width = 16
   await page.route("**/api/v1/tools/snmp/profiles", (route) => route.fulfill({ json: [{ id: 1, name: "Core", version: "v2c", community: null, port: 161, timeout_seconds: 2, retries: 1 }] }));
   await page.route("**/api/v1/topology/devices/*/security-events?*", (route) => route.fulfill({ json: body }));
   if (where === "topology") {
-    await page.goto("/topology");
+    await page.goto("/topology#full");
     await page.locator(".topology-overlay-node").first().dispatchEvent("click");
   } else {
     await page.goto("/inventory#devices");

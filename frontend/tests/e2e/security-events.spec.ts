@@ -154,6 +154,16 @@ test("details go to the map only from their own button", async ({ page }) => {
   await expect(page).toHaveURL(/\/topology/);
 });
 
+test("on a phone, Show on map opens the full map", async ({ page }) => {
+  await open(page, { width: 390 });
+  await expand(page, 0).click();
+  await details(page).getByRole("button", { name: "Show Bitwarden on map" }).click();
+  await expect(page).toHaveURL(/\/topology#full$/);
+  await expect(page.locator(".details-panel")).toContainText("Bitwarden");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/security$/);
+});
+
 test("details filter by source and rule, and cells still filter on click", async ({ page }) => {
   const { queries } = await open(page);
   await expand(page, 1).click();

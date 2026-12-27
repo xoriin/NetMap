@@ -27,7 +27,7 @@ async function boot(page: Page, { prefs = {}, hidden = [] as string[], width = 1
   await page.setViewportSize({ width, height: 900 });
   await setupCoreMocks(page);
   await setupTopologyMocks(page, list, links);
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   await expect(page.locator(".topology-overlay-node").first()).toBeVisible();
 }
 
@@ -211,7 +211,7 @@ for (const [name, map] of [["README", readmeMap], ["busy", busyMap]] as const) {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await setupCoreMocks(page);
     await setupTopologyMocks(page, map.devices, map.relationships);
-    await page.goto("/topology");
+    await page.goto("/topology#full");
     await expect(page.locator(".topo-minimap")).toBeVisible();
     await arrange(page);
     await expect(page.locator(".topo-pathbar")).toBeVisible();

@@ -141,7 +141,7 @@ test("device popups open as a full-screen page on a phone", async ({ page }) => 
 
 test("the Topology toolbar stays compact on a phone so the map keeps the screen", async ({ page }) => {
   await boot(page);
-  await page.goto("/topology");
+  await page.goto("/topology#full");
   const toolbar = page.locator(".topology-toolbar--ribbon");
   await expect(toolbar).toBeVisible();
   for (const label of ["PNG", "SVG", "PDF", "Icons"]) await expect(toolbar.getByText(label, { exact: true })).toBeHidden();
