@@ -15,6 +15,10 @@ def _csp(conf: str) -> str:
     return re.search(r'add_header Content-Security-Policy "([^"]*)" always;', conf).group(1)
 
 
+def _sources(csp: str, directive: str) -> set[str]:
+    return set(csp.split(f"{directive} ", 1)[1].split(";", 1)[0].split())
+
+
 def test_default_app_page_headers():
     conf = render(Settings())
     assert 'add_header X-Frame-Options "DENY" always;' in conf
@@ -34,8 +38,8 @@ def test_app_csp_allows_the_status_page_heartbeat_hash():
 
 def test_app_csp_allows_the_locations_map():
     csp = _csp(render(Settings()))
-    assert "https://nominatim.openstreetmap.org" in csp.split("connect-src", 1)[1].split(";", 1)[0]
-    assert "https://www.openstreetmap.org" in csp.split("frame-src", 1)[1].split(";", 1)[0]
+    assert {"https://nominatim.openstreetmap.org"} <= _sources(csp, "connect-src")
+    assert {"https://www.openstreetmap.org"} <= _sources(csp, "frame-src")
 
 
 def test_custom_app_csp_is_used(monkeypatch):
