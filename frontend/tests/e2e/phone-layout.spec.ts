@@ -80,6 +80,20 @@ test("Monitoring shows devices as cards on a phone", async ({ page }) => {
   await expect(page.locator(".mon-table--fleet thead")).toBeHidden();
 });
 
+test("summary cards sit above the chart on phones and beside or below it on wider screens", async ({ page }) => {
+  await boot(page, 390);
+  const cards = page.locator(".nm-bento > .nm-bento-stats").first();
+  const chart = page.locator(".nm-bento > .nm-hero-visual").first();
+  for (const route of ["/overview?cards#charts", "/monitoring"]) {
+    await page.goto(route);
+    await expect(cards).toBeVisible();
+    const [top, below] = [(await cards.boundingBox())!, (await chart.boundingBox())!];
+    expect(below.y, route).toBeGreaterThanOrEqual(top.y + top.height);
+  }
+  await page.setViewportSize({ width: 820, height: 1000 });
+  await expect.poll(async () => (await chart.boundingBox())!.y < (await cards.boundingBox())!.y).toBe(true);
+});
+
 for (const [route, width] of [["/overview#charts", 320], ["/overview#charts", 375], ["/overview#charts", 430], ["/inventory#cloud-assets", 375], ["/monitoring", 375], ["/tools", 375]] as const) {
   test(`summary cards on ${route} fit a ${width}px phone in a grid with one-line labels`, async ({ page }) => {
     await boot(page, width);

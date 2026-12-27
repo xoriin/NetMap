@@ -2225,6 +2225,7 @@ body.theme-dark .nm-pick-filter input {
   .nm-pair { grid-template-columns: minmax(0, 1fr); }
   .nm-bento .nm-bento-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nm-bento .dash-stat-sub { display: none; }
+  .nm-bento > :has(> .nm-chart-body) ~ .nm-bento-stats { order: -1; }
 }
 .nm-chart-body { padding: var(--nm-space-4) 18px; align-content: start; }
 .nm-chart-body > .tool-note:not(.nm-chart-empty) { margin: 0 0 var(--nm-space-3); font-size: var(--nm-text-sm); }
