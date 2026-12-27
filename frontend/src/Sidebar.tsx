@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 
 const STICKY_MENU_PREFIX = "netmap.sidebar.menu.";
 const STICKY_MENU_KEYS = ["admin", "inventory", "ipam", "monitoring"] as const;
@@ -178,6 +178,11 @@ export function Sidebar({
     if (currentRoute === "/inventory") setActiveInventoryView(readInventoryViewFromLocation());
   }, [currentRoute]);
 
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [currentRoute, activeAdminTab, activeMonitoringView, activeInventoryView, activeIpamView, versionInfo]);
+
   return (
     <aside className={collapsed ? "sidebar sidebar--collapsed" : "sidebar"} aria-label="Primary navigation">
       <div className="sidebar-brand-row">
@@ -191,7 +196,7 @@ export function Sidebar({
           {!collapsed && <span>NetMap</span>}
         </SpaLink>
       </div>
-      <nav>
+      <nav ref={navRef}>
         {appRoutes
           .filter((route) => !route.requiresSecurityRole || canViewSecurity)
           .filter((route) => !route.requiresSuperAdmin || canAccessAdmin)
@@ -222,6 +227,7 @@ export function Sidebar({
                 <SpaLink
                   href={route.href}
                   className={`${route.href === currentRoute ? "sidebar-link active" : "sidebar-link"}${isContextParent ? " sidebar-link--parent" : ""}`}
+                  aria-current={route.href === currentRoute && !(isContextParent && isContextExpanded && !collapsed) ? "page" : undefined}
                   title={collapsed ? route.label : undefined}
                   onNavigate={() => {
                     // The parent navigates and opens its menu — it never collapses it.
