@@ -14,7 +14,7 @@ import {
   readStoredTokens, storeTokens, readRouteFromLocation, navigateToRoute, isMethodNotAllowedError,
   routeBodyClass, routeDocumentTitle,
 } from "./routes";
-import { TopbarNoteCtx } from "./context";
+import { TopbarNoteCtx, TopbarTitleCtx } from "./context";
 import { LoadingView } from "./views/LoadingView";
 import { SetupView } from "./features/auth/SetupView";
 import { LoginView } from "./features/auth/LoginView";
@@ -65,6 +65,7 @@ function WorkspaceApp() {
   const idleTimeoutMs = (appSettings?.idle_timeout_minutes ?? 0) * 60 * 1000;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readBool(storageKeys.sidebarCollapsed));
   const isPhone = useMediaQuery("(max-width: 760px)");
+  const [topbarTitle, setTopbarTitle] = useState("");
   const phonePage = usePhonePage(currentRoute);
   const { theme, toggleTheme } = useTheme();
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
@@ -524,10 +525,11 @@ function WorkspaceApp() {
       />
       <section className="app-main">
         {isPhone
-          ? <PhoneTopbar currentRoute={currentRoute} devices={graph.devices} note={topbarNote} user={user} />
+          ? <PhoneTopbar currentRoute={currentRoute} devices={graph.devices} note={topbarNote} title={topbarTitle} user={user} />
           : <AppTopbar currentRoute={currentRoute} user={user} note={topbarNote} />}
         {isPhone && <MobileSectionTabs currentRoute={currentRoute} user={user} />}
         <TopbarNoteCtx.Provider value={setTopbarNote}>
+        <TopbarTitleCtx.Provider value={setTopbarTitle}>
         <section className="workspace">
           {error && <div className="error-banner">{error}</div>}
           {user.role === "SuperAdmin" && accessToken && <RuntimeSecurityAlert accessToken={accessToken} />}
@@ -572,6 +574,7 @@ function WorkspaceApp() {
             <WhatsNewModal versionInfo={versionInfo} onClose={closeWhatsNew} />
           )}
         </section>
+        </TopbarTitleCtx.Provider>
         </TopbarNoteCtx.Provider>
       </section>
       {isPhone && (

@@ -6,7 +6,7 @@
 }
 
 @media (max-width: 760px) {
-  body:is(.route-inventory, .route-topology) .workspace:has(> .phone-page) {
+  body:is(.route-inventory, .route-topology, .route-ipam) .workspace:has(> .phone-page) {
     padding: 12px 12px 16px;
   }
 }
@@ -413,4 +413,27 @@ button.phone-row {
     height: auto;
     overflow: visible;
   }
+}
+
+.phone-row .ipam-util-bar {
+  margin-top: 6px;
+}
+
+.phone-failed {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.phone-failed p {
+  margin: 0;
+}
+
+.phone-page .phone-failed .nm-btn {
+  min-height: 44px;
+}
+
+.phone-row-value > span {
+  display: block;
+  text-align: right;
 }

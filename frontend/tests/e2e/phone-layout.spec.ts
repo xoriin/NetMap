@@ -19,7 +19,7 @@ test("phone navigation uses bottom tabs with a More page for everything else", a
   await expect(page.locator(".sidebar")).toBeHidden();
   const tabs = page.getByRole("navigation", { name: "Primary navigation" });
   await expect(tabs).toBeVisible();
-  for (const label of ["Home", "Devices", "Map", "IPAM", "More"]) await expect(tabs.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ["Home", "Devices", "Map", "Networks", "More"]) await expect(tabs.getByText(label, { exact: true })).toBeVisible();
   const bar = await tabs.boundingBox();
   expect(Math.round(bar!.y + bar!.height)).toBe(812);
   await tabs.getByRole("link", { name: "Devices" }).click();

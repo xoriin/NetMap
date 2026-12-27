@@ -9,7 +9,7 @@ test("More is a page of grouped rows and nothing is missing", async ({ page }) =
   await expect(bar(page).locator("[aria-current]")).toHaveCount(1);
   const names = (index: number) => page.locator(".phone-page .phone-card").nth(index).locator(".phone-row strong");
   await expect(names(0)).toHaveText(["Profile"]);
-  await expect(names(1)).toHaveText(["Security", "Monitoring", "Status pages", "Locations", "Tools", "Exports", "Admin", "VLANs"]);
+  await expect(names(1)).toHaveText(["Security", "Monitoring", "Status pages", "Locations", "Tools", "Exports", "Admin"]);
   await expect(names(2)).toHaveText(["Light mode", "Docs", "Sign out"]);
   await expect(page.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "https://docs.netmap.dev");
 });

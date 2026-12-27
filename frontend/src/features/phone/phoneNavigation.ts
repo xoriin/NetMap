@@ -2,8 +2,9 @@ import { useEffect, useReducer } from "react";
 import type { AppRoute } from "../../routes";
 
 export type PhonePage =
-  | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "map" | "fullmap" | "more" | "other" }
+  | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "map" | "fullmap" | "networks" | "addresses" | "external" | "vlans" | "more" | "other" }
   | { id: "group"; group: string }
+  | { id: "network"; key: string }
   | { id: "device" | "activity"; deviceId: number };
 
 const GROUP = "#group-";
@@ -14,12 +15,18 @@ function decodeGroup(value: string): string {
 }
 
 export function readPhonePage(): PhonePage {
-  const { pathname, hash } = window.location;
+  const { pathname, hash, search } = window.location;
   if (pathname === "/overview") return { id: hash === "#charts" ? "charts" : hash === "#more" ? "more" : "home" };
   if (pathname === "/monitoring" && (hash === "#endpoints" || hash === "#monitors")) return { id: "endpoints" };
   if (pathname === "/topology") {
     if (hash === "#full") return { id: "fullmap" };
     return hash.startsWith(GROUP) ? { id: "group", group: decodeGroup(hash.slice(GROUP.length)) } : { id: "map" };
+  }
+  if (pathname === "/vlans") return { id: "vlans" };
+  if (pathname === "/ipam") {
+    if (hash === "#external" || hash === "#external-ips") return { id: "external" };
+    if (hash === "#internal" || /[?&](subnet|vlan)=/.test(search)) return { id: "addresses" };
+    return hash.startsWith("#network-") ? { id: "network", key: hash.slice(9) } : { id: "networks" };
   }
   if (pathname !== "/inventory") return { id: "other" };
   if (hash === "#cloud-assets") return { id: "cloud" };

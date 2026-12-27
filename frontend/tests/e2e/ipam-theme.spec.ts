@@ -36,7 +36,7 @@ const addresses = Array.from({ length: 256 }, (_, index) => {
   return { ip, kind: "free", label: null, display_name: null, mac_address: null, vendor: null, dhcp_range: index >= 100 && index <= 150 };
 });
 
-async function setupIpam(page: Page, theme: "light" | "dark" = "dark", beforeGoto?: () => Promise<void>) {
+async function setupIpam(page: Page, theme: "light" | "dark" = "dark", beforeGoto?: () => Promise<void>, path = "/ipam") {
   await setupCoreMocks(page);
   await setupTopologyMocks(page);
   await page.route("**/api/v1/ipam/summary", (route) => route.fulfill({
@@ -60,7 +60,7 @@ async function setupIpam(page: Page, theme: "light" | "dark" = "dark", beforeGot
     window.localStorage.setItem("netmap.theme", selectedTheme);
   }, theme);
   await beforeGoto?.();
-  await page.goto("/ipam");
+  await page.goto(path);
   await page.locator(".ipam-subnets-panel").waitFor({ state: "visible", timeout: 8000 });
 }
 
@@ -379,7 +379,7 @@ test("the /24 tile map shows all addresses with a usage bar and a selected-addre
 
 test("the tile map stacks the address panel under the map on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await setupIpam(page);
+  await setupIpam(page, "dark", undefined, "/ipam#internal");
   await page.locator(".ipam-subnet-row").click();
   const dialog = page.getByRole("dialog", { name: "Core network" });
   const map = dialog.locator(".ipam-map");

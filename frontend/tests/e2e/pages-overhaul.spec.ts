@@ -167,7 +167,7 @@ for (const theme of ["light", "slate", "zinc"]) {
     const cases = [
       ["/overview#charts", "overview.device-types"], ["/inventory", "inventory.device-types"],
       ["/monitoring", "monitoring.device-vlans"], ["/locations", "locations.devices"],
-      ["/vlans", "vlans.devices"], ["/ipam", "ipam.address-space"],
+      ["/vlans", "vlans.devices"], ["/ipam#internal", "ipam.address-space"],
     ];
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 1100 });

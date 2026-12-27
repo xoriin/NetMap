@@ -1,11 +1,12 @@
 import { useContext, useLayoutEffect, useState } from "react";
 import { Cable } from "lucide-react";
 import type { TopologyGraph } from "../../api/client";
-import { TopbarNoteCtx } from "../../context";
+import { TopbarTitleCtx } from "../../context";
 import { SpaLink } from "../../components/SpaLink";
 import { deviceHealth } from "../../utils/deviceHealth";
 import { deviceLabel, formatLinkSpeed } from "../../utils/format";
-import { PhoneDeviceRow, PhoneRow } from "./PhoneRow";
+import { PhoneDeviceList } from "./PhoneDeviceList";
+import { PhoneRow } from "./PhoneRow";
 import { comparePhoneDevices } from "./phoneDevices";
 import { linksOut, phoneGroups } from "./phoneGroups";
 import { openPhonePage, phoneGroupUrl } from "./phoneNavigation";
@@ -13,7 +14,6 @@ import { usePhoneFleet } from "./usePhoneFleet";
 import "./phone.css";
 
 const LINKS_SHOWN = 5;
-const DEVICES_SHOWN = 50;
 
 /** Groups as boxes: the one with links to the most other groups sits on top, joined to its neighbours. */
 export function PhoneMap({ accessToken, graph }: { accessToken: string; graph: TopologyGraph }) {
@@ -45,31 +45,23 @@ export function PhoneMap({ accessToken, graph }: { accessToken: string; graph: T
 
 export function PhoneGroupPage({ accessToken, graph, name }: { accessToken: string; graph: TopologyGraph; name: string }) {
   const { summaries, groups } = usePhoneFleet(accessToken);
-  const [shown, setShown] = useState(DEVICES_SHOWN);
   const [allLinks, setAllLinks] = useState(false);
   const all = phoneGroups(graph.devices, groups);
   const group = all.find((item) => item.name === name);
-  const setTopbarNote = useContext(TopbarNoteCtx);
+  const setTitle = useContext(TopbarTitleCtx);
   const label = group?.label ?? "";
   useLayoutEffect(() => {
-    setTopbarNote(label);
-    return () => setTopbarNote("");
-  }, [label, setTopbarNote]);
+    setTitle(label);
+    return () => setTitle("");
+  }, [label, setTitle]);
   if (!group) return <div className="phone-page">{graph.devices.length > 0 && <p className="phone-empty">This group is no longer here.</p>}</div>;
 
-  const members = [...group.devices].sort(comparePhoneDevices(deviceHealth));
   const links = linksOut(name, graph.devices, graph.relationships)
     .sort((a, b) => comparePhoneDevices(deviceHealth)(a.from, b.from) || deviceLabel(a.to).localeCompare(deviceLabel(b.to), undefined, { numeric: true, sensitivity: "base" }));
   const labels = new Map(all.map((item) => [item.name, item.label]));
   return (
     <div className="phone-page">
-      <section className="phone-card" aria-label="Devices">
-        <h2>Devices</h2>
-        {members.slice(0, shown).map((device) => (
-          <PhoneDeviceRow key={device.id} device={device} group={null} health={deviceHealth(device)} summary={summaries.get(device.id)} />
-        ))}
-      </section>
-      {members.length > shown && <button type="button" className="nm-btn nm-btn--secondary phone-more" onClick={() => setShown((current) => current + DEVICES_SHOWN)}>Show more</button>}
+      <PhoneDeviceList devices={group.devices} summaries={summaries} />
       {links.length > 0 && (
         <section className="phone-card" aria-label="Links to other groups">
           <h2>Links to other groups</h2>

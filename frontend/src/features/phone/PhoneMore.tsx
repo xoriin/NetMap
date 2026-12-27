@@ -7,7 +7,7 @@ import { availableMonitoringViews } from "../monitoring/monitoringNavigation";
 import { PhoneRow } from "./PhoneRow";
 import "./phone.css";
 
-const ELSEWHERE: AppRoute[] = ["/overview", "/inventory", "/topology", "/ipam", "/profile"];
+const ELSEWHERE: AppRoute[] = ["/overview", "/inventory", "/topology", "/ipam", "/vlans", "/profile"];
 const ORDER: AppRoute[] = ["/security", "/monitoring", "/locations", "/tools", "/exports", "/admin"];
 const place = (route: RouteDefinition) => (ORDER.indexOf(route.href) + 1) || ORDER.length + 1;
 const row = (title: string, Icon: RouteDefinition["icon"], href: string) => (

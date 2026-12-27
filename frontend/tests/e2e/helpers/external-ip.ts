@@ -287,7 +287,7 @@ export async function setupExternalIps(page: Page, options: ExternalOptions = {}
 
   await options.beforeGoto?.(page);
   await page.goto("/ipam");
-  await page.locator(".ipam-workspace").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator(".ipam-workspace, .phone-page").first().waitFor({ state: "visible", timeout: 10000 });
   await openExternalIps(page);
   return state;
 }
@@ -299,10 +299,10 @@ export async function setupExternalIps(page: Page, options: ExternalOptions = {}
  * fallback, so the workspace boots on Internal networks.
  */
 export async function openExternalIps(page: Page) {
-  const tab = page.locator(".mobile-tabbar").getByRole("link", { name: "IPAM", exact: true });
+  const tab = page.locator(".mobile-tabbar").getByRole("link", { name: "Networks", exact: true });
   if (await tab.isVisible().catch(() => false)) {
     await tab.click();
-    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "External IPs" }).click();
+    await page.locator(".phone-page").getByRole("link", { name: "External IPs" }).click();
     await page.locator(".external-ip-panel").waitFor({ state: "visible", timeout: 10000 });
     return;
   }

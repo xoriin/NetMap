@@ -8,7 +8,7 @@ import { goPhoneBack, openPhonePage, usePhonePage, type PhonePage } from "./phon
 
 const TITLES: Partial<Record<PhonePage["id"], string>> = {
   home: "Home", charts: "Charts", devices: "Devices", device: "Device", activity: "Firewall activity", endpoints: "Devices", cloud: "Devices", map: "Map", fullmap: "Full map",
-  more: "More",
+  networks: "Networks", network: "Network", addresses: "Addresses", external: "External IPs", more: "More",
 };
 
 function parentOf(page: PhonePage, route: AppRoute): string | null {
@@ -17,19 +17,20 @@ function parentOf(page: PhonePage, route: AppRoute): string | null {
     case "activity": return `/inventory#device-${page.deviceId}`;
     case "charts": return "/overview";
     case "group": case "fullmap": return "/topology";
+    case "network": case "addresses": case "external": case "vlans": return "/ipam";
     case "other": return route === "/overview" ? null : "/overview#more";
     default: return null;
   }
 }
 
 /** The normal page header with the phone's Back button and page action laid over it. */
-export function PhoneTopbar({ currentRoute, devices, note, user }: { currentRoute: AppRoute; devices: Device[]; note: ReactNode; user: User }) {
+export function PhoneTopbar({ currentRoute, devices, note, title: pageTitle, user }: { currentRoute: AppRoute; devices: Device[]; note: ReactNode; title: string; user: User }) {
   const page = usePhonePage(currentRoute);
   const device = page.id === "device" ? devices.find((item) => item.id === page.deviceId) : undefined;
   const parent = parentOf(page, currentRoute);
-  const title = device ? deviceLabel(device) : page.id === "group" ? (typeof note === "string" && note) || page.group : TITLES[page.id];
+  const title = device ? deviceLabel(device) : page.id === "group" ? pageTitle || page.group : page.id === "network" && pageTitle ? pageTitle : TITLES[page.id];
   // Pages reached from More keep their own header controls.
-  const ownHeader = page.id === "other";
+  const ownHeader = page.id === "other" || page.id === "vlans";
   return (
     <div className={`phone-topbar${parent ? " phone-topbar--sub" : ""}${ownHeader ? "" : " phone-topbar--action"}`}>
       {parent && (
@@ -48,7 +49,7 @@ export function PhoneTopbar({ currentRoute, devices, note, user }: { currentRout
           <Maximize size={20} aria-hidden="true" />
         </button>
       )}
-      {(page.id === "devices" || page.id === "device") && note}
+      {["devices", "device", "networks", "network"].includes(page.id) && note}
     </div>
   );
 }

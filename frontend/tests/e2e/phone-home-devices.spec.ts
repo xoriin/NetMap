@@ -114,9 +114,9 @@ test("the charts are one tap from Home and Back returns", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Status" })).toBeVisible();
 });
 
-test("the bottom bar has Home, Devices, Map, IPAM and More", async ({ page }) => {
+test("the bottom bar has Home, Devices, Map, Networks and More", async ({ page }) => {
   await boot(page);
-  await expect(bar(page).locator(".mobile-tab > span")).toHaveText(["Home", "Devices", "Map", "IPAM", "More"]);
+  await expect(bar(page).locator(".mobile-tab > span")).toHaveText(["Home", "Devices", "Map", "Networks", "More"]);
   await bar(page).getByRole("link", { name: "Devices" }).click();
   await expect(title(page)).toHaveText("Devices");
   await expect(bar(page).getByRole("link", { name: "Devices" })).toHaveAttribute("aria-current", "page");

@@ -17,6 +17,8 @@ const pageLoaders = {
     import("../features/phone/PhoneMap").then((m) => ({ default: m.PhoneMap })),
   PhoneGroupPage: () =>
     import("../features/phone/PhoneMap").then((m) => ({ default: m.PhoneGroupPage })),
+  PhoneNetworks: () =>
+    import("../features/phone/PhoneNetworks").then((m) => ({ default: m.PhoneNetworks })),
   PhoneHome: () =>
     import("../features/phone/PhoneHome").then((m) => ({ default: m.PhoneHome })),
   OverviewWorkspace: () =>
@@ -45,6 +47,7 @@ const pageLoaders = {
     import("../features/monitoring/MonitoringWorkspace").then((m) => ({ default: m.MonitoringWorkspace })),
 };
 const PhoneHome = lazy(pageLoaders.PhoneHome);
+const PhoneNetworks = lazy(pageLoaders.PhoneNetworks);
 const PhoneMap = lazy(pageLoaders.PhoneMap);
 const PhoneGroupPage = lazy(pageLoaders.PhoneGroupPage);
 const OverviewWorkspace = lazy(pageLoaders.OverviewWorkspace);
@@ -108,6 +111,7 @@ export function DashboardView({
   const phoneLayout = useMediaQuery("(max-width: 760px)");
   const phoneHome = phoneLayout && phonePage.id === "home";
   const phoneMap = phoneLayout && (phonePage.id === "map" || phonePage.id === "group");
+  const phoneNetworks = phoneLayout && (phonePage.id === "networks" || phonePage.id === "network");
   const canWrite = userHasPermission(user, "topology_write");
   const canViewSecurity = userHasPermission(user, "security_view");
   const canWriteIpam = userHasPermission(user, "ipam_write");
@@ -225,7 +229,10 @@ export function DashboardView({
       {currentRoute === "/monitoring" && accessToken && (
         <MonitoringWorkspace accessToken={accessToken} canWrite={canWrite} canManageAlerts={canManageAlerts} canManageMonitoring={canManageMonitoring} canManageStatusPages={canManageStatusPages} favouriteIds={favouriteIds} inventoryDevices={graph.devices} livePingEnabled={livePingEnabled} monitorIntervalSeconds={monitorIntervalSeconds} onToggleFavourite={onToggleFavourite} />
       )}
-      {currentRoute === "/ipam" && accessToken && (
+      {currentRoute === "/ipam" && accessToken && phoneNetworks && (
+        <PhoneNetworks accessToken={accessToken} canWrite={canWriteIpam} devices={graph.devices} networkKey={phonePage.id === "network" ? phonePage.key : null} />
+      )}
+      {currentRoute === "/ipam" && accessToken && !phoneNetworks && (
         <IpamWorkspace accessToken={accessToken} canWrite={canWriteIpam} canCreateDevice={canWrite} canClaimReservation={canClaimIpReservations} onDeviceChange={onDeviceChange} />
       )}
       {currentRoute === "/tools" && accessToken && (

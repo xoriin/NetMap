@@ -100,7 +100,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
     if (!cidr && !vlan) return;
     const match = subnets.find((subnet) => cidr && subnet.cidr === cidr) ?? subnets.find((subnet) => vlan && subnet.vlan_id === vlan);
     if (match) { setSelectedSubnet(match); setAddrFilter("all"); }
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash || "#internal"}`);
   }, [subnets]);
 
   const [showSubnetForm, setShowSubnetForm] = useState(false);

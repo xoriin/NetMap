@@ -6,10 +6,9 @@ import { SpaLink } from "./components/SpaLink";
 import { ADMIN_TAB_CHANGE_EVENT, availableAdminTabs, navigateToAdminTab, readAdminTabFromLocation } from "./features/admin/adminNavigation";
 import { MONITORING_VIEW_CHANGE_EVENT, availableMonitoringViews, navigateToMonitoringView, readMonitoringViewFromLocation } from "./features/monitoring/monitoringNavigation";
 import { openPhonePage, usePhonePage } from "./features/phone/phoneNavigation";
-import { IPAM_VIEW_CHANGE_EVENT, ipamViews, navigateToIpamView, readIpamViewFromLocation } from "./features/ipam/ipamNavigation";
 
 const TAB_ROUTES: AppRoute[] = ["/overview", "/inventory", "/topology", "/ipam"];
-const TAB_LABELS: Partial<Record<AppRoute, string>> = { "/overview": "Home", "/inventory": "Devices", "/topology": "Map" };
+const TAB_LABELS: Partial<Record<AppRoute, string>> = { "/overview": "Home", "/inventory": "Devices", "/topology": "Map", "/ipam": "Networks" };
 
 export function MobileTabBar({ routes, currentRoute, openObservationCount, onNavigate }: {
   routes: RouteDefinition[];
@@ -19,7 +18,7 @@ export function MobileTabBar({ routes, currentRoute, openObservationCount, onNav
 }) {
   const tabs = TAB_ROUTES.map((href) => routes.find((route) => route.href === href)).filter((route): route is RouteDefinition => Boolean(route));
   const phonePage = usePhonePage(currentRoute);
-  const shownRoute = phonePage.id === "endpoints" ? "/inventory" : phonePage.id === "more" ? null : currentRoute;
+  const shownRoute = phonePage.id === "endpoints" ? "/inventory" : phonePage.id === "vlans" ? "/ipam" : phonePage.id === "more" ? null : currentRoute;
   const onTab = tabs.some((route) => route.href === shownRoute);
   return (
     <nav className="mobile-tabbar" aria-label="Primary navigation">
@@ -46,7 +45,6 @@ type Section = { id: string; label: string };
 
 function sectionsFor(route: AppRoute, user: User): { sections: readonly Section[]; read: () => string; go: (id: string) => void; event: string } | null {
   if (route === "/monitoring") return { sections: availableMonitoringViews(user).filter((view) => view.id !== "endpoints"), read: readMonitoringViewFromLocation, go: (id) => navigateToMonitoringView(id as never), event: MONITORING_VIEW_CHANGE_EVENT };
-  if (route === "/ipam") return { sections: ipamViews, read: readIpamViewFromLocation, go: (id) => navigateToIpamView(id as never), event: IPAM_VIEW_CHANGE_EVENT };
   if (route === "/admin") return { sections: availableAdminTabs(user), read: readAdminTabFromLocation, go: (id) => navigateToAdminTab(id as never), event: ADMIN_TAB_CHANGE_EVENT };
   return null;
 }
