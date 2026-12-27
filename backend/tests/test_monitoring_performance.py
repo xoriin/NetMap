@@ -622,3 +622,43 @@ def test_monitoring_vlan_inheritance_by_group_id_and_legacy_name():
         db.commit()
         rows = {row.display_name: row.vlan_id for row in _build_device_summaries(db, devices)}
         assert rows == {"By id": "120", "By name": "120", "Own VLAN": "42", "Id wins": "120", "Blank VLAN": "120", "No group": None}
+
+
+def _down_since(history: list[tuple[int, str]], **device):
+    """`history` is (minutes ago, status), oldest first."""
+    db = _session()
+    now = datetime.now(timezone.utc)
+    device = Device(**{"display_name": "AP", "ip_address": "10.0.0.9", "status": "online", "monitor_status": history[-1][1], **device})
+    db.add(device)
+    db.flush()
+    expected = device.expected_status or "online"
+    db.add_all(DeviceMonitorHistory(
+        device_id=device.id, checked_at=now - timedelta(minutes=minutes), status=status,
+        expected_status=expected, is_healthy=observed_is_healthy(status, expected),
+    ) for minutes, status in history)
+    db.commit()
+    since = _build_device_summaries(db, [device])[0].down_since
+    return None if since is None else round((now - since).total_seconds() / 60)
+
+
+def test_down_since_is_the_first_failed_check_of_the_current_outage():
+    assert _down_since([(300, "offline"), (240, "online"), (75, "offline"), (70, "offline"), (5, "offline")]) == 75
+
+
+def test_down_since_reaches_past_the_recent_checks():
+    history = [(4000, "online"), *((minutes, "offline") for minutes in range(3900, 0, -30))]
+    assert _down_since(history) == 3900
+
+
+def test_down_since_without_a_good_check_uses_the_oldest_one_kept():
+    assert _down_since([(90, "offline"), (30, "offline")]) == 90
+
+
+def test_down_since_is_empty_unless_the_device_is_down():
+    assert _down_since([(90, "offline"), (30, "online")]) is None
+    assert _down_since([(90, "offline"), (30, "offline")], expected_status="offline") is None
+    assert _down_since([(90, "online"), (30, "offline")], monitoring_paused=True) is None
+
+
+def test_down_since_follows_the_expected_state():
+    assert _down_since([(90, "offline"), (40, "online"), (10, "online")], expected_status="offline") == 40

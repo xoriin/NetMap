@@ -7,8 +7,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import Row, case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Row, and_, case, func, literal, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from app.api.deps import get_current_user, require_monitoring_write, require_topology_write
 from app.db.session import get_db
@@ -171,6 +171,36 @@ def fleet_summary(
     return result
 
 
+def _down_since(db: Session, device_ids: list[int]) -> dict[int, datetime]:
+    """When each of these unhealthy devices last stopped being healthy, as far back as history is kept."""
+    if not device_ids:
+        return {}
+    last_healthy = (
+        select(DeviceMonitorHistory.checked_at)
+        .where(
+            DeviceMonitorHistory.device_id == Device.id,
+            or_(
+                DeviceMonitorHistory.is_healthy == True,  # noqa: E712
+                and_(DeviceMonitorHistory.is_healthy.is_(None), DeviceMonitorHistory.status == DeviceMonitorHistory.expected_status),
+            ),
+        )
+        .order_by(DeviceMonitorHistory.checked_at.desc())
+        .limit(1)
+        .correlate(Device)
+        .scalar_subquery()
+    )
+    failed = aliased(DeviceMonitorHistory)
+    beginning = literal(datetime(1970, 1, 1, tzinfo=timezone.utc), DeviceMonitorHistory.checked_at.type)
+    started = (
+        select(func.min(failed.checked_at))
+        .where(failed.device_id == Device.id, failed.checked_at > func.coalesce(last_healthy, beginning))
+        .correlate(Device)
+        .scalar_subquery()
+    )
+    rows = db.execute(select(Device.id, started).where(Device.id.in_(device_ids))).all()
+    return {device_id: _as_utc(since) for device_id, since in rows if since is not None}
+
+
 def _build_device_summaries(
     db: Session,
     devices: list[Device],
@@ -274,6 +304,11 @@ def _build_device_summaries(
 
     one_hour_ago = now - timedelta(hours=1)
     snoozes = alert_snooze.active(db, "device", [device.id for device in devices])
+    down_since = _down_since(db, [
+        device.id for device in devices
+        if not device.monitoring_paused and (device.lifecycle or "active") == "active"
+        and observed_health(device.monitor_status, device.expected_status) == "unhealthy"
+    ])
     results: list[DeviceMonitorSummary] = []
     for device in devices:
         history_recent = history_by_device.get(device.id, [])
@@ -318,6 +353,7 @@ def _build_device_summaries(
                 or group_vlan_by_name.get((device.topology_group or "").strip().lower(), "")
                 or None,
                 last_checked=_as_utc(last_record.checked_at) if last_record else None,
+                down_since=down_since.get(device.id),
                 uptime_24h=online_24h / total_24h if total_24h > 0 else None,
                 uptime_7d=online_7d / history_7d_count if history_7d_count > 0 else None,
                 compliance_24h=healthy_24h / total_24h if total_24h > 0 else None,

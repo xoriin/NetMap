@@ -54,6 +54,7 @@ class DeviceMonitorSummary(BaseModel):
     site_name: str | None
     vlan_id: str | None
     last_checked: UtcDatetime | None
+    down_since: UtcDatetime | None = None  # first failed check of the current outage
     uptime_24h: float | None  # 0.0–1.0
     uptime_7d: float | None
     compliance_24h: float | None = None
