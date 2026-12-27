@@ -1,31 +1,22 @@
-import { useEffect, useMemo } from "react";
 import { ChartPie, Globe2 } from "lucide-react";
-import { api, type Device, type TopologyGraph } from "../../api/client";
-import { useApiQuery } from "../../hooks/useApiQuery";
+import type { Device, TopologyGraph } from "../../api/client";
 import { useEndpointMonitors } from "../../hooks/useEndpointMonitors";
 import { clockTime } from "../../utils/alertSnooze";
 import { deviceHealth } from "../../utils/deviceHealth";
-import { groupChipFor, resolveEntityColor } from "../../utils/entityColor";
-import { compareGroupLabels } from "../../utils/sort";
+import { groupChipFor } from "../../utils/entityColor";
 import { PhoneDeviceRow, PhoneRow } from "./PhoneRow";
 import { comparePhoneDevices } from "./phoneDevices";
+import { phoneGroups } from "./phoneGroups";
+import { usePhoneFleet } from "./usePhoneFleet";
 import "./phone.css";
 
 const SHOWN = 5;
 const count = (total: number, word: string) => `${total} ${word}${total === 1 ? "" : "s"}`;
 
 export function PhoneHome({ accessToken, graph }: { accessToken: string; graph: TopologyGraph }) {
-  const fleet = useApiQuery(() => api.listMonitoringDevices(accessToken), [accessToken], { rememberAs: "phone.devices" });
-  const groups = useApiQuery(() => api.topologyGroups(accessToken), [accessToken], { rememberAs: "topology.groups" }).data ?? [];
+  const { summaries, groups } = usePhoneFleet(accessToken);
   const monitors = useEndpointMonitors(accessToken).data ?? [];
-  const { reload } = fleet;
-  useEffect(() => {
-    const id = window.setInterval(() => void reload({ silent: true }), 30_000);
-    return () => window.clearInterval(id);
-  }, [reload]);
-
-  const summaries = useMemo(() => new Map((fleet.data ?? []).map((row) => [row.device_id, row])), [fleet.data]);
-  const checkedAt = (fleet.data ?? []).reduce<string | null>((last, row) => row.last_checked && (!last || row.last_checked > last) ? row.last_checked : last, null);
+  const checkedAt = [...summaries.values()].reduce<string | null>((last, row) => row.last_checked && (!last || row.last_checked > last) ? row.last_checked : last, null);
   const labelFor = (device: Device) => groupChipFor(device, groups)?.label;
 
   const watched = graph.devices.filter((device) => !["paused", "disabled"].includes(deviceHealth(device)));
@@ -35,19 +26,7 @@ export function PhoneHome({ accessToken, graph }: { accessToken: string; graph: 
   const endpoints = monitors.filter((monitor) => monitor.enabled);
   const downEndpoints = endpoints.filter((monitor) => monitor.last_status === "offline");
 
-  const networks = [...new Set(graph.devices.map((device) => device.topology_group))]
-    .filter((name): name is string => Boolean(name))
-    .map((name) => {
-      const members = graph.devices.filter((device) => device.topology_group === name);
-      const chip = groupChipFor(members[0], groups);
-      const membersDown = members.filter((device) => deviceHealth(device) === "offline").length;
-      const membersUp = members.filter((device) => deviceHealth(device) === "online").length;
-      return {
-        name, label: chip?.label ?? name, color: resolveEntityColor(chip?.color, chip?.key ?? name), down: membersDown,
-        value: membersDown ? `${membersDown} down of ${members.length}` : membersUp === members.length ? `${membersUp} up` : `${membersUp} of ${members.length} up`,
-      };
-    })
-    .sort((a, b) => Number(b.down > 0) - Number(a.down > 0) || compareGroupLabels(a.label, b.label));
+  const networks = phoneGroups(graph.devices, groups).sort((a, b) => Number(b.down > 0) - Number(a.down > 0));
 
   const troubles = [down.length && count(down.length, "device"), downEndpoints.length && count(downEndpoints.length, "endpoint")].filter(Boolean);
   const heading = troubles.length ? `${troubles.join(" and ")} down`
