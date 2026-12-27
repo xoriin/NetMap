@@ -651,6 +651,9 @@ def _send_signal(message: str, s: dict[str, str]) -> str:
         return "ok" if resp.status in (200, 201) else f"HTTP {resp.status}"
 
 
+IMPLICIT_TLS_PORT = 465
+
+
 def _send_smtp(
     message: str,
     s: dict[str, str],
@@ -676,19 +679,17 @@ def _send_smtp(
         to_addr=to_addr,
         content=content,
     )
-    if tls:
-        ctx = ssl.create_default_context()
-        with smtplib.SMTP(host, port, timeout=15) as smtp:
-            smtp.ehlo()
-            smtp.starttls(context=ctx)
-            if user and password:
-                smtp.login(user, password)
-            smtp.send_message(msg)
+    if port == IMPLICIT_TLS_PORT:
+        connection = smtplib.SMTP_SSL(host, port, timeout=15, context=ssl.create_default_context())
     else:
-        with smtplib.SMTP(host, port, timeout=15) as smtp:
-            if user and password:
-                smtp.login(user, password)
-            smtp.send_message(msg)
+        connection = smtplib.SMTP(host, port, timeout=15)
+    with connection as smtp:
+        if tls and port != IMPLICIT_TLS_PORT:
+            smtp.ehlo()
+            smtp.starttls(context=ssl.create_default_context())
+        if user and password:
+            smtp.login(user, password)
+        smtp.send_message(msg)
     return "ok"
 
 
