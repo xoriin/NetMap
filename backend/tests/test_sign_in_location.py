@@ -213,7 +213,7 @@ def test_email_follows_the_approved_layout(monkeypatch):
     for text in (body, html):
         assert opening in text
         assert "https://netmap.example?signout_token=abc" in text
-        assert "VPN" in text and "db-ip.com" in text.lower()
+        assert "VPN" in text and text.count("DB-IP.com") == 1
     for label, value in (("Sign-in type", "Password and authentication code"), ("Device type", "Chrome on Android"), ("Location", "Germany (88.198.0.1)"), ("Time", "27 Dec 2026, 09:14 UTC")):
         assert f"{label}: {value}" in body
         assert f"{label}:</strong> {value}" in html
