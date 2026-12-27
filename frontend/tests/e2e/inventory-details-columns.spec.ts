@@ -98,9 +98,3 @@ test("the panel shows what the list leaves out", async ({ page }) => {
   const labels = (await page.locator(".inventory-device-sidebar dt").allInnerTexts()).map((text) => text.trim().toLowerCase());
   for (const name of ["os", "rtt", "vlan / group", "location"]) expect(labels).toContain(name);
 });
-
-test("a phone still shows its cards in full with details open", async ({ page }) => {
-  await open(page, 390);
-  await showDetails(page);
-  await expect(page.locator(".inventory-row").first().getByText("Branch Office").or(page.locator(".inventory-row").first().getByText("Head Office"))).toBeVisible();
-});

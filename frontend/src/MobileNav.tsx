@@ -6,11 +6,11 @@ import { SpaLink } from "./components/SpaLink";
 import { useTheme } from "./providers/ThemeProvider";
 import { ADMIN_TAB_CHANGE_EVENT, availableAdminTabs, navigateToAdminTab, readAdminTabFromLocation } from "./features/admin/adminNavigation";
 import { MONITORING_VIEW_CHANGE_EVENT, availableMonitoringViews, navigateToMonitoringView, readMonitoringViewFromLocation } from "./features/monitoring/monitoringNavigation";
-import { INVENTORY_VIEW_CHANGE_EVENT, inventoryViews, navigateToInventoryView, readInventoryViewFromLocation } from "./features/inventory/inventoryNavigation";
+import { openPhonePage, usePhonePage } from "./features/phone/phoneNavigation";
 import { IPAM_VIEW_CHANGE_EVENT, ipamViews, navigateToIpamView, readIpamViewFromLocation } from "./features/ipam/ipamNavigation";
 
-const TAB_ROUTES: AppRoute[] = ["/overview", "/inventory", "/monitoring", "/topology"];
-const TAB_LABELS: Partial<Record<AppRoute, string>> = { "/overview": "Home", "/monitoring": "Monitor", "/topology": "Map" };
+const TAB_ROUTES: AppRoute[] = ["/overview", "/inventory", "/topology", "/ipam"];
+const TAB_LABELS: Partial<Record<AppRoute, string>> = { "/overview": "Home", "/inventory": "Devices", "/topology": "Map" };
 
 export function MobileTabBar({ routes, currentRoute, moreOpen, openObservationCount, onNavigate, onToggleMore }: {
   routes: RouteDefinition[];
@@ -21,12 +21,14 @@ export function MobileTabBar({ routes, currentRoute, moreOpen, openObservationCo
   onToggleMore: () => void;
 }) {
   const tabs = TAB_ROUTES.map((href) => routes.find((route) => route.href === href)).filter((route): route is RouteDefinition => Boolean(route));
-  const onTab = tabs.some((route) => route.href === currentRoute);
+  const phonePage = usePhonePage(currentRoute);
+  const shownRoute = phonePage.id === "endpoints" ? "/inventory" : currentRoute;
+  const onTab = tabs.some((route) => route.href === shownRoute);
   return (
     <nav className="mobile-tabbar" aria-label="Primary navigation">
       {tabs.map((route) => {
         const Icon = route.icon;
-        const active = !moreOpen && route.href === currentRoute;
+        const active = !moreOpen && route.href === shownRoute;
         return (
           <SpaLink key={route.href} href={route.href} className={active ? "mobile-tab active" : "mobile-tab"} aria-current={active ? "page" : undefined} onNavigate={() => onNavigate(route.href)}>
             <Icon size={20} aria-hidden="true" />
@@ -95,14 +97,35 @@ export function MobileMoreSheet({ routes, currentRoute, onNavigate, onClose, onL
 type Section = { id: string; label: string };
 
 function sectionsFor(route: AppRoute, user: User): { sections: readonly Section[]; read: () => string; go: (id: string) => void; event: string } | null {
-  if (route === "/inventory") return { sections: inventoryViews, read: readInventoryViewFromLocation, go: (id) => navigateToInventoryView(id as never), event: INVENTORY_VIEW_CHANGE_EVENT };
-  if (route === "/monitoring") return { sections: availableMonitoringViews(user), read: readMonitoringViewFromLocation, go: (id) => navigateToMonitoringView(id as never), event: MONITORING_VIEW_CHANGE_EVENT };
+  if (route === "/monitoring") return { sections: availableMonitoringViews(user).filter((view) => view.id !== "endpoints"), read: readMonitoringViewFromLocation, go: (id) => navigateToMonitoringView(id as never), event: MONITORING_VIEW_CHANGE_EVENT };
   if (route === "/ipam") return { sections: ipamViews, read: readIpamViewFromLocation, go: (id) => navigateToIpamView(id as never), event: IPAM_VIEW_CHANGE_EVENT };
   if (route === "/admin") return { sections: availableAdminTabs(user), read: readAdminTabFromLocation, go: (id) => navigateToAdminTab(id as never), event: ADMIN_TAB_CHANGE_EVENT };
   return null;
 }
 
+const DEVICE_TABS = [
+  { id: "devices", label: "Devices", url: "/inventory" },
+  { id: "endpoints", label: "Endpoints", url: "/monitoring#endpoints" },
+  { id: "cloud", label: "Cloud", url: "/inventory#cloud-assets" },
+] as const;
+
 export function MobileSectionTabs({ currentRoute, user }: { currentRoute: AppRoute; user: User }) {
+  const page = usePhonePage(currentRoute);
+  if (page.id === "device") return null;
+  if (!DEVICE_TABS.some((tab) => tab.id === page.id)) return <WorkspaceSectionTabs currentRoute={currentRoute} user={user} />;
+  return (
+    <nav className="mobile-section-tabs mobile-section-tabs--joined" aria-label="Sections">
+      {DEVICE_TABS.map((tab) => (
+        <button key={tab.id} type="button" className={tab.id === page.id ? "mobile-section-tab active" : "mobile-section-tab"}
+          aria-current={tab.id === page.id ? "page" : undefined} onClick={() => { if (tab.id !== page.id) openPhonePage(tab.url); }}>
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function WorkspaceSectionTabs({ currentRoute, user }: { currentRoute: AppRoute; user: User }) {
   const config = sectionsFor(currentRoute, user);
   const [active, setActive] = useState(() => config?.read() ?? "");
   useEffect(() => {

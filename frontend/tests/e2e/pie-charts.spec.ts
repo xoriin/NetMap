@@ -49,7 +49,7 @@ for (const theme of THEMES) {
     for (const position of ["left", "right", "top", "bottom"]) {
       views["overview.health-layout"] = pie({ type: "default", position });
       await page.setViewportSize({ width: 1440, height: 1000 });
-      await page.goto("/overview");
+      await page.goto(`/overview?${position}#charts`);
       for (const width of [1440, 820, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         await expect(slices(owner(page, "overview.health-ring"))).toHaveCount(3);
@@ -66,7 +66,7 @@ for (const theme of THEMES) {
   test(`a pie on its own names every slice without covering any in ${theme}`, async ({ page }) => {
     const views = { "overview.health-ring": pie(), "overview.health-layout": pie({ type: "default", position: "top" }) };
     await boot(page, { theme, list: statuses({ online: 46, offline: 50, unknown: 1 }), views });
-    await page.goto("/overview");
+    await page.goto("/overview#charts");
     const chart = owner(page, "overview.health-ring");
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -91,7 +91,7 @@ for (const theme of THEMES) {
 
   test(`shares printed on slices keep readable contrast in ${theme}`, async ({ page }) => {
     await boot(page, { theme, list: statuses({ online: 40, offline: 35, unknown: 25 }), views: { "overview.health-ring": pie() } });
-    await page.goto("/overview");
+    await page.goto("/overview#charts");
     const chart = owner(page, "overview.health-ring");
     await expect(chart.locator(".nm-pie-share")).toHaveText(["40%", "35%", "25%"]);
     const ratios = await chart.evaluate((el) => {
@@ -111,7 +111,7 @@ test("the Overview columns keep every status name beside a ring or a pie", async
     if (view) views["overview.health-ring"] = view;
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
-      await page.goto("/overview");
+      await page.goto(`/overview?${view ? "pie" : "ring"}-${width}`);
       await expect(owner(page, "overview.health-ring").locator(view ? ".nm-pie" : ".nm-donut-ring")).toBeVisible();
       for (const name of ["Online", "Offline", "Unknown"]) await expect(owner(page, "overview.health-status").locator("svg text").filter({ hasText: new RegExp(`^${name}$`) })).toBeVisible();
     }
@@ -120,7 +120,7 @@ test("the Overview columns keep every status name beside a ring or a pie", async
 
 test("a total under a pie says what it counts", async ({ page }) => {
   await boot(page, { list: devices({ router: 3, switch: 2 }), views: { "overview.device-types": pie({ bars: true }) } });
-  await page.goto("/overview");
+  await page.goto("/overview#charts");
   await expect(owner(page, "overview.device-types").locator(".nm-pie-total")).toHaveText("5 devices");
 });
 
@@ -150,7 +150,7 @@ test("tiny slices stay visible and move to a list when labels would cross the pi
 
 test("a pie is one Tab stop, moves with the arrow keys and gives screen readers its values", async ({ page }) => {
   await boot(page, { list: statuses({ online: 46, offline: 50, unknown: 1 }), views: { "overview.health-ring": pie() } });
-  await page.goto("/overview");
+  await page.goto("/overview#charts");
   const chart = owner(page, "overview.health-ring"), svg = chart.locator("svg").first();
   await expect(svg).toHaveAttribute("role", "group");
   await expect(svg).toHaveAttribute("aria-label", /Total 97 devices.*Online 46, 47%.*Offline 50, 52%.*Unknown 1, 1%/);
@@ -170,7 +170,7 @@ test("a pie is one Tab stop, moves with the arrow keys and gives screen readers 
 
 test("a selectable pie opens the slice it shows", async ({ page }) => {
   await boot(page, { list: statuses({ online: 46, offline: 50, unknown: 1 }), views: { "overview.health-status": pie() } });
-  await page.goto("/overview");
+  await page.goto("/overview#charts");
   const offline = owner(page, "overview.health-status").getByRole("button", { name: /^Offline: 50/ });
   await offline.focus();
   await page.keyboard.press("Enter");
@@ -226,13 +226,14 @@ for (const theme of THEMES) {
     const views: Record<string, unknown> = {};
     const list = statuses({ online: 78, offline: 3, unknown: 5 }).map((d, i) => ({ ...d, device_type: i < 60 ? "access_point" : "uninterruptible_power_supply" }));
     await boot(page, { theme, list, views });
-    for (const [id, url, category] of [["overview.health-ring", "/overview", null], ["overview.health-ring", "/overview", "Online"], ["inventory.device-types", "/inventory", "Access_point"], ["inventory.device-types", "/inventory", "uninterruptible_power_supply"]] as const) {
+    for (const [id, url, category] of [["overview.health-ring", "/overview#charts", null], ["overview.health-ring", "/overview#charts", "Online"], ["inventory.device-types", "/inventory", "Access_point"], ["inventory.device-types", "/inventory", "uninterruptible_power_supply"]] as const) {
       for (const values of ["value", "percent", "both"]) {
         delete views["overview.health-ring"];
         views[id] = pie({ type: "ring", values, category });
         for (const width of [1440, 390]) {
+          if (width === 390 && url === "/inventory") continue;
           await page.setViewportSize({ width, height: 1000 });
-          await page.goto(url);
+          await page.goto(url.replace("#", `?${category}-${values}-${width}#`));
           await expect(owner(page, id).locator(".nm-personal-ring strong, .nm-donut-ring .dash-donut-pct")).toBeVisible();
           await expect.poll(() => ringProblems(owner(page, id)), { message: `${id} ${category} ${values} at ${width}px` }).toEqual([]);
         }
@@ -258,7 +259,7 @@ test("a ring value with a unit clears the ring on a phone", async ({ page }) => 
 test("a pie on its own uses a list instead of cutting off long names or values", async ({ page }) => {
   const views: Record<string, unknown> = { "overview.device-types": pie({ values: "both" }) };
   await boot(page, { list: devices({ uninterruptible_power_supply_for_the_server_room: 3, switch: 2 }), views });
-  await page.goto("/overview");
+  await page.goto("/overview#charts");
   const chart = owner(page, "overview.device-types");
   await expect(chart.locator(".nm-chart-legend li")).toHaveCount(2);
   await expect(chart.locator(".nm-pie text").filter({ hasText: "…" })).toHaveCount(0);

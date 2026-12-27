@@ -37,7 +37,7 @@ for (const style of ["light", "slate", "zinc"] as const) {
     await expect(size).toHaveCSS("color", reference.color);
     await expect(size.locator("option").first()).toHaveCSS("background-color", reference.background);
     await expect(size.locator("option").first()).toHaveCSS("color", reference.color);
-    for (const width of [1440, 820, 390]) {
+    for (const width of [1440, 820]) {
       await page.setViewportSize({ width, height: 900 });
       await size.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);

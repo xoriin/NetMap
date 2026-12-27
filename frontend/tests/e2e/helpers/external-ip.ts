@@ -299,10 +299,9 @@ export async function setupExternalIps(page: Page, options: ExternalOptions = {}
  * fallback, so the workspace boots on Internal networks.
  */
 export async function openExternalIps(page: Page) {
-  const more = page.locator(".mobile-tabbar").getByRole("button", { name: "More" });
-  if (await more.isVisible().catch(() => false)) {
-    await more.click();
-    await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "IPAM", exact: true }).click();
+  const tab = page.locator(".mobile-tabbar").getByRole("link", { name: "IPAM", exact: true });
+  if (await tab.isVisible().catch(() => false)) {
+    await tab.click();
     await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "External IPs" }).click();
     await page.locator(".external-ip-panel").waitFor({ state: "visible", timeout: 10000 });
     return;

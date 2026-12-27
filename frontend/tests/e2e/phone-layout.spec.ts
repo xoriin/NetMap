@@ -19,12 +19,12 @@ test("phone navigation uses bottom tabs with a More sheet for everything else", 
   await expect(page.locator(".sidebar")).toBeHidden();
   const tabs = page.getByRole("navigation", { name: "Primary navigation" });
   await expect(tabs).toBeVisible();
-  for (const label of ["Home", "Inventory", "Monitor", "Map", "More"]) await expect(tabs.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ["Home", "Devices", "Map", "IPAM", "More"]) await expect(tabs.getByText(label, { exact: true })).toBeVisible();
   const bar = await tabs.boundingBox();
   expect(Math.round(bar!.y + bar!.height)).toBe(812);
-  await tabs.getByRole("link", { name: "Inventory" }).click();
+  await tabs.getByRole("link", { name: "Devices" }).click();
   await expect(page).toHaveURL(/\/inventory/);
-  await expect(tabs.getByRole("link", { name: "Inventory" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Devices" })).toHaveAttribute("aria-current", "page");
   await tabs.getByRole("button", { name: "More" }).click();
   const sheet = page.getByRole("dialog", { name: "More" });
   await expect(sheet).toBeVisible();
@@ -40,11 +40,13 @@ test("phone navigation uses bottom tabs with a More sheet for everything else", 
 
 test("pages with sub-sections get a section switcher on a phone", async ({ page }) => {
   await boot(page);
+  await page.route("**/api/v1/status-pages**", (route) => route.fulfill({ json: [] }));
   await page.goto("/monitoring");
   const sections = page.getByRole("navigation", { name: "Sections" });
-  await sections.getByRole("button", { name: "Endpoints" }).click();
-  await expect(page).toHaveURL(/#endpoints/);
-  await expect(sections.getByRole("button", { name: "Endpoints" })).toHaveAttribute("aria-current", "page");
+  await expect(sections.getByRole("button")).toHaveText(["Devices", "Status pages"]);
+  await sections.getByRole("button", { name: "Status pages" }).click();
+  await expect(page).toHaveURL(/#status-pages/);
+  await expect(sections.getByRole("button", { name: "Status pages" })).toHaveAttribute("aria-current", "page");
 });
 
 test("desktop keeps the docked sidebar without phone navigation", async ({ page }) => {
@@ -67,19 +69,8 @@ for (const route of ["/overview", "/inventory", "/monitoring", "/topology", "/vl
   });
 }
 
-test("Inventory and Monitoring show devices as cards with filters behind a button on a phone", async ({ page }) => {
+test("Monitoring shows devices as cards on a phone", async ({ page }) => {
   await boot(page);
-  await page.goto("/inventory");
-  const card = page.locator(".inventory-row").first();
-  await expect(card).toBeVisible();
-  await expect(page.locator(".inventory-table-header")).toBeHidden();
-  const [name, status] = [await card.locator(".inventory-row-device").boundingBox(), await card.locator(".status-pill").boundingBox()];
-  expect(Math.abs(name!.y - status!.y)).toBeLessThan(14);
-  expect(status!.x + status!.width).toBeLessThanOrEqual(375);
-  const groupFilter = page.getByRole("button", { name: /Filter by VLAN \/ group/ });
-  await expect(groupFilter).toBeHidden();
-  await page.getByRole("button", { name: "Filters" }).click();
-  await expect(groupFilter).toBeVisible();
   await page.goto("/monitoring");
   const row = page.locator("tr.mon-row").first();
   await expect(row).toBeVisible();
@@ -89,7 +80,7 @@ test("Inventory and Monitoring show devices as cards with filters behind a butto
   await expect(page.locator(".mon-table--fleet thead")).toBeHidden();
 });
 
-for (const [route, width] of [["/overview", 320], ["/overview", 375], ["/overview", 430], ["/inventory", 375], ["/inventory#cloud-assets", 375], ["/monitoring", 375], ["/tools", 375]] as const) {
+for (const [route, width] of [["/overview#charts", 320], ["/overview#charts", 375], ["/overview#charts", 430], ["/inventory#cloud-assets", 375], ["/monitoring", 375], ["/tools", 375]] as const) {
   test(`summary cards on ${route} fit a ${width}px phone in a grid with one-line labels`, async ({ page }) => {
     await boot(page, width);
     await page.goto(route);

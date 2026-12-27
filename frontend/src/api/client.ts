@@ -1074,6 +1074,7 @@ export type DeviceMonitorSummary = MonitorTargetInfo & {
   site_name: string | null;
   vlan_id: string | null;
   last_checked: string | null;
+  down_since?: string | null;
   uptime_24h: number | null;
   uptime_7d: number | null;
   compliance_24h: number | null;

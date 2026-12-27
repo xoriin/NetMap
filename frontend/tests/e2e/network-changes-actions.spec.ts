@@ -28,7 +28,7 @@ for (const style of ["light", "slate", "zinc"] as const) {
       statuses.push(observation.status);
       return route.fulfill({ json: observation });
     });
-    await page.goto("/overview");
+    await page.goto("/overview#charts");
     if (style === "light") await expect(page.locator("body")).not.toHaveClass(/theme-dark/);
     else await expect(page.locator("body")).toHaveClass(style === "zinc" ? /theme-dark-zinc/ : /theme-dark/);
     const canonical = await page.evaluate(() => {

@@ -1247,6 +1247,47 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
     font-size: 19px;
   }
 
+  .phone-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+  }
+
+  .phone-topbar--home .app-topbar-account,
+  .phone-topbar--sub .app-topbar-account {
+    display: none;
+  }
+
+  .phone-topbar--sub .app-topbar {
+    padding-left: 60px;
+  }
+
+  .phone-topbar--sub .app-topbar-icon {
+    display: none;
+  }
+
+  .phone-topbar > .nm-btn,
+  .phone-topbar > .phone-topbar-action {
+    position: absolute;
+    z-index: 26;
+    top: 6px;
+    right: 12px;
+  }
+
+  .phone-topbar > .phone-back {
+    right: auto;
+    left: 8px;
+  }
+
+  .phone-topbar .nm-btn--icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .phone-topbar .nm-menu-item {
+    min-height: 44px;
+  }
+
   .app-topbar-copy small,
 .app-topbar-greeting,
 .app-topbar-account:empty {
@@ -1288,7 +1329,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
     background: transparent;
     color: var(--nm-text-muted);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
@@ -1425,7 +1466,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
 
   .mobile-section-tab {
     flex: 0 0 auto;
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--nm-border-strong);
     border-radius: 999px;
@@ -1437,7 +1478,31 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
     white-space: nowrap;
   }
 
-  .mobile-section-tab.active {
+  .mobile-section-tabs--joined {
+    gap: 0;
+    margin: 12px 12px 0;
+    padding: 0;
+    border: 1px solid var(--nm-border);
+    border-radius: var(--nm-radius-md);
+    background: var(--nm-surface);
+  }
+
+  .mobile-section-tabs--joined .mobile-section-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 14px;
+  }
+
+  .mobile-section-tabs--joined .mobile-section-tab + .mobile-section-tab {
+    border-left: 1px solid var(--nm-border);
+  }
+
+  .mobile-section-tabs .mobile-section-tab.active,
+  .mobile-section-tab[aria-pressed="true"] {
     border-color: var(--nm-accent);
     background: var(--nm-accent-soft);
     color: var(--nm-accent-strong);

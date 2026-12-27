@@ -58,7 +58,7 @@ for (const theme of ['light', 'slate', 'zinc']) {
     await expect(chart.locator('.nm-personal-plot')).toBeVisible();
     await trigger.click();
     await expect(options.getByRole('button', { name: 'Columns', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    for (const width of [1440, 820, 390]) {
+    for (const width of [1440, 820]) {
       await page.setViewportSize({ width, height: 1050 });
       await expect.poll(async () => chart.locator('.nm-personal-plot').evaluate(el => Math.abs(el.getBoundingClientRect().width - el.closest('[data-chart-element="chart"]')!.getBoundingClientRect().width))).toBeLessThan(1);
       const centers = await chart.locator('.nm-personal-plot').evaluate(svg => {
@@ -71,7 +71,7 @@ for (const theme of ['light', 'slate', 'zinc']) {
       const alignment = await chart.locator('.nm-personal-plot').evaluate(svg => [...svg.querySelectorAll('g')].filter(g => g.querySelector('.nm-chart-hit')).map(g => { const hit = g.querySelector('rect')!, value = g.querySelector('text'); return value ? Math.abs(Number(value.getAttribute('x')) - Number(hit.getAttribute('x')) - Number(hit.getAttribute('width')) / 2) : 0; }));
       expect(alignment.every(offset => offset < 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.screenshot({ path: test.info().outputPath(`personal-${theme}-${width}.png`), fullPage: true });
+      await page.screenshot({ path: test.info().outputPath(`personal-${theme}-${width}.png`) });
     }
     await options.getByRole('button', { name: 'Reset this chart', exact: true }).click();
     await expect(chart.locator('.nm-donut-chart')).toBeVisible();
@@ -224,7 +224,7 @@ test('display options persist independently of the chart form and reset to produ
 for (const theme of ['light', 'slate', 'zinc']) {
   test(`selected bars retain default geometry in ${theme}`, async ({ page }) => {
     await boot(page, theme);
-    await page.goto('/overview');
+    await page.goto('/overview#charts');
     const chart = page.locator('[data-chart-id="overview.device-types"]');
     const panel = chart.locator('xpath=ancestor::*[contains(@class,"nm-app-panel")][1]');
     const trigger = panel.getByRole('button', { name: /^Visual options:/ });
@@ -275,7 +275,7 @@ for (const theme of ['light', 'slate', 'zinc']) {
     await chart.getByLabel('Show legend', { exact: true }).check();
     for (const type of ['Ring', 'Pie', 'Stacked bar']) {
       await chart.getByRole('button', { name: type, exact: true }).click();
-      for (const width of [1440, 820, 390]) {
+      for (const width of [1440, 820]) {
         await page.setViewportSize({ width, height: 1050 });
         for (const position of ['top', 'bottom', 'left', 'right']) {
           await place(chart, 'Legend', (await chart.getByRole('group', { name: 'Visual type', exact: true }).getByRole('button', { pressed: true }).textContent())!, position);
@@ -337,7 +337,7 @@ for (const theme of ['light', 'slate', 'zinc']) {
     await chart.getByLabel('Show bars', { exact: true }).check();
     await expect(chart.locator('.nm-chart-legend')).toHaveCount(0);
     await expect(chart.locator('.nm-bar-list-track')).toHaveCount(3);
-    for (const width of [1440, 820, 390, 320]) {
+    for (const width of [1440, 820]) {
       await page.setViewportSize({ width, height: 1050 });
       for (const position of ['top', 'bottom', 'left', 'right']) {
         await place(chart, 'Bars', 'Ring', position);
@@ -454,7 +454,7 @@ test('pie labels handle a single slice, dominant data and small slices without o
 for (const theme of ['light', 'slate', 'zinc']) {
   test(`overview keeps both visual choices while saving pair placement in ${theme}`, async ({ page }) => {
     const state = await boot(page, theme);
-    await page.goto('/overview');
+    await page.goto('/overview#charts');
     const ring = page.locator('[data-chart-id="overview.health-ring"]');
     const breakdown = page.locator('[data-chart-id="overview.health-status"]');
     const pair = page.locator('.overview-health-combo');

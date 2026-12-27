@@ -118,23 +118,10 @@ test("changing the ticked devices sends one update for each", async ({ page }) =
   expect(patched.every((entry) => entry.includes("disabled"))).toBe(true);
 });
 
-test("phones keep the plain Inventory buttons", async ({ page }) => {
-  await boot(page, 390, "/inventory");
-  const header = invHeader(page);
-  for (const name of ["Bulk", "Add device", "Import", "Scan"]) await expect(header.getByRole("button", { name, exact: true })).toBeVisible();
-  await expect(header.getByRole("button", { name: "More ways to add" })).toHaveCount(0);
-});
-
-test("the Bulk menu stays inside a phone screen", async ({ page }) => {
-  await boot(page, 390, "/inventory");
-  await invHeader(page).getByRole("button", { name: "Bulk" }).click();
-  await expectInsideScreen(page.locator(".inv-bulk-menu-panel"), 390);
-});
-
-for (const width of [1440, 390]) {
+for (const width of [1440, 1280]) {
   test(`an open Filters button stays readable on the light header at ${width}px`, async ({ page }) => {
     await boot(page, width, "/inventory");
-    if (width > 760) await page.locator(".inventory-row-device").first().click();
+    await page.locator(".inventory-row-device").first().click();
     const filters = invHeader(page).getByRole("button", { name: /^Filters/ });
     await filters.click();
     await page.mouse.move(2, 2);

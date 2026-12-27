@@ -426,7 +426,7 @@ export function Sidebar({
   );
 }
 
-export function AppTopbar({ currentRoute, user, note }: { currentRoute: AppRoute; user: User; note?: ReactNode }) {
+export function AppTopbar({ currentRoute, user, note, title }: { currentRoute: AppRoute; user: User; note?: ReactNode; title?: string }) {
   const route = appRouteByHref.get(currentRoute) ?? appRoutes[0];
   const Icon = route.icon;
   const copy = appRouteCopy[currentRoute] ?? { title: route.label, subtitle: "" };
@@ -451,7 +451,7 @@ export function AppTopbar({ currentRoute, user, note }: { currentRoute: AppRoute
           <Icon size={24} />
         </span>
         <div className="app-topbar-copy">
-          <strong>{copy.title}{currentRoute === "/admin" && adminSection && ` · ${adminSection}`}</strong>
+          <strong>{title ?? copy.title}{currentRoute === "/admin" && adminSection && ` · ${adminSection}`}</strong>
           {copy.subtitle && <small>{copy.subtitle}</small>}
         </div>
       </div>

@@ -25,6 +25,8 @@ import { type SsoCallback, consumeSsoCallback, discardSsoProfileNotice } from ".
 import { Sidebar, AppTopbar, clearStickySidebarMenus } from "./Sidebar";
 import { MobileMoreSheet, MobileSectionTabs, MobileTabBar } from "./MobileNav";
 import { DashboardView } from "./views/DashboardView";
+import { openPhonePage } from "./features/phone/phoneNavigation";
+import { PhoneTopbar } from "./features/phone/PhoneTopbar";
 import { WhatsNewModal, shouldShowWhatsNew } from "./components/WhatsNewModal";
 import { RuntimeSecurityAlert } from "./components/RuntimeSecurityAlert";
 import { NoticeBanners } from "./components/ReleaseNotices";
@@ -482,7 +484,10 @@ function WorkspaceApp() {
   }
 
   function goToRoute(route: AppRoute) {
-    if (route === currentRoute) return;
+    if (route === currentRoute) {
+      if (isPhone && window.location.hash) openPhonePage(route);
+      return;
+    }
     navigateToRoute(route);
     setCurrentRoute(route);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -518,7 +523,9 @@ function WorkspaceApp() {
         user={user}
       />
       <section className="app-main">
-        <AppTopbar currentRoute={currentRoute} user={user} note={topbarNote} />
+        {isPhone
+          ? <PhoneTopbar currentRoute={currentRoute} note={topbarNote} user={user} />
+          : <AppTopbar currentRoute={currentRoute} user={user} note={topbarNote} />}
         {isPhone && <MobileSectionTabs currentRoute={currentRoute} user={user} />}
         <TopbarNoteCtx.Provider value={setTopbarNote}>
         <section className="workspace">

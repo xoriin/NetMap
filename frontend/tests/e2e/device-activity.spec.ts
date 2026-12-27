@@ -36,7 +36,7 @@ async function open(page: Page, { where = "topology", theme = "dark", width = 16
     await page.locator(".topology-overlay-node").first().dispatchEvent("click");
   } else {
     await page.goto("/inventory#devices");
-    await page.getByRole("button", { name: "Open bitwarden details" }).click();
+    await page.locator(width > 760 ? '[aria-label="Open bitwarden details"]' : ".phone-device").click();
   }
   await page.locator(".device-detail-tab", { hasText: "Activity" }).click();
 }

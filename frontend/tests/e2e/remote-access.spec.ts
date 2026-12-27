@@ -31,8 +31,9 @@ async function openDevice(page: Page, values: Record<string, unknown>, { role = 
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; } } });
   });
   await page.goto("/inventory#devices");
-  await page.getByRole("button", { name: "Open Lab NAS details" }).click();
-  const row = page.getByRole("complementary", { name: "Device overview" }).locator('dt:has-text("Connect") + dd');
+  const phone = page.viewportSize()!.width <= 760;
+  await page.locator(phone ? ".phone-device" : '[aria-label="Open Lab NAS details"]').click();
+  const row = page.locator(".inventory-device-sidebar").locator('dt:has-text("Connect") + dd');
   return { patches, checks, row };
 }
 
@@ -173,7 +174,7 @@ test("the buttons stay inside the panel on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { row } = await openDevice(page, { remote_access: { ...access, ssh: true, rdp: true } }, { open: { ssh: true, rdp: true } });
   await expect(row.getByRole("button", { name: "RDP" })).toBeVisible();
-  const panel = (await page.getByRole("complementary", { name: "Device overview" }).boundingBox())!;
+  const panel = (await page.locator(".inventory-device-sidebar").boundingBox())!;
   const last = (await row.getByRole("button", { name: "Remote access settings" }).boundingBox())!;
   expect(panel.x + panel.width - (last.x + last.width)).toBeGreaterThanOrEqual(8);
 });

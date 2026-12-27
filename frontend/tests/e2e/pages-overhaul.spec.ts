@@ -165,13 +165,14 @@ for (const theme of ["light", "slate", "zinc"]) {
     }, theme);
     await page.route("**/api/v1/ipam/summary", route => route.fulfill({ json: { total_hosts: 100, used: 25, free: 75, subnet_count: 1, reservation_count: 0, dhcp_lease_count: 0 } }));
     const cases = [
-      ["/overview", "overview.device-types"], ["/inventory", "inventory.device-types"],
+      ["/overview#charts", "overview.device-types"], ["/inventory", "inventory.device-types"],
       ["/monitoring", "monitoring.device-vlans"], ["/locations", "locations.devices"],
       ["/vlans", "vlans.devices"], ["/ipam", "ipam.address-space"],
     ];
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 1100 });
       for (const [route, id] of cases) {
+        if (width === 390 && route === "/inventory") continue;
         await page.goto(route);
         const chart = page.locator(`[data-chart-id="${id}"]`);
         await expect(chart).toBeVisible();
@@ -194,7 +195,7 @@ for (const theme of ["light", "slate", "zinc"]) {
         expect(overflow.scroll, `${route} at ${width}: ${JSON.stringify(overflow.offenders)}`).toBe(width);
       }
     }
-    await page.goto('/overview');
+    await page.goto('/overview?side#charts');
     const side = page.locator('[data-chart-id="overview.slowest"]');
     await expect(side).toHaveCSS('padding-inline-start', '0px');
     await expect(side).toHaveCSS('padding-inline-end', '0px');
@@ -205,6 +206,7 @@ for (const theme of ["light", "slate", "zinc"]) {
       await expect(page.getByRole('region', { name, exact: true }).locator('.tool-note:not(.nm-chart-empty)')).toHaveCount(0);
     }
     await expect(page.getByRole('region', { name: 'Fleet Health', exact: true }).locator('.nm-insight-title strong')).toHaveText('Fleet Health');
+    await page.setViewportSize({ width: 820, height: 1100 });
     await page.goto('/inventory');
     const bars = page.locator('[data-chart-id="inventory.device-types"] [data-chart-element="bars"]');
     await expect(bars).toHaveCSS('padding-inline-end', '12px');

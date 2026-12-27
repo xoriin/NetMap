@@ -9,8 +9,12 @@ import { useTheme } from "../providers/ThemeProvider";
 import { userHasPermission } from "../utils/permissions";
 import { useIconPacks } from "../providers/IconPackProvider";
 import { whenIdle } from "../utils/idle";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import { usePhonePage } from "../features/phone/phoneNavigation";
 
 const pageLoaders = {
+  PhoneHome: () =>
+    import("../features/phone/PhoneHome").then((m) => ({ default: m.PhoneHome })),
   OverviewWorkspace: () =>
     import("../features/overview/OverviewWorkspace").then((m) => ({ default: m.OverviewWorkspace })),
   SecurityWorkspace: () =>
@@ -36,6 +40,7 @@ const pageLoaders = {
   MonitoringWorkspace: () =>
     import("../features/monitoring/MonitoringWorkspace").then((m) => ({ default: m.MonitoringWorkspace })),
 };
+const PhoneHome = lazy(pageLoaders.PhoneHome);
 const OverviewWorkspace = lazy(pageLoaders.OverviewWorkspace);
 const SecurityWorkspace = lazy(pageLoaders.SecurityWorkspace);
 const ToolsWorkspace = lazy(pageLoaders.ToolsWorkspace);
@@ -93,6 +98,8 @@ export function DashboardView({
   versionInfo: VersionInfo | null;
 }) {
   const { theme } = useTheme();
+  const phonePage = usePhonePage(currentRoute);
+  const phoneHome = useMediaQuery("(max-width: 760px)") && phonePage.id === "home";
   const canWrite = userHasPermission(user, "topology_write");
   const canViewSecurity = userHasPermission(user, "security_view");
   const canWriteIpam = userHasPermission(user, "ipam_write");
@@ -145,7 +152,8 @@ export function DashboardView({
   return (
     <ErrorBoundary label={`The ${appRouteCopy[currentRoute]?.title ?? "current"} workspace`} resetKey={currentRoute}>
     <Suspense fallback={<WorkspaceSkeleton />}>
-      {currentRoute === "/overview" && (
+      {currentRoute === "/overview" && phoneHome && accessToken && <PhoneHome accessToken={accessToken} graph={graph} />}
+      {currentRoute === "/overview" && !phoneHome && (
         <OverviewWorkspace
           accessToken={accessToken}
           canWrite={canWrite}
