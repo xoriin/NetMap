@@ -21,12 +21,15 @@ from app.models.firewall_event import FirewallEvent
 from app.models.saved_search import SavedSecuritySearch
 from app.models.user import User
 from app.schemas.firewall_event import (
+    AddressInfo,
+    AddressLookup,
     FirewallEventList,
     FirewallEventRead,
     SavedSearchCreate,
     SavedSearchRead,
     SyslogStatus,
 )
+from app.services.syslog.addresses import describe_addresses
 from app.services.syslog.storage import count_events, get_ingestion_status, get_retention_status
 from app.websocket.firewall_events import firewall_event_broadcaster
 
@@ -217,6 +220,15 @@ def delete_saved_search(
         raise HTTPException(status_code=404, detail="Saved search not found")
     db.delete(row)
     db.commit()
+
+
+@router.post("/addresses", response_model=list[AddressInfo])
+def look_up_addresses(
+    payload: AddressLookup,
+    _current_user: Annotated[User, Depends(require_security_view)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[AddressInfo]:
+    return describe_addresses(db, payload.ips)
 
 
 @router.websocket("/events/live")

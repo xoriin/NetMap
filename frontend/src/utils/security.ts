@@ -1,7 +1,6 @@
-import type { FirewallEvent, CorrelatedFirewallEvent, FirewallEventSearchParams, Device } from "../api/client";
+import type { FirewallEvent, FirewallEventSearchParams } from "../api/client";
 import type { SecurityFilters } from "../types";
 import { blankToUndefined, toOptionalPort, dateTimeLocalToIso } from "./format";
-import { compareDevices } from "./sort";
 
 export function buildFirewallEventsWsUrl() {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -59,16 +58,6 @@ export function eventMatchesFilters(event: FirewallEvent, filters: SecurityFilte
   return (!startTime || eventTime >= startTime) && (!endTime || eventTime <= endTime);
 }
 
-export function relatedDevicesForEvent(
-  event: FirewallEvent | CorrelatedFirewallEvent,
-  devicesByIp: Map<string, Device[]>,
-): Device[] {
-  const results = new Map<number, Device>();
-  if (event.src_ip) (devicesByIp.get(event.src_ip.trim()) ?? []).forEach((device) => results.set(device.id, device));
-  if (event.dst_ip) (devicesByIp.get(event.dst_ip.trim()) ?? []).forEach((device) => results.set(device.id, device));
-  return [...results.values()].sort(compareDevices);
-}
-
 export type OutcomeKind = "passed" | "blocked" | "other";
 
 const OUTCOMES: Record<string, { kind: OutcomeKind; label: string }> = {
@@ -84,4 +73,20 @@ const OUTCOMES: Record<string, { kind: OutcomeKind; label: string }> = {
 export function eventOutcome(action: string | null): { kind: OutcomeKind; label: string } {
   const name = (action ?? "").trim();
   return OUTCOMES[name.toLowerCase()] ?? { kind: "other", label: name ? name[0].toUpperCase() + name.slice(1) : "Unknown" };
+}
+
+const SERVICES: Record<number, string> = {
+  20: "FTP data", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 67: "DHCP", 68: "DHCP", 80: "HTTP", 88: "Kerberos",
+  110: "POP3", 123: "NTP", 137: "NetBIOS", 138: "NetBIOS", 139: "NetBIOS", 143: "IMAP", 161: "SNMP", 162: "SNMP trap",
+  389: "LDAP", 443: "HTTPS", 445: "SMB", 465: "SMTPS", 500: "IKE", 514: "Syslog", 546: "DHCPv6", 547: "DHCPv6", 587: "SMTP",
+  636: "LDAPS", 853: "DNS over TLS", 993: "IMAPS", 995: "POP3S", 1194: "OpenVPN", 1883: "MQTT", 1900: "SSDP", 3306: "MySQL",
+  3389: "RDP", 5060: "SIP", 5353: "mDNS", 5355: "LLMNR", 5432: "PostgreSQL", 5900: "VNC", 8080: "HTTP alt", 8443: "HTTPS alt",
+  51820: "WireGuard",
+};
+
+/** The usual service for the destination port, with the protocol and port it was read from. */
+export function eventService(event: Pick<FirewallEvent, "protocol" | "dst_port">): { name: string; detail: string | null } {
+  const protocol = event.protocol?.toUpperCase() ?? null;
+  if (event.dst_port === null) return { name: protocol ?? "Unknown", detail: null };
+  return { name: SERVICES[event.dst_port] ?? `Port ${event.dst_port}`, detail: [protocol, event.dst_port].filter(Boolean).join(" ") };
 }

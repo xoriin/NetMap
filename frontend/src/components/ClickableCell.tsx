@@ -1,17 +1,22 @@
+import type { ReactNode } from "react";
+
 export function ClickableCell({
   className = "",
   onClick,
-  value,
+  title,
+  children,
 }: {
   className?: string;
   onClick: () => void;
-  value: string | number | null;
+  title?: string;
+  children: ReactNode;
 }) {
   return (
     <span
       className={`clickable-cell ${className}`}
       role="button"
       tabIndex={0}
+      title={title}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -23,7 +28,7 @@ export function ClickableCell({
         }
       }}
     >
-      {value ?? "-"}
+      {children}
     </span>
   );
 }

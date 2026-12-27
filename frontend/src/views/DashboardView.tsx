@@ -225,7 +225,9 @@ export function DashboardView({
       {currentRoute === "/security" && canViewSecurity && (
         <SecurityWorkspace
           accessToken={accessToken}
+          canCreateDevice={canWrite}
           graph={graph}
+          onDeviceChange={onDeviceChange}
           onJumpToTopologyDevice={jumpToTopologyDevice}
         />
       )}

@@ -113,6 +113,7 @@ export async function setupCoreMocks(page: Page, announcement: string | null = n
   await page.route("**/api/v1/topology/devices/*/remote-ports", (route) => route.fulfill({ json: { ssh: false, rdp: false } }));
   await page.route("**/api/v1/monitoring/devices/*/snooze", (route) => route.fulfill({ json: null }));
   await page.route("**/api/v1/admin/runtime-security", (route) => route.fulfill({ json: { warnings: [] } }));
+  await page.route("**/api/v1/syslog/addresses", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/notices", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/admin/notices", (route) => route.fulfill({ json: { enabled: true, url: "https://raw.githubusercontent.com/xoriin/netmap-notices/main/notices.json", checked_at: null, error: null, notices: [] } }));
   await page.route("**/api/v1/ipam/external/accounts", (route) => route.fulfill({ json: [] }));

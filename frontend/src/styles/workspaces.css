@@ -540,8 +540,7 @@ body.route-topology .graph-surface {
   gap: 12px;
 }
 
-.overlay-controls,
-.related-devices {
+.overlay-controls {
   display: flex;
   gap: 10px;
 }
@@ -2575,7 +2574,6 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 .security-table-header,
 .security-row {
   display: grid;
-  grid-template-columns: 168px 90px 120px 120px 150px 82px 92px 112px 88px 90px minmax(120px, 1fr);
   gap: 10px;
   align-items: center;
 }
@@ -2584,7 +2582,6 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
   position: sticky;
   top: 0;
   z-index: 2;
-  min-width: 1330px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--nm-surface-tint);
   background: var(--nm-bg-elevated);
@@ -2604,7 +2601,6 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 }
 
 .security-row-group {
-  min-width: 1330px;
   border-bottom: 1px solid #edf2f5;
   border-left: 3px solid transparent;
   transition: border-left-color 0.13s;
@@ -2629,13 +2625,6 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
   background: var(--nm-row-hover);
 }
 
-.row-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
 .clickable-cell {
   min-width: 0;
   overflow: hidden;
@@ -2648,36 +2637,6 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 .clickable-cell:hover {
   background: #e8f2f5;
   color: var(--nm-accent-strong);
-}
-
-.topology-link-cell {
-  color: var(--nm-accent-strong);
-  font-weight: 750;
-}
-
-.related-devices {
-  flex-wrap: wrap;
-  align-items: center;
-  padding: 10px 14px 0 36px;
-  color: #587183;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.topology-jump-button {
-  min-height: 30px;
-  border: 1px solid #c8d3dd;
-  border-radius: 6px;
-  padding: 6px 10px;
-  color: var(--nm-accent-strong);
-  background: #ecf1f6;
-  font-size: 12px;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.topology-jump-button:hover {
-  border-color: var(--nm-accent-strong);
 }
 
 .action-pill {

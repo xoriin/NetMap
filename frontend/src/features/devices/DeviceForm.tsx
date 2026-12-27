@@ -78,7 +78,7 @@ export function DeviceForm({
     color: device?.color ?? cloneSource?.color ?? "",
     vlan_id: device?.vlan_id ?? cloneSource?.vlan_id ?? "",
     subnet: device?.subnet ?? cloneSource?.subnet ?? "",
-    topology_group_id: String(device?.topology_group_id ?? cloneSource?.topology_group_id ?? ""),
+    topology_group_id: String(device?.topology_group_id ?? cloneSource?.topology_group_id ?? initialValues?.topology_group_id ?? ""),
     site_id: String(device?.site_id ?? cloneSource?.site_id ?? ""),
     snmp_profile_id: String(device?.snmp_profile_id ?? cloneSource?.snmp_profile_id ?? ""),
     tags: (device?.tags ?? cloneSource?.tags ?? initialValues?.tags ?? []).join(", "),

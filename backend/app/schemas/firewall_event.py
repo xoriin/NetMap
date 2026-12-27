@@ -1,3 +1,5 @@
+from typing import Annotated, Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.datetimes import UtcDatetime
@@ -33,6 +35,27 @@ class FirewallEventList(BaseModel):
     offset: int = 0
     limit: int = 100
     events: list[FirewallEventRead] = Field(default_factory=list)
+
+
+class AddressLookup(BaseModel):
+    ips: list[Annotated[str, Field(max_length=64)]] = Field(max_length=500)
+
+
+class AddressNetwork(BaseModel):
+    name: str
+    key: str
+    color: str | None = None
+    group_id: int | None = None
+
+
+class AddressInfo(BaseModel):
+    ip: str
+    kind: Literal["named", "unknown", "internet", "broadcast", "multicast", "unspecified", "loopback", "link_local"]
+    name: str | None = None
+    source: Literal["dhcp", "reservation", "public"] | None = None
+    mac_address: str | None = None
+    network: AddressNetwork | None = None
+    country: str | None = None
 
 
 class SyslogStatus(BaseModel):

@@ -660,6 +660,16 @@ export type FirewallEvent = {
   raw_log: string;
 };
 
+export type AddressInfo = {
+  ip: string;
+  kind: "named" | "unknown" | "internet" | "broadcast" | "multicast" | "unspecified" | "loopback" | "link_local";
+  name: string | null;
+  source: "dhcp" | "reservation" | "public" | null;
+  mac_address: string | null;
+  network: { name: string; key: string; color: string | null; group_id: number | null } | null;
+  country: string | null;
+};
+
 export type CorrelatedFirewallEvent = {
   id: number;
   received_at: string;
@@ -2210,6 +2220,8 @@ export const api = {
   resolveAllObservations: (token: string) =>
     request<{ resolved: number }>("/api/v1/discovery/observations/resolve-all", { method: "POST", token }),
   syslogStatus: (token: string) => request<SyslogStatus>("/api/v1/syslog/status", { token }),
+  lookUpAddresses: (token: string, ips: string[]) =>
+    request<AddressInfo[]>("/api/v1/syslog/addresses", { method: "POST", token, body: JSON.stringify({ ips }) }),
   firewallEvents: (token: string, params: FirewallEventSearchParams = {}) => {
     const search = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {

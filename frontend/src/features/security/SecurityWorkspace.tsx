@@ -1,16 +1,26 @@
 import { ChartPanel, ChartOptionsSlot } from "../../components/ChartPanel";
 import { PersonalChart } from "../../components/PersonalChart";
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useContext, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import "./security.css";
-import { Ban, BookmarkPlus, Database, Radio, Search, Pause, Play, ChevronDown, ChevronRight, ShieldAlert, SlidersHorizontal, TableProperties, PieChart, Users } from "lucide-react";
-import { accessTokenExpiresWithin, api, refreshAccessToken, type FirewallEvent, type FirewallEventList, type SavedSecuritySearch, type SyslogStatus, type Device, type TopologyGraph } from "../../api/client";
+import { Ban, BookmarkPlus, Database, Radio, Search, Pause, Play, ArrowRight, ChevronRight, ShieldAlert, SlidersHorizontal, TableProperties, PieChart, Users } from "lucide-react";
+import { accessTokenExpiresWithin, api, refreshAccessToken, type FirewallEvent, type FirewallEventList, type SavedSecuritySearch, type SyslogStatus, type Device, type DevicePayload, type TopologyGraph } from "../../api/client";
 import { TopbarNoteCtx } from "../../context";
 import { type SecurityFilters, emptySecurityFilters } from "../../types";
-import { buildFirewallEventsWsUrl, buildSearchParams, eventMatchesFilters, relatedDevicesForEvent } from "../../utils/security";
-import { deviceLabel, formatEventTime, toDateTimeLocal } from "../../utils/format";
+import { buildFirewallEventsWsUrl, buildSearchParams, eventMatchesFilters, eventOutcome, eventService } from "../../utils/security";
+import { formatEventTime, toDateTimeLocal } from "../../utils/format";
 import { SecurityFilterInput } from "../../components/SecurityFilterInput";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ClickableCell } from "../../components/ClickableCell";
+import { EntityChip } from "../../components/EntityChip";
+import { useToast } from "../../components/Toast";
+import { useApiQuery } from "../../hooks/useApiQuery";
+import { DeviceForm } from "../devices/DeviceForm";
+import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
+import { EventDetails } from "./EventDetails";
+import { EventHost, type Host } from "./EventHost";
+import { EventTimeline } from "./EventTimeline";
+import { OutcomeIcon } from "./OutcomeIcon";
+import { useAddressInfo } from "./useAddressInfo";
 import { Modal, ModalFooterActions } from "../../components/Modal";
 import { DashStat } from "../../components/DashStat";
 import { CountUp, DonutChart } from "../../components/Charts";
@@ -20,21 +30,17 @@ const WS_POLICY_VIOLATION = 1008;
 /** Refresh before reconnecting when the access token has less than this left. */
 const LIVE_TOKEN_REFRESH_MARGIN_MS = 30_000;
 
-const SECURITY_COLUMN_WIDTHS_KEY = "netmap.securityEventColumnWidths.v1";
-const SECURITY_COLUMN_COUNT = 11;
+const SECURITY_COLUMN_WIDTHS_KEY = "netmap.securityEventColumnWidths.v2";
+const SECURITY_COLUMN_COUNT = 7;
 const SECURITY_MIN_COLUMN_WIDTH = 56;
 const SECURITY_COLUMNS = [
   { label: "Time", sort: "received_at" },
-  { label: "Interface", sort: "interface" },
+  { label: "Result", sort: "action" },
   { label: "Source" },
   { label: "Destination" },
-  { label: "Topology" },
-  { label: "Protocol", sort: "protocol" },
-  { label: "Source Port", sort: "src_port" },
-  { label: "Destination Port", sort: "dst_port" },
-  { label: "Action", sort: "action" },
+  { label: "Service", sort: "dst_port" },
+  { label: "Interface", sort: "interface" },
   { label: "Rule" },
-  { label: "Reason" },
 ] as const;
 
 type LiveStreamState = "connecting" | "connected" | "reconnecting" | "paused";
@@ -55,16 +61,23 @@ function securityGridTemplate(widths: number[]) {
   return widths.map((width) => `${width}px`).join(" ");
 }
 
+const PILLS = { blocked: "block", passed: "pass", other: "unknown" };
+
 export function SecurityWorkspace({
   accessToken,
+  canCreateDevice,
   graph,
+  onDeviceChange,
   onJumpToTopologyDevice,
 }: {
   accessToken: string | null;
+  canCreateDevice: boolean;
   graph: TopologyGraph;
+  onDeviceChange: (device: Device) => void;
   onJumpToTopologyDevice: (deviceId: number) => void;
 }) {
   const confirmAction = useConfirm();
+  const toast = useToast();
   const [filters, setFilters] = useState<SecurityFilters>(emptySecurityFilters);
   const [draftFilters, setDraftFilters] = useState<SecurityFilters>(emptySecurityFilters);
   const [events, setEvents] = useState<FirewallEvent[]>([]);
@@ -91,6 +104,12 @@ export function SecurityWorkspace({
   const autoScrollRef = useRef(autoScroll);
   const pendingLiveScrollRef = useRef(false);
   const streamHasConnectedRef = useRef(false);
+  const [newDevice, setNewDevice] = useState<Host | null>(null);
+  const [newDeviceBusy, setNewDeviceBusy] = useState(false);
+  const openEventId = events.some((event) => event.id === expandedId) ? expandedId : null;
+  const openEventRef = useRef(openEventId);
+  openEventRef.current = openEventId;
+  const openRowRef = useRef<{ id: number; top: number } | null>(null);
   // The live stream reads the newest token (for reconnects) and filters (for
   // client-side matching) through refs, so token rotation and filter changes
   // do not tear the socket down. The server authenticates once per socket.
@@ -158,6 +177,44 @@ export function SecurityWorkspace({
     });
     return mapping;
   }, [graph.devices]);
+  const isDevice = useCallback((ip: string) => devicesByIp.has(ip.trim()), [devicesByIp]);
+  const addressInfo = useAddressInfo(accessToken, events, isDevice);
+  const hostFor = (ip: string | null): Host => ({ ip, device: (ip && devicesByIp.get(ip.trim())?.[0]) || null, info: ip ? addressInfo.get(ip) : undefined });
+  const groupsQuery = useApiQuery(accessToken ? () => api.topologyGroups(accessToken).catch(() => []) : null, [accessToken]);
+  const groups = groupsQuery.data ?? [];
+  const deviceFormQuery = useApiQuery(
+    accessToken && newDevice ? async () => {
+      const [sites, snmpProfiles, deviceTypes] = await Promise.all([
+        api.sites(accessToken).catch(() => []),
+        api.listSnmpProfiles(accessToken).catch(() => []),
+        api.listDeviceTypes(accessToken).catch(() => []),
+      ]);
+      return { sites, snmpProfiles, deviceTypes };
+    } : null,
+    [accessToken, newDevice !== null],
+  );
+
+  async function createDevice(payload: DevicePayload) {
+    if (!accessToken) return;
+    setNewDeviceBusy(true);
+    try {
+      const created = await createDeviceWithReservationConfirmation(accessToken, payload, confirmAction);
+      if (!created) return;
+      setNewDevice(null);
+      onDeviceChange(created);
+      toast.success("Device added");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add the device");
+    } finally {
+      setNewDeviceBusy(false);
+    }
+  }
+
+  function interfaceChip(name: string) {
+    const vlan = /(?:vlan|\.)0*(\d+)$/i.exec(name)?.[1];
+    const group = vlan ? groups.find((item) => item.vlan_id === vlan) : undefined;
+    return <EntityChip label={name} color={group?.color} colorKey={group?.name ?? name} />;
+  }
 
   useEffect(() => {
     if (!accessToken) {
@@ -207,6 +264,15 @@ export function SecurityWorkspace({
       tableRef.current.scrollTop = 0;
     }
   }, [events]);
+
+  // New rows are added above, so hold the event being read where it is.
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const row = table?.querySelector<HTMLElement>(".security-row-group--open");
+    const before = openRowRef.current;
+    openRowRef.current = table && row && openEventId !== null ? { id: openEventId, top: row.offsetTop } : null;
+    if (table && row && before && before.id === openEventId) table.scrollTop += row.offsetTop - before.top;
+  }, [events, openEventId]);
 
   useEffect(() => {
     if (!hasLiveToken || !liveTail) {
@@ -285,8 +351,12 @@ export function SecurityWorkspace({
         if (!eventMatchesFilters(payload, liveFiltersRef.current)) {
           return;
         }
-        pendingLiveScrollRef.current = autoScrollRef.current;
-        setEvents((current) => [payload, ...current.filter((existing) => existing.id !== payload.id)].slice(0, pageSize));
+        pendingLiveScrollRef.current = autoScrollRef.current && openEventRef.current === null;
+        setEvents((current) => {
+          const next = [payload, ...current.filter((existing) => existing.id !== payload.id)];
+          const reading = next.slice(pageSize).filter((existing) => existing.id === openEventRef.current);
+          return [...next.slice(0, pageSize), ...reading];
+        });
         setStatus((current) => (current ? { ...current, total_events: current.total_events + 1 } : current));
         setResultMeta((current) => (current ? { ...current, total: current.total + 1 } : current));
       };
@@ -434,21 +504,25 @@ export function SecurityWorkspace({
   }, [autoScroll, liveStreamState, liveTail, setTopbarNote, status]);
 
   const actionMix = useMemo(() => {
-    const blocked = events.filter((event) => /block|reject|drop/i.test(event.action ?? "")).length;
-    const passed = events.filter((event) => /pass|allow/i.test(event.action ?? "")).length;
+    const blocked = events.filter((event) => eventOutcome(event.action).kind === "blocked").length;
+    const passed = events.filter((event) => eventOutcome(event.action).kind === "passed").length;
     return { blocked, passed, other: events.length - blocked - passed, pct: events.length ? Math.round((blocked / events.length) * 100) : 0 };
   }, [events]);
-  const topSources = useMemo(() => {
+  const sourceCounts = useMemo(() => {
     const counts = new Map<string, { total: number; blocked: number }>();
     for (const event of events) {
       if (!event.src_ip) continue;
       const entry = counts.get(event.src_ip) ?? { total: 0, blocked: 0 };
       entry.total += 1;
-      if (/block|reject|drop/i.test(event.action ?? "")) entry.blocked += 1;
+      if (eventOutcome(event.action).kind === "blocked") entry.blocked += 1;
       counts.set(event.src_ip, entry);
     }
-    return [...counts.entries()].map(([ip, entry]) => ({ ip, ...entry })).sort((a, b) => b.total - a.total).slice(0, 5);
+    return counts;
   }, [events]);
+  const topSources = useMemo(
+    () => [...sourceCounts.entries()].map(([ip, entry]) => ({ ip, ...entry })).sort((a, b) => b.total - a.total).slice(0, 5),
+    [sourceCounts],
+  );
   const topSourceMax = topSources[0]?.total ?? 1;
 
   return (
@@ -577,8 +651,9 @@ export function SecurityWorkspace({
               <span className="security-results-range">Showing {total === 0 ? 0 : offset + 1}-{Math.min(offset + pageSize, total)}</span>
             </span>
           </div>
+          {events.length > 0 && <EventTimeline events={events} />}
           <div
-            className={`security-table${columnWidths ? " security-table--fixed" : ""}`}
+            className={`security-table${columnWidths ? " security-table--fixed" : ""}${openEventId !== null ? " security-table--reading" : ""}`}
             ref={tableRef}
             style={columnWidths ? ({
               "--security-grid-template": securityGridTemplate(columnWidths),
@@ -606,62 +681,58 @@ export function SecurityWorkspace({
               <div className="security-empty">No firewall events match the current filters.</div>
             ) : (
               events.map((event) => {
-                const relatedDevices = relatedDevicesForEvent(event, devicesByIp);
-                const primaryDevice = relatedDevices[0] ?? null;
+                const isOpen = expandedId === event.id;
+                const outcome = eventOutcome(event.action);
+                const service = eventService(event);
+                const [source, target] = [hostFor(event.src_ip), hostFor(event.dst_ip)];
+                const at = new Date(event.received_at);
                 return (
-                  <div key={event.id} className="security-row-group">
-                    <button
-                      className="security-row"
-                      type="button"
-                      onClick={() => {
-                        setExpandedId((current) => (current === event.id ? null : event.id));
-                        if (primaryDevice) {
-                          onJumpToTopologyDevice(primaryDevice.id);
-                        }
-                      }}
-                    >
-                      <span className="row-time">
-                        {expandedId === event.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                        {formatEventTime(event.received_at)}
+                  <div
+                    key={event.id}
+                    className={`security-row-group${outcome.kind === "blocked" ? " security-row-group--blocked" : ""}${isOpen ? " security-row-group--open" : ""}`}
+                  >
+                    <div className="security-row" onClick={() => setExpandedId(isOpen ? null : event.id)}>
+                      <span className="security-time">
+                        <button type="button" className="security-expand" aria-expanded={isOpen} aria-label={isOpen ? "Hide event details" : "Show event details"}>
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </button>
+                        <span className="security-when">
+                          <strong>{at.toLocaleTimeString([], { timeStyle: "medium" })}</strong>
+                          <small>{at.toLocaleDateString([], { day: "numeric", month: "short" })}</small>
+                        </span>
                       </span>
-                      <ClickableCell value={event.interface} onClick={() => applyFilter("interface", event.interface)} />
-                      <ClickableCell value={event.src_ip} onClick={() => applyFilter("src_ip", event.src_ip)} />
-                      <ClickableCell value={event.dst_ip} onClick={() => applyFilter("dst_ip", event.dst_ip)} />
-                      {primaryDevice ? (
-                        <ClickableCell
-                          className="topology-link-cell"
-                          value={deviceLabel(primaryDevice)}
-                          onClick={() => onJumpToTopologyDevice(primaryDevice.id)}
-                        />
-                      ) : (
-                        <span className="clickable-cell">-</span>
-                      )}
-                      <ClickableCell value={event.protocol} onClick={() => applyFilter("protocol", event.protocol)} />
-                      <ClickableCell value={event.src_port} onClick={() => applyFilter("src_port", event.src_port)} />
-                      <ClickableCell value={event.dst_port} onClick={() => applyFilter("dst_port", event.dst_port)} />
-                      <ClickableCell value={event.action} className={`action-pill ${event.action ?? "unknown"}`} onClick={() => applyFilter("action", event.action)} />
-                      <ClickableCell value={event.rule_id} onClick={() => applyFilter("q", event.rule_id)} />
-                      <ClickableCell value={event.reason} onClick={() => applyFilter("q", event.reason)} />
-                    </button>
-                    {expandedId === event.id && (
-                      <>
-                        {relatedDevices.length > 0 && (
-                          <div className="related-devices">
-                            <span>Related devices:</span>
-                            {relatedDevices.map((device) => (
-                              <button
-                                className="topology-jump-button"
-                                key={`${event.id}-${device.id}`}
-                                type="button"
-                                onClick={() => onJumpToTopologyDevice(device.id)}
-                              >
-                                {deviceLabel(device)}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        <pre className="raw-log">{event.raw_log}</pre>
-                      </>
+                      <span className="security-result">
+                        <ClickableCell className={`action-pill ${PILLS[outcome.kind]}`} title={`Show only ${outcome.label.toLowerCase()}`} onClick={() => applyFilter("action", event.action)}>
+                          <OutcomeIcon kind={outcome.kind} size={11} />{outcome.label}
+                        </ClickableCell>
+                      </span>
+                      <EventHost host={source} onFilter={() => applyFilter("src_ip", event.src_ip)} />
+                      <span className="security-target">
+                        <ArrowRight className="security-arrow" size={14} aria-hidden="true" />
+                        <EventHost host={target} onFilter={() => applyFilter("dst_ip", event.dst_ip)} />
+                      </span>
+                      <span className="security-service">
+                        <strong title={service.name}>{service.name}</strong>
+                        {service.detail && <small><ClickableCell title={`Show only port ${event.dst_port}`} onClick={() => applyFilter("dst_port", event.dst_port)}>{service.detail}</ClickableCell></small>}
+                      </span>
+                      <span className="security-interface">
+                        {event.interface && <ClickableCell title={`Show only ${event.interface}`} onClick={() => applyFilter("interface", event.interface)}>{interfaceChip(event.interface)}</ClickableCell>}
+                      </span>
+                      <span className="security-rule">
+                        {event.rule_id && <ClickableCell title={`Show only rule ${event.rule_id}`} onClick={() => applyFilter("q", event.rule_id)}>{event.rule_id}</ClickableCell>}
+                      </span>
+                    </div>
+                    {isOpen && (
+                      <EventDetails
+                        event={event}
+                        source={source}
+                        target={target}
+                        sameSource={{ ...(sourceCounts.get(event.src_ip ?? "") ?? { total: 0, blocked: 0 }), loaded: events.length }}
+                        groups={groups}
+                        onShowOnMap={onJumpToTopologyDevice}
+                        onAddDevice={canCreateDevice ? setNewDevice : undefined}
+                        onFilter={applyFilter}
+                      />
                     )}
                   </div>
                 );
@@ -713,6 +784,27 @@ export function SecurityWorkspace({
             <p className="tool-note">Saves the current filter set under this name. Saved searches are private to your account.</p>
           </form>
         </Modal>
+      )}
+      {newDevice && deviceFormQuery.data && accessToken && (
+        <DeviceForm
+          accessToken={accessToken}
+          busy={newDeviceBusy}
+          device={null}
+          cloneSource={null}
+          initialValues={{
+            ip_address: newDevice.ip ?? "",
+            hostname: newDevice.info?.source === "dhcp" ? newDevice.info.name ?? "" : "",
+            display_name: newDevice.info?.source === "reservation" ? newDevice.info.name : null,
+            mac_address: newDevice.info?.mac_address ?? null,
+            topology_group_id: newDevice.info?.network?.group_id ?? null,
+          }}
+          deviceTypes={deviceFormQuery.data.deviceTypes}
+          groups={groups}
+          snmpProfiles={deviceFormQuery.data.snmpProfiles}
+          sites={deviceFormQuery.data.sites}
+          onCancel={() => setNewDevice(null)}
+          onSubmit={createDevice}
+        />
       )}
     </section>
   );

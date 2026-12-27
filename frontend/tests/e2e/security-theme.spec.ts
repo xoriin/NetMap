@@ -168,7 +168,7 @@ test("Security event column widths resize, persist, and reset", async ({ page })
   await expect.poll(async () => (await widths())[1]).toBe(resized[1]);
   await page.locator(".security-col-resize-handle").nth(1).dblclick();
   await expect.poll(async () => (await widths())[1]).toBeLessThan(resized[1] - 40);
-  expect(await page.evaluate(() => window.localStorage.getItem("netmap.securityEventColumnWidths.v1"))).toBeNull();
+  expect(await page.evaluate(() => window.localStorage.getItem("netmap.securityEventColumnWidths.v2"))).toBeNull();
 });
 
 test("Security auto-scroll follows committed live rows without reconnecting the stream", async ({ page }) => {
