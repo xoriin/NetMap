@@ -27,3 +27,8 @@ export function comparePhoneDevices(healthFor: (device: Device) => DeviceHealth)
     Number(healthFor(b) === "offline") - Number(healthFor(a) === "offline")
     || deviceLabel(a).localeCompare(deviceLabel(b), undefined, { numeric: true, sensitivity: "base" });
 }
+
+export function phoneDeviceState(device: Device, health: DeviceHealth, summary: DeviceMonitorSummary | undefined): string {
+  if (health === "online" && device.expected_status !== "offline") return "Online";
+  return phoneDeviceValue(device, health, summary).replace(/^Down (?=\d)/, "Down for ");
+}

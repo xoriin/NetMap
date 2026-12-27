@@ -111,7 +111,7 @@ const DEVICE_TABS = [
 
 export function MobileSectionTabs({ currentRoute, user }: { currentRoute: AppRoute; user: User }) {
   const page = usePhonePage(currentRoute);
-  if (page.id === "device") return null;
+  if (page.id === "device" || page.id === "activity") return null;
   if (!DEVICE_TABS.some((tab) => tab.id === page.id)) return <WorkspaceSectionTabs currentRoute={currentRoute} user={user} />;
   return (
     <nav className="mobile-section-tabs mobile-section-tabs--joined" aria-label="Sections">

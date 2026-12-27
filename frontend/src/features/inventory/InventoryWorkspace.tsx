@@ -18,7 +18,7 @@ import {
 } from "./inventoryNavigation";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/Toast";
-import { Search, Star, ChevronDown, PieChart, Plus, Radar, SlidersHorizontal, Upload, X } from "lucide-react";
+import { Search, Star, ChevronDown, Pencil, PieChart, Plus, Radar, SlidersHorizontal, Upload, X } from "lucide-react";
 import { IconServer, IconWifi, IconWifiOff, IconTopologyRing } from "@tabler/icons-react";
 import {
   api,
@@ -94,7 +94,7 @@ function ipTitle(device: Device) {
 
 function readPhoneDevice(): number | null {
   const page = readPhonePage();
-  return page.id === "device" ? page.deviceId : null;
+  return page.id === "device" || page.id === "activity" ? page.deviceId : null;
 }
 
 export function InventoryWorkspace({
@@ -176,6 +176,7 @@ export function InventoryWorkspace({
   const [inventorySortDir, setInventorySortDir] = useState<"asc" | "desc">(() => readInventorySort().dir);
   const [inventorySearch, setInventorySearch] = useState("");
   const [showDeviceForm, setShowDeviceForm] = useState(false);
+  const [editingDevice, setEditingDevice] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [deviceSecuritySummary, setDeviceSecuritySummary] = useState<DeviceSecurityEventSummary | null>(null);
@@ -629,7 +630,9 @@ export function InventoryWorkspace({
       onDeviceChange(updated);
       toast.success("Device saved", { detail: deviceLabel(updated) });
     } catch (err) {
-      setInventoryError(err instanceof Error ? err.message : 'Unable to save device');
+      const message = err instanceof Error ? err.message : 'Unable to save device';
+      setInventoryError(message);
+      return message;
     } finally {
       setBusy(false);
     }
@@ -676,8 +679,14 @@ export function InventoryWorkspace({
   const setTopbarNote = useContext(TopbarNoteCtx);
 
   useEffect(() => {
+    if (phoneDevices && phoneDeviceId !== null) {
+      setTopbarNote(canWrite && selectedDeviceId === phoneDeviceId ? (
+        <button type="button" className="nm-btn nm-btn--icon" aria-label="Edit device" onClick={() => setEditingDevice(true)}><Pencil size={18} aria-hidden="true" /></button>
+      ) : "");
+      return;
+    }
     if (phoneDevices) {
-      setTopbarNote(phoneDeviceId === null && (canWrite || canManageDiscovery) ? (
+      setTopbarNote((canWrite || canManageDiscovery) ? (
         <ToolbarPopover menu align="end" className="phone-topbar-action" buttonClassName="nm-btn nm-btn--icon" panelClassName="nm-menu-panel" ariaLabel="Add devices" label={<Plus size={20} aria-hidden="true" />}>
           {canWrite && <ToolbarMenuItem icon={<Plus size={16} aria-hidden="true" />} onClick={() => setShowDeviceForm(true)}>Add a device</ToolbarMenuItem>}
           {canManageDiscovery && <ToolbarMenuItem icon={<Radar size={16} aria-hidden="true" />} onClick={() => setShowScanModal(true)}>Scan the network</ToolbarMenuItem>}
@@ -691,12 +700,12 @@ export function InventoryWorkspace({
         <span aria-hidden="true" />{livePingEnabled ? "Live" : "Paused"}
       </span>,
     );
-  }, [livePingEnabled, setTopbarNote, phoneDevices, phoneDeviceId, canWrite, canManageDiscovery]);
+  }, [livePingEnabled, setTopbarNote, phoneDevices, phoneDeviceId, selectedDeviceId, canWrite, canManageDiscovery]);
 
   useEffect(() => () => setTopbarNote(""), [setTopbarNote]);
 
   useEffect(() => {
-    const sync = () => { setInventoryView(readInventoryViewFromLocation()); setPhoneDeviceId(readPhoneDevice()); };
+    const sync = () => { setInventoryView(readInventoryViewFromLocation()); setPhoneDeviceId(readPhoneDevice()); setEditingDevice(false); };
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
     window.addEventListener(INVENTORY_VIEW_CHANGE_EVENT, sync);
@@ -763,10 +772,9 @@ export function InventoryWorkspace({
           onGraphChange={onGraphChange}
           liveStatus={selectedDeviceLive}
           monitorSummary={selectedMonitorSummary}
-          onSubmit={(payload) => submitDeviceUpdate(selectedDevice.id, payload)}
+          onSubmit={async (payload) => { await submitDeviceUpdate(selectedDevice.id, payload); }}
           securityLoading={deviceSecurityLoading}
           securitySummary={deviceSecuritySummary}
-          onDelete={phoneDevices ? () => void deleteSelected(new Set([selectedDevice.id])).then((deleted) => { if (deleted) goPhoneBack("/inventory"); }) : undefined}
         />
   );
   useEffect(() => {
@@ -797,6 +805,15 @@ export function InventoryWorkspace({
         <DeviceForm accessToken={accessToken} busy={busy} device={null} cloneSource={null} deviceTypes={deviceTypeOptions} groups={groups} snmpProfiles={snmpProfiles} sites={sites}
           onCancel={() => setShowDeviceForm(false)} onSubmit={submitNewDevice} />
       )}
+      {phoneDevices && editingDevice && selectedDevice && (
+        <DeviceForm accessToken={accessToken} busy={busy} device={selectedDevice} cloneSource={null} deviceTypes={deviceTypeOptions} groups={groups} snmpProfiles={snmpProfiles} sites={sites}
+          onCancel={() => setEditingDevice(false)}
+          onSubmit={async (payload) => {
+            const problem = await submitDeviceUpdate(selectedDevice.id, payload);
+            if (problem) toast.error(problem);
+            else setEditingDevice(false);
+          }} />
+      )}
       {showScanModal && (
         <DiscoveryModal accessToken={accessToken} onCancel={() => setShowScanModal(false)}
           canImport={canWrite}
@@ -818,10 +835,17 @@ export function InventoryWorkspace({
           { label: "Down", count: scopedDevices.filter((d) => healthFor(d) === "offline").length, on: statusFilter === "offline", onPick: () => { setStatusFilter("offline"); setFavouriteFilter(false); } },
           { label: "Favourites", count: scopedDevices.filter((d) => favouriteIds.has(d.id)).length, on: favouriteFilter, onPick: () => { setStatusFilter("all"); setFavouriteFilter(true); } },
         ]}
-        deviceDetails={deviceDetails}
+        activity={canViewSecurity && readPhonePage().id === "activity"}
+        device={selectedDevice && {
+          accessToken, busy, canViewSecurity, canWrite, device: selectedDevice, devices: graph.devices, favourite: favouriteIds.has(selectedDevice.id),
+          groupLabelFor: (device) => groupChipFor(device, groups)?.label, healthFor, relationships: graph.relationships,
+          securityLoading: deviceSecurityLoading, securitySummary: deviceSecuritySummary, sites, snmpProfiles, summaries: monitorSummaryByDeviceId,
+          onDelete: () => void deleteSelected(new Set([selectedDevice.id])).then((deleted) => { if (deleted) goPhoneBack("/inventory"); }),
+          onSubmit: (payload) => void submitDeviceUpdate(selectedDevice.id, payload),
+          onToggleFavourite: toggleFav,
+        }}
         deviceId={phoneDeviceId}
         devices={filteredDevices}
-        favourite={phoneDeviceId !== null && favouriteIds.has(phoneDeviceId)}
         filterCount={[selectedGroupFilter !== "all", selectedSiteFilter !== "all", selectedTypeFilter !== "all", !["all", "offline"].includes(statusFilter)].filter(Boolean).length}
         filters={[
           { label: "VLAN / group", value: selectedGroupFilter, options: groupFilterOptions, onChange: setSelectedGroupFilter },
@@ -836,7 +860,6 @@ export function InventoryWorkspace({
         total={graph.devices.length}
         onClearFilters={clearFilters}
         onSearch={setInventorySearch}
-        onToggleFavourite={toggleFav}
       />
       {dialogs}
     </>

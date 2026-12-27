@@ -47,7 +47,7 @@ test("Home opens with what is down and for how long", async ({ page }) => {
   await expect(state.locator(".phone-device")).toContainText(/AP Boardroom.*10\.20\.0\.13 · Wireless.*Down 1 h 15 min/);
   await state.locator(".phone-device").click();
   await expect(page).toHaveURL(/\/inventory#device-1$/);
-  await expect(page.getByRole("region", { name: "Device details" })).toContainText("AP Boardroom");
+  await expect(title(page)).toHaveText("AP Boardroom");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/overview$/);
 });
@@ -199,7 +199,7 @@ test("a device opens as its own page and Back keeps your place", async ({ page }
   await rows(page).filter({ hasText: "Core Switch A" }).click();
   await expect(page).toHaveURL(/#device-2$/);
   const details = page.getByRole("region", { name: "Device details" });
-  await expect(details).toContainText("Core Switch A");
+  await expect(title(page)).toHaveText("Core Switch A");
   await expect(rows(page)).toHaveCount(0);
   await expect(tabs(page)).toBeHidden();
   await details.getByRole("button", { name: "Add to favourites" }).click();

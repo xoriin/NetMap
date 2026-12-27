@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Search, SlidersHorizontal, Star } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import type { Device, DeviceMonitorSummary } from "../../api/client";
 import { Modal } from "../../components/Modal";
 import { SwatchSelect, type SwatchOption } from "../../components/SwatchSelect";
 import type { DeviceHealth } from "../../utils/deviceHealth";
+import { PhoneDevice, PhoneDeviceActivity, type PhoneDeviceProps } from "./PhoneDevice";
 import { PhoneDeviceRow } from "./PhoneRow";
 import { comparePhoneDevices } from "./phoneDevices";
 import { openPhonePage } from "./phoneNavigation";
@@ -15,15 +16,15 @@ export type PhoneFilter = { label: string; value: string; options: SwatchOption[
 export type PhoneChip = { label: string; count: number; on: boolean; onPick: () => void };
 
 export function PhoneDevices({
-  alert, chips, deviceDetails, deviceId, devices, favourite, filterCount, filters, groupLabelFor, healthFor, search, summaries, total,
-  onClearFilters, onSearch, onToggleFavourite,
+  activity, alert, chips, device, deviceId, devices, filterCount, filters, groupLabelFor, healthFor, search, summaries, total,
+  onClearFilters, onSearch,
 }: {
+  activity: boolean;
   alert: ReactNode;
   chips: PhoneChip[];
-  deviceDetails: ReactNode;
+  device: PhoneDeviceProps | null;
   deviceId: number | null;
   devices: Device[];
-  favourite: boolean;
   filterCount: number;
   filters: PhoneFilter[];
   groupLabelFor: (device: Device) => string | undefined;
@@ -33,7 +34,6 @@ export function PhoneDevices({
   total: number;
   onClearFilters: () => void;
   onSearch: (value: string) => void;
-  onToggleFavourite: (deviceId: number) => void;
 }) {
   const [shown, setShown] = useState(STEP);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -50,14 +50,8 @@ export function PhoneDevices({
   if (deviceId !== null) return (
     <section className="phone-page phone-details" aria-label="Device details">
       {alert}
-      {deviceDetails ? (
-        <>
-          <button type="button" className="nm-btn nm-btn--secondary" onClick={() => onToggleFavourite(deviceId)}>
-            <Star size={16} fill={favourite ? "currentColor" : "none"} aria-hidden="true" />{favourite ? "Remove from favourites" : "Add to favourites"}
-          </button>
-          <div className="details-panel inventory-device-sidebar"><div className="inventory-device-sidebar-body">{deviceDetails}</div></div>
-        </>
-      ) : total > 0 && <p className="phone-empty">This device is no longer here.</p>}
+      {device ? (activity ? <PhoneDeviceActivity {...device} /> : <PhoneDevice key={deviceId} {...device} />)
+        : total > 0 && <p className="phone-empty">This device is no longer here.</p>}
     </section>
   );
 

@@ -524,7 +524,7 @@ function WorkspaceApp() {
       />
       <section className="app-main">
         {isPhone
-          ? <PhoneTopbar currentRoute={currentRoute} note={topbarNote} user={user} />
+          ? <PhoneTopbar currentRoute={currentRoute} devices={graph.devices} note={topbarNote} user={user} />
           : <AppTopbar currentRoute={currentRoute} user={user} note={topbarNote} />}
         {isPhone && <MobileSectionTabs currentRoute={currentRoute} user={user} />}
         <TopbarNoteCtx.Provider value={setTopbarNote}>

@@ -38,7 +38,8 @@ async function open(page: Page, { where = "topology", theme = "dark", width = 16
     await page.goto("/inventory#devices");
     await page.locator(width > 760 ? '[aria-label="Open bitwarden details"]' : ".phone-device").click();
   }
-  await page.locator(".device-detail-tab", { hasText: "Activity" }).click();
+  if (where !== "topology" && width <= 760) await page.getByRole("link", { name: "Firewall activity" }).click();
+  else await page.locator(".device-detail-tab", { hasText: "Activity" }).click();
 }
 const events = (page: Page) => page.locator(".device-security-panel .nm-event-list li");
 
@@ -95,7 +96,7 @@ for (const where of ["topology", "inventory"]) for (const theme of ["light", "da
       while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
       const behind = light(rgb(getComputedStyle(back!).backgroundColor));
       const ratio = (el: Element) => { const own = light(rgb(getComputedStyle(el).color)); return (Math.max(own, behind) + 0.05) / (Math.min(own, behind) + 0.05); };
-      const outer = panel.closest(".details-panel, aside, [role=complementary]")!.getBoundingClientRect();
+      const outer = panel.closest(".details-panel, aside, [role=complementary], .phone-card")!.getBoundingClientRect();
       const texts = [...panel.querySelectorAll("strong, small, time, h4, .nm-chart-legend li, .nm-chart-legend strong")];
       return {
         contrast: Math.min(...texts.map(ratio)),

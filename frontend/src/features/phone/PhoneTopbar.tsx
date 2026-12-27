@@ -2,17 +2,19 @@ import type { ReactNode } from "react";
 import { ChevronLeft, Search } from "lucide-react";
 import type { AppRoute } from "../../routes";
 import { AppTopbar } from "../../Sidebar";
-import type { User } from "../../api/client";
+import type { Device, User } from "../../api/client";
+import { deviceLabel } from "../../utils/format";
 import { goPhoneBack, openPhonePage, usePhonePage, type PhonePage } from "./phoneNavigation";
 
 const TITLES: Partial<Record<PhonePage["id"], string>> = {
-  home: "Home", charts: "Charts", devices: "Devices", device: "Device", endpoints: "Devices", cloud: "Devices",
+  home: "Home", charts: "Charts", devices: "Devices", device: "Device", activity: "Firewall activity", endpoints: "Devices", cloud: "Devices",
 };
 
 /** The normal page header with the phone's Back button and page action laid over it. */
-export function PhoneTopbar({ currentRoute, note, user }: { currentRoute: AppRoute; note: ReactNode; user: User }) {
+export function PhoneTopbar({ currentRoute, devices, note, user }: { currentRoute: AppRoute; devices: Device[]; note: ReactNode; user: User }) {
   const page = usePhonePage(currentRoute);
-  const parent = page.id === "device" ? "/inventory" : page.id === "charts" ? "/overview" : null;
+  const device = page.id === "device" ? devices.find((item) => item.id === page.deviceId) : undefined;
+  const parent = page.id === "device" ? "/inventory" : page.id === "activity" ? `/inventory#device-${page.deviceId}` : page.id === "charts" ? "/overview" : null;
   return (
     <div className={`phone-topbar${parent ? " phone-topbar--sub" : ""}${page.id === "home" ? " phone-topbar--home" : ""}`}>
       {parent && (
@@ -20,13 +22,13 @@ export function PhoneTopbar({ currentRoute, note, user }: { currentRoute: AppRou
           <ChevronLeft size={22} aria-hidden="true" />
         </button>
       )}
-      <AppTopbar currentRoute={currentRoute} user={user} note={note} title={TITLES[page.id]} />
+      <AppTopbar currentRoute={currentRoute} user={user} note={note} title={device ? deviceLabel(device) : TITLES[page.id]} />
       {page.id === "home" && (
         <button type="button" className="nm-btn nm-btn--icon" aria-label="Search devices" onClick={() => openPhonePage("/inventory", { phoneSearch: true })}>
           <Search size={20} aria-hidden="true" />
         </button>
       )}
-      {page.id === "devices" && note}
+      {(page.id === "devices" || page.id === "device") && note}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type { AppRoute } from "../../routes";
 
 export type PhonePage =
   | { id: "home" | "charts" | "devices" | "endpoints" | "cloud" | "other" }
-  | { id: "device"; deviceId: number };
+  | { id: "device" | "activity"; deviceId: number };
 
 export function readPhonePage(): PhonePage {
   const { pathname, hash } = window.location;
@@ -11,8 +11,8 @@ export function readPhonePage(): PhonePage {
   if (pathname === "/monitoring" && (hash === "#endpoints" || hash === "#monitors")) return { id: "endpoints" };
   if (pathname !== "/inventory") return { id: "other" };
   if (hash === "#cloud-assets") return { id: "cloud" };
-  const device = /^#device-(\d+)$/.exec(hash);
-  return device ? { id: "device", deviceId: Number(device[1]) } : { id: "devices" };
+  const device = /^#device-(\d+)(-activity)?$/.exec(hash);
+  return device ? { id: device[2] ? "activity" : "device", deviceId: Number(device[1]) } : { id: "devices" };
 }
 
 export function usePhonePage(currentRoute: AppRoute): PhonePage {

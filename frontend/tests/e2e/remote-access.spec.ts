@@ -170,13 +170,14 @@ test("someone who can only view sees no Connect line when no port is open", asyn
   await expect(settings(page)).toHaveCount(0);
 });
 
-test("the buttons stay inside the panel on a phone", async ({ page }) => {
+test("the buttons are full size on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { row } = await openDevice(page, { remote_access: { ...access, ssh: true, rdp: true } }, { open: { ssh: true, rdp: true } });
-  await expect(row.getByRole("button", { name: "RDP" })).toBeVisible();
-  const panel = (await page.locator(".inventory-device-sidebar").boundingBox())!;
-  const last = (await row.getByRole("button", { name: "Remote access settings" }).boundingBox())!;
-  expect(panel.x + panel.width - (last.x + last.width)).toBeGreaterThanOrEqual(8);
+  await openDevice(page, { remote_access: { ...access, ssh: true, rdp: true } }, { open: { ssh: true, rdp: true } });
+  for (const button of [page.getByRole("link", { name: "SSH" }), page.getByRole("button", { name: "RDP" })]) {
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(382);
+  }
 });
 
 test("Topology shows the same line, and a clone keeps the settings", async ({ page }) => {
