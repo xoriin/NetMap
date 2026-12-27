@@ -20,6 +20,7 @@ import { SetupView } from "./features/auth/SetupView";
 import { LoginView } from "./features/auth/LoginView";
 import { AuthTextReveal } from "./features/auth/AuthTextReveal";
 import { ResetPasswordView } from "./features/auth/ResetPasswordView";
+import { SignOutDeviceView } from "./features/auth/SignOutDeviceView";
 import { type SsoCallback, consumeSsoCallback, discardSsoProfileNotice } from "./features/auth/ssoCallback";
 import { Sidebar, AppTopbar, clearStickySidebarMenus } from "./Sidebar";
 import { MobileMoreSheet, MobileSectionTabs, MobileTabBar } from "./MobileNav";
@@ -68,6 +69,7 @@ function WorkspaceApp() {
     const params = new URLSearchParams(window.location.search);
     return params.get("reset_token");
   });
+  const [signOutToken, setSignOutToken] = useState<string | null>(() => new URLSearchParams(window.location.search).get("signout_token"));
 
   useEffect(() => { setMoreOpen(false); }, [currentRoute, isPhone]);
 
@@ -80,11 +82,12 @@ function WorkspaceApp() {
 
   const screen = useMemo(() => {
     if (resetToken) return "reset-password";
+    if (signOutToken) return "sign-out-device";
     if (loading || needsSetup === null) return "loading";
     if (needsSetup) return "setup";
     if (!accessToken || !user) return "login";
     return "dashboard";
-  }, [accessToken, loading, needsSetup, user, resetToken]);
+  }, [accessToken, loading, needsSetup, user, resetToken, signOutToken]);
 
   // The callback result is shown once: on the sign-in screen when signed out,
   // otherwise on Profile. Clear it so a later sign-out doesn't show it again.
@@ -96,6 +99,7 @@ function WorkspaceApp() {
   const documentTitle = useMemo(() => {
     if (screen === "dashboard") return routeDocumentTitle(currentRoute);
     if (screen === "reset-password") return "Reset password";
+    if (screen === "sign-out-device") return "Sign out device";
     if (screen === "setup") return "Setup";
     if (screen === "login") return "Login";
     return "Loading";
@@ -458,6 +462,7 @@ function WorkspaceApp() {
                 ssoError={ssoCallback.notice?.tone === "error" ? ssoCallback.notice.message : null}
               />
             )}
+            {screen === "sign-out-device" && <SignOutDeviceView token={signOutToken!} onClose={() => setSignOutToken(null)} />}
             {screen === "reset-password" && (
               <ResetPasswordView
                 resetToken={resetToken!}

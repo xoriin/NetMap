@@ -1019,8 +1019,8 @@ export function ProfileWorkspace({
                   <strong>New sign-in emails</strong>
                   <span>
                     {user.email
-                      ? "Email me when my account signs in from a device it has not seen before."
-                      : "Add an email address above to receive an email when your account signs in from a new device."}
+                      ? "Email me when my account signs in from a new device or a new country."
+                      : "Add an email address above to receive an email when your account signs in from a new device or a new country."}
                   </span>
                 </div>
                 <div className="profile-pref-control">

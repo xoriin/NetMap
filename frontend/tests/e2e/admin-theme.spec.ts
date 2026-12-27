@@ -366,7 +366,8 @@ test("Security sends only the new sign-in email switch when it is toggled", asyn
   });
   await page.goto("/admin#security");
   const panel = page.locator(".admin-panel").filter({ has: page.getByRole("heading", { name: "Sign-In Alerts" }) });
-  const box = panel.getByLabel("Email users when they sign in from a new device");
+  const box = panel.getByLabel("Email users when they sign in from a new device or country");
+  await expect(panel.getByRole("link", { name: "DB-IP" })).toHaveAttribute("href", "https://db-ip.com");
   await expect(box).toBeChecked();
   await box.uncheck();
   await expect(page.getByText("New sign-in emails turned off", { exact: true })).toBeVisible();

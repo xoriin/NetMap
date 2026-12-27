@@ -507,44 +507,59 @@ def new_device_sign_in_email(
     email: str,
     when: str,
     device: str,
-    ip: str,
+    location: str,
+    place: str,
     method: str,
+    new_device: bool = True,
+    country_known: bool = False,
+    has_password: bool = True,
+    sign_out_link: str = "",
     app_name: str = "NetMap",
 ) -> Callable[[], str] | None:
-    """Build the new-device notice in the request (settings are read here) and
-    return a callable that sends it, so the caller can send it off the request."""
+    """Build the new-device or new-country notice in the request (settings are read
+    here) and return a callable that sends it, so the caller can send it off the request."""
     s = _load_account_email_settings(db)
     if not s.get("smtp_host") or not email:
         return None
     name = display_name or username
-    support = _support_contact_line(db)
+    source = f" from {place}" if place else ""
+    if new_device:
+        opening = f"A new device just signed in to your {app_name} account{source}."
+    else:
+        opening = f"Your {app_name} account was just signed in to{source}, a country it has not been used in before."
+    if has_password:
+        secure = "then change your password" if sign_out_link else "change your password, which signs out every device, then tell your administrator"
+    else:
+        secure = "secure your account with your single sign-on provider"
+        secure = f"then {secure}" if sign_out_link else f"tell your administrator and {secure}"
+    advice = f"If you don't recognise it, {'sign it out below, ' if sign_out_link else ''}{secure}."
+    rows = (("Sign-in type", method[:1].upper() + method[1:]), ("Device type", device), ("Location", location), ("Time", when))
+    note = "If this was you, there is nothing to do."
+    credit = None
+    if country_known:
+        note += " The country comes from the IP address, so a VPN or mobile network can make it wrong. Country data by"
+        credit = ("DB-IP.com", "https://db-ip.com")
+    details = "\n".join(f"{label}: {value}" for label, value in rows)
     body = (
-        f"Hi {name},\n\n"
-        f"Your {app_name} account just signed in from a device it has not seen before.\n\n"
-        f"When: {when}\n"
-        f"Device: {device}\n"
-        f"IP address: {ip}\n"
-        f"Signed in with: {method}\n\n"
-        f"If this was you, there is nothing to do. If it was not, change your password and "
-        f"sign out the device from your Profile, then tell your administrator.\n\n"
-        f"{support}"
-        f"— {app_name}"
+        f"Hi {name},\n\n{opening} {advice}\n\n{details}\n\n"
+        + (f"To sign out this device straight away, open this link:\n{sign_out_link}\n\n" if sign_out_link else "")
+        + f"{note}{f' {credit[0]} ({credit[1]}).' if credit else ''}\n\n{_support_contact_line(db)}— {app_name}"
     )
-    message = {**s, "smtp_to": email}
     content = EmailContent(
         eyebrow="Account security",
         heading="New sign-in to your account",
-        paragraphs=(
-            f"Hi {name},",
-            f"Your {app_name} account just signed in from a device it has not seen before.",
-        ),
-        detail_title=f"{device} · {ip}",
-        detail_text=f"{when} · signed in with {method}",
-        action_label=f"Review your devices in {app_name}",
-        action_url=s.get("email_brand_url", ""),
-        note="If this was you, there is nothing to do. If it was not, change your password and sign out the device from your Profile, then tell your administrator.",
+        paragraphs=(f"Hi {name},", f"{opening} {advice}"),
+        detail_rows=rows,
+        action_intro="To sign out this device straight away, use the button below.",
+        action_label="Sign out this device" if sign_out_link else "",
+        action_url=sign_out_link,
+        action_fallback=True,
+        note=note,
+        credit=credit,
     )
-    return lambda: _send_smtp(body, message, subject=f"{app_name} — New sign-in to your account", content=content)
+    subject = f"{app_name} — New sign-in from {place}" if country_known else f"{app_name} — New sign-in to your account"
+    message = {**s, "smtp_to": email}
+    return lambda: _send_smtp(body, message, subject=subject, content=content)
 
 
 def send_welcome_email(

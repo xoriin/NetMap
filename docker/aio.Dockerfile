@@ -78,6 +78,7 @@ RUN pip install --no-cache-dir --upgrade pip \
        "httpx>=0.27.0" \
        "pyotp~=2.9" \
        "tinycss2~=1.4" \
+       "maxminddb>=3.0.0" \
   && python -m pip uninstall -y pip setuptools
 
 COPY backend/app ./app

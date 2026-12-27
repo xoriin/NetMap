@@ -11,7 +11,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_super_admin, require_user_manage
 from app.core.config import settings
 from app.core.network import request_client_ip
-from app.services.auth.devices import record_sign_in_device, send_notice_later, set_device_cookie
+from app.services.auth.devices import (
+    read_sign_out_token,
+    record_sign_in_device,
+    send_notice_later,
+    set_device_cookie,
+    sign_out_from_link,
+)
 from app.core.security import (
     create_access_token,
     create_password_reset_token,
@@ -39,6 +45,8 @@ from app.schemas.auth import (
     RefreshRequest,
     ResetPasswordRequest,
     SetupStatus,
+    SignInNoticeRead,
+    SignInNoticeRequest,
     TokenPair,
     TotpChallengeRequest,
     TotpCodeRequest,
@@ -149,7 +157,10 @@ def _complete_login(
         target=f"user:{user.username}",
         detail=f"ip={client_ip or '-'} method={method}",
     )
-    device_token, notice = record_sign_in_device(db, user, request, client_ip=client_ip, method=method)
+    device_token, notice = record_sign_in_device(
+        db, user, request, client_ip=client_ip, method=method,
+        session_id=(decode_token(access_token, "access") or {}).get("sid"),
+    )
     db.commit()
     send_notice_later(notice)
     set_device_cookie(response, device_token)
@@ -1104,3 +1115,32 @@ def reset_password_with_token(
         target=f"user:{user.username}",
     )
     db.commit()
+
+
+def _sign_in_notice(db: Session, token: str) -> tuple[dict, bool]:
+    found = read_sign_out_token(db, token)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This link has expired or is not valid")
+    return found
+
+
+# POST, so the token stays out of access logs. Opening the page only reads: mail scanners follow links.
+@router.post("/auth/sign-in-notice", response_model=SignInNoticeRead)
+def read_sign_in_notice(payload: SignInNoticeRequest, db: Annotated[Session, Depends(get_db)]) -> SignInNoticeRead:
+    claims, active = _sign_in_notice(db, payload.token)
+    user = db.get(User, int(claims["sub"]))
+    return SignInNoticeRead(
+        device=claims["device"],
+        place=claims["place"],
+        signed_in_at=datetime.fromtimestamp(int(claims["iat"]), tz=timezone.utc),
+        active=active,
+        has_password=user is None or bool(user.has_local_password),
+    )
+
+
+@router.post("/auth/sign-in-notice/sign-out", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out_noticed_device(payload: SignInNoticeRequest, db: Annotated[Session, Depends(get_db)]) -> None:
+    claims, active = _sign_in_notice(db, payload.token)
+    if active:
+        sign_out_from_link(db, claims)
+        db.commit()

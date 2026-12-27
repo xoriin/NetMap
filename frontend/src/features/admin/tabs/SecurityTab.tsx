@@ -447,8 +447,8 @@ function SignInAlertsPanel({ accessToken }: { accessToken: string }) {
             onChange={(e) => void toggle(e.target.checked)}
           />
           <span className="tool-form-check-copy">
-            <span>Email users when they sign in from a new device</span>
-            <span className="tool-note">Sent to the account's email address through the account email server. Each user can also turn it off on their Profile.</span>
+            <span>Email users when they sign in from a new device or country</span>
+            <span className="tool-note">Sent to the account's email address through the account email server. Each user can also turn it off on their Profile. The country is looked up inside NetMap with data by <a href="https://db-ip.com" target="_blank" rel="noreferrer">DB-IP</a>, so no addresses are sent out. Behind a reverse proxy, NetMap needs TRUSTED_PROXY_IPS to see where people sign in from.</span>
           </span>
         </label>
       </div>

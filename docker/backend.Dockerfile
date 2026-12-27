@@ -37,7 +37,8 @@ RUN pip install --no-cache-dir --upgrade pip \
        "apprise~=1.9" \
        "httpx>=0.27.0" \
        "pyotp~=2.9" \
-       "tinycss2~=1.4"
+       "tinycss2~=1.4" \
+       "maxminddb>=3.0.0"
 
 COPY backend/app ./app
 

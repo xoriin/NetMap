@@ -458,7 +458,7 @@ test("new sign-in emails can be turned off and on from Preferences", async ({ pa
   const toggle = page.getByRole("button", { name: "New sign-in emails", exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(toggle).toHaveClass(/nm-btn--active/);
-  await expect(page.getByText("Email me when my account signs in from a device it has not seen before.")).toBeVisible();
+  await expect(page.getByText("Email me when my account signs in from a new device or a new country.")).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(toggle).toHaveText("Disabled");
@@ -470,5 +470,5 @@ test("new sign-in emails can be turned off and on from Preferences", async ({ pa
 test("new sign-in emails explain that an email address is needed", async ({ page }) => {
   await setupProfileMocks(page, { email: null });
   await page.goto("/profile");
-  await expect(page.getByText("Add an email address above to receive an email when your account signs in from a new device.")).toBeVisible();
+  await expect(page.getByText("Add an email address above to receive an email when your account signs in from a new device or a new country.")).toBeVisible();
 });

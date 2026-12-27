@@ -95,7 +95,7 @@ def test_first_browser_is_remembered_silently_and_a_second_one_is_emailed(env):
     assert notice["email"] == "alice@example.com"
     assert notice["device"] == "Safari on iPhone"
     assert notice["method"] == "password"
-    assert notice["ip"]
+    assert notice["location"]
     assert db.scalar(select(AuditLog.action).where(AuditLog.action == "auth.new_device_notice")) == "auth.new_device_notice"
 
     _sign_in(browsers["safari"])
@@ -141,7 +141,7 @@ def test_two_factor_sign_in_is_checked_after_the_code(env):
         assert response.status_code == 200, response.text
         db.execute(text("UPDATE users SET totp_last_step = NULL"))
         db.commit()
-    assert [notice["method"] for notice in sent] == ["password and an authentication code"]
+    assert [notice["method"] for notice in sent] == ["password and authentication code"]
 
 
 @pytest.mark.parametrize("opt_out", ["user", "admin", "no_email"])
@@ -211,7 +211,7 @@ def test_email_lists_the_sign_in_and_needs_smtp(monkeypatch):
     db = memory_factory()()
     assert notifications.new_device_sign_in_email(
         db, username="alice", display_name=None, email="alice@example.com",
-        when="31 Oct 2026, 08:00 UTC", device="Safari on iPhone", ip="203.0.113.9", method="password",
+        when="31 Oct 2026, 08:00 UTC", device="Safari on iPhone", location="Germany (88.198.0.1)", place="Germany", method="password",
     ) is None
     db.add_all([SystemSetting(key="smtp_host", value="smtp.example"), SystemSetting(key="smtp_to", value="ops@example.com")])
     db.commit()
@@ -219,13 +219,14 @@ def test_email_lists_the_sign_in_and_needs_smtp(monkeypatch):
     monkeypatch.setattr(notifications, "_send_smtp", lambda body, settings, **kwargs: captured.update(body=body, settings=settings, **kwargs) or "ok")
     send = notifications.new_device_sign_in_email(
         db, username="alice", display_name="Alice", email="alice@example.com",
-        when="31 Oct 2026, 08:00 UTC", device="Safari on iPhone", ip="203.0.113.9", method="password", app_name="Acme NetMap",
+        when="31 Oct 2026, 08:00 UTC", device="Safari on iPhone", location="Germany (88.198.0.1)", place="Germany", country_known=True,
+        method="password", app_name="Acme NetMap", sign_out_link="https://netmap.example?signout_token=abc",
     )
     assert captured == {}
     send()
     assert captured["settings"]["smtp_to"] == "alice@example.com"
-    assert captured["subject"] == "Acme NetMap — New sign-in to your account"
-    for fact in ("31 Oct 2026, 08:00 UTC", "Safari on iPhone", "203.0.113.9", "password", "Hi Alice"):
+    assert captured["subject"] == "Acme NetMap — New sign-in from Germany"
+    for fact in ("31 Oct 2026, 08:00 UTC", "Safari on iPhone", "Germany (88.198.0.1)", "Password", "Hi Alice", "signout_token=abc"):
         assert fact in captured["body"]
     assert captured["content"].heading == "New sign-in to your account"
 

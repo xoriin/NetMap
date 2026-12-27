@@ -16,6 +16,8 @@ _EXEMPT_PATHS = frozenset({
     "/api/v1/auth/login/totp/setup/confirm",
     "/api/v1/auth/forgot-password",
     "/api/v1/auth/reset-password",
+    "/api/v1/auth/sign-in-notice",
+    "/api/v1/auth/sign-in-notice/sign-out",
     "/api/v1/setup/admin",
 })
 

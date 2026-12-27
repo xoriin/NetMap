@@ -45,6 +45,10 @@ class EmailContent:
     action_label: str = ""
     action_url: str = ""
     note: str = ""
+    detail_rows: tuple[tuple[str, str], ...] = ()
+    action_intro: str = ""
+    action_fallback: bool = False
+    credit: tuple[str, str] | None = None
 
 
 def load_email_branding_settings(db: Session) -> dict[str, str]:
@@ -157,6 +161,15 @@ def _render_html(plain_text: str, settings: dict[str, str], content: EmailConten
             f'<strong style="display:block;color:#1a2c38;font-weight:600;">{escape(content.detail_title)}</strong>'
             f'{escape(content.detail_text)}</div>'
         )
+    if content.detail_rows:
+        rows = "<br>".join(
+            f'<strong style="color:#1a2c38;font-weight:600;">{escape(label)}:</strong> {escape(value)}'
+            for label, value in content.detail_rows
+        )
+        detail = (
+            f'<div style="margin:20px 0;padding:14px 16px;border-left:3px solid {accent};'
+            f'border-radius:0 6px 6px 0;background:#ecf1f6;color:#4a6070;">{rows}</div>'
+        )
     action = ""
     if content.action_label and _safe_http_url(content.action_url):
         action = (
@@ -165,8 +178,18 @@ def _render_html(plain_text: str, settings: dict[str, str], content: EmailConten
             'font-weight:600;box-shadow:0 3px 12px rgba(29,100,114,.28);">'
             + escape(content.action_label) + '</a>'
         )
+        if content.action_intro:
+            action = f'<p style="margin:0 0 16px;color:#4a6070;">{escape(content.action_intro)}</p>{action}'
+        if content.action_fallback:
+            action += (
+                '<p style="margin:0 0 16px;color:#4a6070;">If the button does not work, <a href="'
+                + escape(content.action_url, quote=True) + '" style="color:#0d5963;">click here</a>.</p>'
+            )
+    credit = ""
+    if content.credit and _safe_http_url(content.credit[1]):
+        credit = f' <a href="{escape(content.credit[1], quote=True)}" style="color:#7a96a8;">{escape(content.credit[0])}</a>.'
     note = (
-        f'<p style="margin:0;color:#7a96a8;font-size:12px;">{escape(content.note)}</p>'
+        f'<p style="margin:0;color:#7a96a8;font-size:12px;">{escape(content.note)}{credit}</p>'
         if content.note else ""
     )
     footer = _render_footer(settings, safe_name)

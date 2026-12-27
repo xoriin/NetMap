@@ -94,6 +94,15 @@ export type LoginResult = TokenPair | MfaChallenge;
 export type TotpSetup = { secret: string; otpauth_uri: string };
 export type TotpCodes = { recovery_codes: string[]; access_token?: string | null };
 
+/** The sign-in an emailed "Sign out this device" link belongs to. */
+export type SignInNotice = {
+  device: string;
+  place: string;
+  signed_in_at: string;
+  active: boolean;
+  has_password: boolean;
+};
+
 /** A single sign-on identity linked to the signed-in user (GET /auth/me/identities). Datetimes are UTC. */
 export type LinkedIdentity = {
   id: number;
@@ -2525,6 +2534,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ reset_token: resetToken, new_password: newPassword }),
     }),
+  signInNotice: (noticeToken: string) =>
+    request<SignInNotice>("/api/v1/auth/sign-in-notice", { method: "POST", body: JSON.stringify({ token: noticeToken }) }),
+  signOutNoticedDevice: (noticeToken: string) =>
+    request<void>("/api/v1/auth/sign-in-notice/sign-out", { method: "POST", body: JSON.stringify({ token: noticeToken }) }),
   forceLogoutUser: (token: string, userId: number) =>
     request<void>(`/api/v1/auth/users/${userId}/sessions`, {
       method: "DELETE",

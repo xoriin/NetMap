@@ -159,6 +159,18 @@ class ForgotPasswordRequest(BaseModel):
     username_or_email: str = Field(min_length=1, max_length=254)
 
 
+class SignInNoticeRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=4096)
+
+
+class SignInNoticeRead(BaseModel):
+    device: str
+    place: str
+    signed_in_at: UtcDatetime
+    active: bool
+    has_password: bool
+
+
 class ResetPasswordRequest(BaseModel):
     reset_token: str = Field(min_length=1)
     new_password: str = Field(min_length=12, max_length=256)
