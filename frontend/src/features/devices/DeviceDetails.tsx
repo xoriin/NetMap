@@ -30,7 +30,9 @@ import {
   type AlertSnooze,
   api,
 } from "../../api/client";
-import { deviceLabel, statusColor, formatDeviceTypeLabel, deviceVlanDisplay, formatEventTime } from "../../utils/format";
+import { deviceLabel, statusColor, formatDeviceTypeLabel, deviceVlanDisplay } from "../../utils/format";
+import { EventList } from "../../components/EventList";
+import { DeviceActivity } from "./DeviceActivity";
 import { MonitorTargetModal } from "./MonitorTargetFields";
 import { visibleRemoteAccess } from "../../utils/remoteAccess";
 import { RemoteAccessModal, RemoteAccessRow, useRemotePorts } from "./RemoteAccess";
@@ -639,14 +641,13 @@ export function DeviceDetails({
       {snmpError && <p className="details-edit-hint">{snmpError}</p>}
       {snmpPreview && (
         <div className="device-security-panel">
-          <p className="dash-empty">{snmpPreview.changes.length} SNMP ARP change{snmpPreview.changes.length === 1 ? "" : "s"} found.</p>
-          {snmpPreview.changes.slice(0, 12).map((change) => (
-            <div className="device-event-row" key={`${change.device_id}-${change.field}`}>
-              <span className="nm-ip">{change.ip_address}</span>
-              <span>{change.field}</span>
-              <span>{change.current || "empty"} → {change.suggested}</span>
-            </div>
-          ))}
+          <p className="tool-note device-activity-empty">{snmpPreview.changes.length} SNMP ARP change{snmpPreview.changes.length === 1 ? "" : "s"} found.</p>
+          {snmpPreview.changes.length > 0 && (
+            <EventList empty="" rows={snmpPreview.changes.slice(0, 12).map((change) => ({
+              key: `${change.device_id}-${change.field}`, tone: "unknown" as const, title: change.ip_address,
+              detail: `${change.field}: ${change.current || "empty"} → ${change.suggested}`,
+            }))} />
+          )}
           {snmpPreview.changes.length > 0 && (
             <div className="detail-actions detail-actions--device">
               <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" disabled={snmpBusy} onClick={() => void applySnmpEnrichment()}>
@@ -664,30 +665,9 @@ export function DeviceDetails({
           {securityLoading ? (
             <TableSkeleton rows={6} columns={4} />
           ) : securitySummary ? (
-            <>
-              <dl className="security-summary-list">
-                <dt>Blocked</dt><dd>{securitySummary.blocked_count}</dd>
-                <dt>Passed</dt><dd>{securitySummary.passed_count}</dd>
-                <dt>Total</dt><dd>{securitySummary.total_count}</dd>
-                <dt>Last seen</dt>
-                <dd>{securitySummary.last_seen_event_time ? formatEventTime(securitySummary.last_seen_event_time) : "No recent events"}</dd>
-              </dl>
-              {securitySummary.events.length === 0 ? (
-                <p className="dash-empty">No events in the last {securitySummary.window_hours} hours.</p>
-              ) : (
-                <div className="device-event-list">
-                  {securitySummary.events.map((event) => (
-                    <div className="device-event-row" key={`device-event-${event.id}`}>
-                      <span>{formatEventTime(event.received_at)}</span>
-                      <span>{event.action || "-"}</span>
-                      <span>{event.src_ip || "-"} → {event.dst_ip || "-"}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
+            <DeviceActivity summary={securitySummary} />
           ) : (
-            <p className="dash-empty">No security data for this device.</p>
+            <p className="tool-note device-activity-empty">No security data for this device.</p>
           )}
         </div>
       )}

@@ -553,7 +553,6 @@ body.theme-dark .device-detail-tabs { border-color: color-mix(in srgb, var(--nm-
 body.theme-dark .device-detail-tab { color: var(--nm-text-faint); }
 body.theme-dark .device-detail-tab:hover { color: var(--nm-modal-label); }
 body.theme-dark .device-detail-tab.active { color: var(--nm-accent-strong); border-bottom-color: var(--nm-accent-strong); }
-body.theme-dark .device-security-panel { border-color: color-mix(in srgb, var(--nm-border-strong) 50%, transparent); }
 
 body.theme-dark .details-inline-input {
   background: var(--nm-modal-input);
@@ -1224,10 +1223,6 @@ body.theme-dark .topology-toolbar p {
 
   .inv-pagination-info {
     flex: 1 1 100%;
-  }
-
-  .device-event-row {
-    grid-template-columns: 1fr;
   }
 
   .scan-observation-row {

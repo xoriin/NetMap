@@ -541,8 +541,7 @@ body.route-topology .graph-surface {
 }
 
 .overlay-controls,
-.related-devices,
-.device-event-list {
+.related-devices {
   display: flex;
   gap: 10px;
 }
@@ -2896,8 +2895,69 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
   line-height: 1.5;
 }
 
-.device-security-panel {
-  padding-top: 14px;
+body.route-inventory .details-panel .device-security-panel {
+  margin: 0 -18px;
+}
+
+.device-security-panel .nm-event-list strong {
+  overflow-wrap: anywhere;
+}
+
+.device-activity-summary {
+  padding: var(--nm-space-4) 18px;
+  border-bottom: 1px solid var(--nm-border);
+}
+
+.device-activity-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--nm-space-3);
+  margin-bottom: 10px;
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-sm);
+}
+
+.device-activity-total strong {
+  color: var(--nm-text);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.device-activity-summary .nm-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.device-activity-summary .nm-chart-legend li {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.device-activity-summary .nm-chart-legend strong {
+  padding-left: 0;
+}
+
+.device-activity-title {
+  margin: 0;
+  padding: 14px 18px 0;
+  color: var(--nm-text);
+  font-size: var(--nm-text-md);
+  font-weight: 600;
+}
+
+.device-activity-times {
+  margin-left: 4px;
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-sm);
+  font-weight: 500;
+}
+
+.device-activity-empty {
+  margin: 0;
+  padding: var(--nm-space-4) 18px;
 }
 
 .device-detail-tabs {
@@ -3125,41 +3185,6 @@ textarea.details-inline-input {
 .security-heading h4 {
   margin: 0;
   font-size: 14px;
-}
-
-.security-summary-list {
-  display: grid;
-  grid-template-columns: 80px 1fr;
-  gap: 8px 10px;
-  margin: 12px 0;
-}
-
-.security-summary-list dt {
-  color: #587183;
-  font-weight: 700;
-}
-
-.security-summary-list dd {
-  margin: 0;
-}
-
-.device-event-list {
-  flex-direction: column;
-}
-
-.device-event-row {
-  display: grid;
-  grid-template-columns: 132px 72px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  min-height: 34px;
-  border: 1px solid var(--nm-surface-tint);
-  border-radius: 6px;
-  padding: 7px 9px;
-  color: #263b4b;
-  background: var(--nm-surface-soft);
-  font-size: 12px;
-  text-align: left;
 }
 
 .modal-backdrop {
