@@ -53,7 +53,7 @@ test("events name the other device, what happened and how often in a row", async
   await expect(events(page).nth(2)).not.toContainText("×");
   await expect(events(page).nth(3)).toContainText("Blocked · Incoming · TCP 22");
   await expect(events(page).nth(3).locator(".dash-status-dot--offline")).toHaveCount(1);
-  await expect(events(page).nth(4)).toContainText("Reject · Incoming · ICMP");
+  await expect(events(page).nth(4)).toContainText("Blocked · Incoming · ICMP");
   await expect(events(page).nth(5)).toContainText("Unknown address");
 });
 

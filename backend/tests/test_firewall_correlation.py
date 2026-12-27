@@ -43,3 +43,14 @@ def test_device_event_counts_do_not_double_count_same_source_and_destination_ip(
 
     assert counts[device.id].event_count == 1
     assert counts[device.id].blocked_count == 1
+
+
+def test_rejected_traffic_counts_as_blocked():
+    db = _firewall_session()
+    now = datetime.now(timezone.utc)
+    db.add(FirewallEvent(received_at=now, src_ip="10.0.0.10", dst_ip="1.1.1.1", action="reject", raw_log="reject"))
+    db.commit()
+
+    counts = build_device_event_counts(db, [Device(id=1, ip_address="10.0.0.10")], window_start=now - timedelta(minutes=5))
+
+    assert (counts[1].event_count, counts[1].blocked_count) == (1, 1)

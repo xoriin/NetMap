@@ -68,3 +68,20 @@ export function relatedDevicesForEvent(
   if (event.dst_ip) (devicesByIp.get(event.dst_ip.trim()) ?? []).forEach((device) => results.set(device.id, device));
   return [...results.values()].sort(compareDevices);
 }
+
+export type OutcomeKind = "passed" | "blocked" | "other";
+
+const OUTCOMES: Record<string, { kind: OutcomeKind; label: string }> = {
+  block: { kind: "blocked", label: "Blocked" },
+  deny: { kind: "blocked", label: "Denied" },
+  drop: { kind: "blocked", label: "Dropped" },
+  reject: { kind: "blocked", label: "Rejected" },
+  pass: { kind: "passed", label: "Passed" },
+  allow: { kind: "passed", label: "Allowed" },
+  accept: { kind: "passed", label: "Accepted" },
+};
+
+export function eventOutcome(action: string | null): { kind: OutcomeKind; label: string } {
+  const name = (action ?? "").trim();
+  return OUTCOMES[name.toLowerCase()] ?? { kind: "other", label: name ? name[0].toUpperCase() + name.slice(1) : "Unknown" };
+}

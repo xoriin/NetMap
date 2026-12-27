@@ -10,7 +10,7 @@ from app.models.device import Device
 from app.models.firewall_event import FirewallEvent
 from app.schemas.topology import CorrelatedFirewallEvent, DeviceEventCount
 
-BLOCKED_ACTIONS = {"block", "deny", "drop"}
+BLOCKED_ACTIONS = {"block", "deny", "drop", "reject"}
 PASSED_ACTIONS = {"pass", "allow", "accept"}
 
 

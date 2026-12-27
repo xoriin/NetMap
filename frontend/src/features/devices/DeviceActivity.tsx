@@ -1,15 +1,13 @@
 import type { CorrelatedFirewallEvent, DeviceSecurityEventSummary } from "../../api/client";
 import { StackBar } from "../../components/Charts";
 import { EventList, type EventTone } from "../../components/EventList";
-
-const BLOCKED = new Set(["block", "deny", "drop"]);
-const PASSED = new Set(["pass", "allow", "accept"]);
+import { eventOutcome } from "../../utils/security";
 
 function outcome(action: string | null): { label: string; tone: EventTone } {
-  const name = (action ?? "").trim();
-  if (BLOCKED.has(name.toLowerCase())) return { label: "Blocked", tone: "offline" };
-  if (PASSED.has(name.toLowerCase())) return { label: "Passed", tone: "online" };
-  return { label: name ? name[0].toUpperCase() + name.slice(1) : "Unknown action", tone: "unknown" };
+  const { kind, label } = eventOutcome(action);
+  if (kind === "blocked") return { label: "Blocked", tone: "offline" };
+  if (kind === "passed") return { label: "Passed", tone: "online" };
+  return { label: action?.trim() ? label : "Unknown action", tone: "unknown" };
 }
 
 function describe(event: CorrelatedFirewallEvent) {
