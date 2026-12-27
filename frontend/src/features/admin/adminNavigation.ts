@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { ScrollText, Settings, Shield } from "lucide-react";
 import type { User } from "../../api/client";
 import { userHasPermission } from "../../utils/permissions";
@@ -59,4 +60,17 @@ export function navigateToAdminTab(tab: AdminTabId, replace = false) {
   const nextUrl = `${window.location.pathname}${window.location.search}#${tab}`;
   window.history[replace ? "replaceState" : "pushState"](null, "", nextUrl);
   window.dispatchEvent(new CustomEvent<AdminTabId>(ADMIN_TAB_CHANGE_EVENT, { detail: tab }));
+}
+
+function subscribeAdminTab(onChange: () => void) {
+  const events = ["popstate", "hashchange", ADMIN_TAB_CHANGE_EVENT];
+  events.forEach((name) => window.addEventListener(name, onChange));
+  return () => events.forEach((name) => window.removeEventListener(name, onChange));
+}
+
+/** Name of the Admin section on screen, or the first one this user may open. */
+export function useAdminSectionLabel(user: User | null) {
+  const current = useSyncExternalStore(subscribeAdminTab, readAdminTabFromLocation);
+  const tabs = user ? availableAdminTabs(user) : [];
+  return (tabs.find(({ id }) => id === current) ?? tabs[0])?.label;
 }

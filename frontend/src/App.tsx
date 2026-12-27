@@ -30,7 +30,7 @@ import { RuntimeSecurityAlert } from "./components/RuntimeSecurityAlert";
 import { NoticeBanners } from "./components/ReleaseNotices";
 import { UpdateBanner, availableUpdate } from "./components/UpdateNotice";
 import { userHasPermission } from "./utils/permissions";
-import { availableAdminTabs } from "./features/admin/adminNavigation";
+import { availableAdminTabs, useAdminSectionLabel } from "./features/admin/adminNavigation";
 import { StatusPageRoute } from "./features/status-pages/StatusPageRoute";
 import { STATUS_SLUG_PATTERN } from "./utils/statusRoute";
 import { clearRememberedQueries } from "./hooks/useApiQuery";
@@ -98,14 +98,15 @@ function WorkspaceApp() {
     if (screen === "dashboard" && (ssoCallback.mfa || ssoCallback.notice)) setSsoCallback({ mfa: null, notice: null });
   }, [screen, ssoCallback]);
 
+  const adminSection = useAdminSectionLabel(user);
   const documentTitle = useMemo(() => {
-    if (screen === "dashboard") return routeDocumentTitle(currentRoute);
+    if (screen === "dashboard") return routeDocumentTitle(currentRoute) + (currentRoute === "/admin" && adminSection ? ` · ${adminSection}` : "");
     if (screen === "reset-password") return "Reset password";
     if (screen === "sign-out-device") return "Sign out device";
     if (screen === "setup") return "Setup";
     if (screen === "login") return "Login";
     return "Loading";
-  }, [currentRoute, screen]);
+  }, [currentRoute, screen, adminSection]);
 
   useEffect(() => {
     void api.adminPublicSettings().then((settings) => setAppSettings((prev) => ({ ...prev, ...settings }))).catch(() => {});

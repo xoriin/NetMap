@@ -62,6 +62,7 @@ import { useTheme } from "./providers/ThemeProvider";
 import {
   ADMIN_TAB_CHANGE_EVENT,
   availableAdminTabs,
+  useAdminSectionLabel,
   navigateToAdminTab,
   readAdminTabFromLocation,
   type AdminTabId,
@@ -429,6 +430,7 @@ export function AppTopbar({ currentRoute, user, note }: { currentRoute: AppRoute
   const route = appRouteByHref.get(currentRoute) ?? appRoutes[0];
   const Icon = route.icon;
   const copy = appRouteCopy[currentRoute] ?? { title: route.label, subtitle: "" };
+  const adminSection = useAdminSectionLabel(user);
   const [now, setNow] = useState(new Date());
   const displayName = user.display_name || user.username;
   const hour = now.getHours();
@@ -449,7 +451,7 @@ export function AppTopbar({ currentRoute, user, note }: { currentRoute: AppRoute
           <Icon size={24} />
         </span>
         <div className="app-topbar-copy">
-          <strong>{copy.title}</strong>
+          <strong>{copy.title}{currentRoute === "/admin" && adminSection && ` · ${adminSection}`}</strong>
           {copy.subtitle && <small>{copy.subtitle}</small>}
         </div>
       </div>
