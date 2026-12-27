@@ -1,3 +1,4 @@
+import { placeLinkLabels, placeTitles, titleRects, type Rect } from "./overlayLayout";
 import { presetGraph, presets, snapshotPreset, validPreset } from "./layoutPresets";
 import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
@@ -176,7 +177,7 @@ export function TopologyWorkspace({
     Array<{ id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string; down: boolean }>
   >([]);
   const [overlayGroups, setOverlayGroups] = useState<
-    Array<{ id: string; label: string; x: number; y: number; width: number; online: number; down: number; kind: "network" | "cloud"; provider: string | null }>
+    Array<{ id: string; label: string; x: number; y: number; width: number; above: boolean; online: number; down: number; kind: "network" | "cloud"; provider: string | null }>
   >([]);
   const [overlayLinks, setOverlayLinks] = useState<
     Array<{ id: number; x: number; y: number; label: string; speed: string | null }>
@@ -1010,7 +1011,17 @@ export function TopologyWorkspace({
       })
       .filter((row): row is { id: number; x: number; y: number; lines: string[]; color: string; icon: DeviceIcon; size: number; labelFontSize: number; status: string; down: boolean } => row !== null);
     setOverlayNodes((current) => (sameOverlayRows(current, nextNodes) ? current : nextNodes));
-    const nextGroups = cy.$("node.zone").map((zone) => {
+    const zoom = cy.zoom();
+    const nodeScreen = Math.max(0.15, Math.min(8, zoom));
+    const nodeRects: Rect[] = nextNodes.map((node) => {
+      const frame = showNodeIcons ? Math.max(40, node.size + 14) : 0;
+      const lines = !showNodeLabels || zoom < 0.35 ? [] : zoom < 0.6 ? [node.lines[0].slice(0, 15)] : node.lines;
+      const text = lines.length > 0 ? lines.length * node.labelFontSize * 1.25 + 8 : 0;
+      const width = Math.max(frame, ...lines.map((line) => Math.min(11, line.length * 0.58) * node.labelFontSize + 16));
+      const [halfWidth, halfHeight] = [(width * nodeScreen) / 2, ((frame + text + (frame && text ? 6 : 0)) * nodeScreen) / 2];
+      return { x1: node.x - halfWidth, x2: node.x + halfWidth, y1: node.y - halfHeight, y2: node.y + halfHeight };
+    });
+    const boxes = cy.$("node.zone").map((zone) => {
       const label = String(zone.data("label") ?? "Ungrouped");
       const bounds = zone.renderedBoundingBox();
       let online = 0;
@@ -1027,35 +1038,46 @@ export function TopologyWorkspace({
       return {
         id: zone.id(),
         label,
-        x: bounds.x1 + 12,
-        y: bounds.y1 + 10,
-        width: Math.max(80, bounds.w - 24),
+        x1: bounds.x1,
+        x2: bounds.x2,
+        y1: bounds.y1,
+        y2: bounds.y2,
         online,
         down,
         kind: meta?.kind === "cloud" ? "cloud" as const : "network" as const,
         provider: meta?.provider ?? null,
       };
     });
+    const titles = placeTitles(boxes, nodeRects);
+    cy.scratch("titleCounts", new Map(boxes.map(({ id, online, down }) => [id, { online, down }])));
+    const nextGroups = boxes.map(({ id, label, online, down, kind, provider }, index) => ({ id, label, ...titles[index], online, down, kind, provider }));
     setOverlayGroups((current) => (sameOverlayRows(current, nextGroups) ? current : nextGroups));
     const relationshipById = new Map(filteredGraph.relationships.map((relationship) => [relationship.id, relationship]));
-    const nextLinks = cy.$("edge").map((edge) => {
+    const linkRows = cy.$("edge").map((edge) => {
       const id = Number(edge.id().replace("relationship-", ""));
       const relationship = relationshipById.get(id);
-      const midpoint = (edge as EdgeSingular).renderedMidpoint();
       return {
         id,
-        x: midpoint.x,
-        y: midpoint.y,
+        from: (edge as EdgeSingular).renderedSourceEndpoint(),
+        to: (edge as EdgeSingular).renderedTargetEndpoint(),
+        middle: (edge as EdgeSingular).renderedMidpoint(),
         label: relationship?.relationship_type ?? String(edge.data("label") ?? "Link"),
         speed: relationship?.link_speed_mbps != null ? formatLinkSpeed(relationship.link_speed_mbps) : null,
       };
     });
+    const spots = placeLinkLabels(
+      linkRows,
+      [...nodeRects, ...boxes.flatMap((box, index) => titleRects(titles[index], box))],
+      edgeLabelFontSize,
+      Math.max(0.55, Math.min(2, zoom)),
+    );
+    const nextLinks = linkRows.map(({ id, label, speed }, index) => ({ id, ...spots[index], label, speed }));
     setOverlayLinks((current) => (sameOverlayRows(current, nextLinks) ? current : nextLinks));
     setMinimapNodes((current) => (sameOverlayRows(current, nextMiniNodes) ? current : nextMiniNodes));
     const extent = cy.extent();
     const nextExtent = { x1: extent.x1, y1: extent.y1, x2: extent.x2, y2: extent.y2 };
     setMinimapExtent((current) => (current && sameOverlayRows([current], [nextExtent]) ? current : nextExtent));
-  }, [activeIconPackId, iconsRevision, filteredGraph.devices, groupDisplayPrefs, groupMetaByName, liveStatusByDeviceId, nodeLabelFontSize]);
+  }, [activeIconPackId, iconsRevision, filteredGraph.devices, edgeLabelFontSize, groupDisplayPrefs, groupMetaByName, liveStatusByDeviceId, nodeLabelFontSize, showNodeIcons, showNodeLabels]);
 
   useEffect(() => {
     refreshOverlayNodesRef.current = refreshOverlayNodes;
@@ -2311,7 +2333,7 @@ export function TopologyWorkspace({
             {overlayGroups.map((group) => (
               <div
                 key={`group-label-${group.id}`}
-                className="topology-group-header"
+                className={`topology-group-header${group.above ? " is-above" : ""}`}
                 data-group-kind={group.kind}
                 style={{ left: `${group.x}px`, top: `${group.y}px`, width: `${group.width}px` }}
               >
@@ -2581,6 +2603,8 @@ export function TopologyWorkspace({
 }
 
 const MAP_MARGIN = 36;
+/** Space above the top row of boxes for their titles. */
+const TITLE_ROOM = 20;
 
 /** The part of the canvas below the floating map controls and counters. */
 function mapArea(cy: Core) {
@@ -2588,7 +2612,7 @@ function mapArea(cy: Core) {
   const surfaceTop = surface?.getBoundingClientRect().top ?? 0;
   const bottoms = [...(surface?.querySelectorAll(".topology-canvas-controls, .topo-entity-actions, .topo-pathbar") ?? [])]
     .map((element) => element.getBoundingClientRect().bottom - surfaceTop);
-  const top = Math.max(0, ...bottoms) + 14;
+  const top = Math.max(0, ...bottoms) + 14 + TITLE_ROOM;
   return {
     top,
     width: Math.max(120, cy.width() - MAP_MARGIN * 2),
@@ -2600,15 +2624,35 @@ function fitClearOfControls(cy: Core) {
   const bounds = cy.elements().boundingBox();
   if (cy.elements().empty() || !(bounds.w > 0) || !(bounds.h > 0) || cy.width() === 0) return;
   const full = mapArea(cy);
+  const counts = cy.scratch("titleCounts") as Map<string, { online: number; down: number }> | undefined;
+  const zones = cy.$("node.zone").map((zone) => ({ label: String(zone.data("label") ?? ""), ...(counts?.get(zone.id()) ?? { online: 0, down: 0 }), box: zone.boundingBox() }));
   const viewFor = (area: ReturnType<typeof mapArea>) => {
-    const zoom = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), area.width / bounds.w, area.height / bounds.h));
-    return {
-      zoom,
-      pan: {
-        x: MAP_MARGIN + area.width / 2 - ((bounds.x1 + bounds.x2) / 2) * zoom,
-        y: area.top + area.height / 2 - ((bounds.y1 + bounds.y2) / 2) * zoom,
-      },
+    const view = (margins: number) => {
+      const width = Math.max(120, area.width - margins * 2);
+      const zoom = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), width / bounds.w, area.height / bounds.h));
+      return {
+        zoom,
+        pan: {
+          x: MAP_MARGIN + area.width / 2 - ((bounds.x1 + bounds.x2) / 2) * zoom,
+          y: area.top + area.height / 2 - ((bounds.y1 + bounds.y2) / 2) * zoom,
+        },
+      };
     };
+    // Titles wider than their box must not run off the map either.
+    const spill = ({ zoom, pan }: ReturnType<typeof view>) => Math.max(0, ...placeTitles(zones.map(({ box, ...zone }) => ({
+      ...zone,
+      x1: box.x1 * zoom + pan.x, x2: box.x2 * zoom + pan.x,
+      y1: box.y1 * zoom + pan.y, y2: box.y2 * zoom + pan.y,
+    })), []).map((title) => Math.max(8 - title.x, title.x + title.width + 8 - cy.width())));
+    let margins = 0;
+    let fitted = view(margins);
+    for (let tries = 0; tries < 5; tries++) {
+      const over = spill(fitted);
+      if (over <= 0) break;
+      margins += over + 1;
+      fitted = view(margins);
+    }
+    return fitted;
   };
   const best = viewFor(full);
   const miniMap = cy.container()?.parentElement?.querySelector<HTMLElement>(".topo-minimap");

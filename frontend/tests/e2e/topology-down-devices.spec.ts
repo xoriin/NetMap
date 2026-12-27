@@ -75,13 +75,12 @@ test("each group says how many of its devices are down", async ({ page }) => {
   await expect(header(page, "Servers").locator(".topology-group-header__count")).toHaveText("1");
 });
 
-test("a small group box keeps its name beside the down label", async ({ page }) => {
+test("a small group box shows its whole name, the down label and the count", async ({ page }) => {
   await boot(page, "zinc", 390);
   const cameras = header(page, "Cameras");
   await expect(cameras.locator(".nm-pill--offline")).toBeVisible();
-  await expect.poll(async () => (await cameras.boundingBox())!.width).toBeLessThan(130);
-  await expect(cameras.locator(".topology-group-header__count")).toBeHidden();
-  expect((await cameras.locator(".topology-group-header__identity > span").boundingBox())!.width).toBeGreaterThan(24);
+  await expect(cameras.locator(".topology-group-header__count")).toBeVisible();
+  await expect.poll(() => cameras.locator(".topology-group-header__identity > span").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const [box, pill] = [(await cameras.boundingBox())!, (await cameras.locator(".nm-pill--offline").boundingBox())!];
   expect(pill.x + pill.width).toBeLessThanOrEqual(box.x + box.width + 1);
 });
