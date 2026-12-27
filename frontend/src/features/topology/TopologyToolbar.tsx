@@ -370,12 +370,11 @@ export function TopologyToolbar({
           )}
           <label>
             Arrange whole map
-            <select className="nm-select" aria-label="Arrange whole map" value="" disabled={!totalDeviceCount}
+            <select className="nm-select" aria-label="Arrange whole map" value={activePreset} disabled={!totalDeviceCount}
               onChange={(event) => {
                 onPreset(event.target.value as keyof typeof presets);
                 if (phoneLayout) close();
               }}>
-              <option value="" disabled>{presets[activePreset]} · Choose preset…</option>
               {Object.entries(presets).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>

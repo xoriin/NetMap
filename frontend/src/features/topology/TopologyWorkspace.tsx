@@ -1816,13 +1816,22 @@ export function TopologyWorkspace({
 
   function arrangeGroups(key?: keyof typeof presets) {
     const cy = cyRef.current;
-    if (!cy || (!key && visibleGroupNames.length < 2)) return;
-    const nextPreset = key ? snapshotPreset(key, liveGraph.devices, sites, liveStatusByDeviceId) : preset;
-    const nextGraph = key ? presetGraph(liveGraph, nextPreset) : canvasGraph;
-    const shown = key ? nextGraph.devices.filter(d => d.status !== "disabled") : filteredGraph.devices;
-    if (!shown.length) return;
+    if (!cy || (!key && !preset && visibleGroupNames.length < 2)) return;
+    if (key === "hierarchy" && preset?.original) {
+      restoreOriginalMap(cy, preset.original);
+      return;
+    }
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
     const before = layoutPositionsRef.current;
+    const original = preset ? preset.original
+      : { positions: before, groups: groupDisplayPrefs, hiddenGroupNames: [...hiddenGroupNames], showGroupZones };
+    // Without a key this is Auto-arrange, which sorts devices into the current preset again.
+    const snapshot = snapshotPreset(key ?? preset?.key ?? "hierarchy", liveGraph.devices, sites, groups, liveStatusByDeviceId);
+    const nextPreset = snapshot && { ...snapshot, original };
+    const nextGraph = presetGraph(liveGraph, nextPreset);
+    const onMap = new Set(filteredGraph.devices.map((device) => device.id));
+    const shown = nextGraph.devices.filter((d) => key ? d.status !== "disabled" : onMap.has(d.id));
+    if (!shown.length) return;
     const { positions, devicesPerRow } = arrangeTopologyGroups({
       devices: nextGraph.devices,
       visibleDeviceIds: new Set(shown.map((device) => device.id)),
@@ -1836,7 +1845,7 @@ export function TopologyWorkspace({
       aspect: mapArea(cy).width / mapArea(cy).height,
     });
     const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs,
-      view: key ? { preset, hiddenGroupNames, chosenDisplayGroup, showGroupZones } : undefined,
+      view: key || preset ? { preset, hiddenGroupNames, chosenDisplayGroup, showGroupZones } : undefined,
     };
     if (key) {
       flushSync(() => {
@@ -1845,6 +1854,8 @@ export function TopologyWorkspace({
         setChosenDisplayGroup(ALL_GROUPS);
         setShowGroupZones(true);
       });
+    } else if (preset) {
+      flushSync(() => setPreset(nextPreset));
     }
     applyPositions(positions);
     setGroupDisplayPrefs((current) => ({
@@ -1853,6 +1864,25 @@ export function TopologyWorkspace({
         .filter(([name, perRow]) => key || (current[name] ?? DEFAULT_GROUP_DISPLAY).maxDevicesPerRow !== perRow)
         .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], ...(key && { layoutShape: "grid" as const }), maxDevicesPerRow: perRow }])),
     }));
+    flushSync(() => setArrangeUndo(undo));
+    fitClearOfControls(cy);
+  }
+
+  function restoreOriginalMap(cy: Core, original: NonNullable<NonNullable<typeof preset>["original"]>) {
+    persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
+    const undo = { positions: layoutPositionsRef.current, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs,
+      view: { preset, hiddenGroupNames, chosenDisplayGroup, showGroupZones },
+    };
+    // Set first, so the redraw gives devices added since then a place of their own.
+    layoutPositionsRef.current = original.positions;
+    flushSync(() => {
+      setPreset(undefined);
+      setGroupDisplayPrefs(original.groups);
+      setHiddenGroupNames(new Set(original.hiddenGroupNames));
+      setChosenDisplayGroup(ALL_GROUPS);
+      setShowGroupZones(original.showGroupZones);
+    });
+    applyPositions(original.positions);
     flushSync(() => setArrangeUndo(undo));
     fitClearOfControls(cy);
   }
@@ -2036,7 +2066,7 @@ export function TopologyWorkspace({
   }
 
   function autoArrangeSelected() {
-    if (allGroupsSelected) {
+    if (allGroupsSelected || (preset && visibleGroupNames.length < 2)) {
       arrangeGroups();
       return;
     }

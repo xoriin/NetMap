@@ -32,14 +32,14 @@ for (const [theme, width] of [["light", 1440], ["slate", 820], ["zinc", 390]] as
     await page.locator(".topo-pathbar").getByRole("button", { name: "Undo" }).click();
     await expect(headers).toHaveText("Original");
     await arrange("type");
-    await expect(headers.filter({ hasText: "Unassigned" })).toBeVisible();
+    await expect(headers.filter({ hasText: "No type" })).toBeVisible();
     await arrange("location");
-    await expect(headers).toHaveText("Location · Unassigned");
+    await expect(headers).toHaveText("No location");
     await arrange("subnet");
-    await expect(headers).toHaveText("Subnet · 10.0.0.0/24");
+    await expect(headers).toHaveText("10.0.0.0/24");
     await arrange("health");
-    await expect(headers.filter({ hasText: "· Healthy" })).toBeVisible();
-    await expect(headers.filter({ hasText: "· Unhealthy" })).toBeVisible();
+    await expect(headers.filter({ hasText: /^Healthy/ })).toBeVisible();
+    await expect(headers.filter({ hasText: /^Unhealthy/ })).toBeVisible();
     await page.reload();
     await expect(headers).toHaveCount(2);
     await arrange("hierarchy");
@@ -93,4 +93,89 @@ test("a named preset restores the saved boxes and coordinates without editing in
   await expect(headers.filter({ hasText: "East" })).toBeVisible();
   expect(await positions()).toEqual(before);
   expect([...new Set(writes)]).toEqual(["/api/v1/topology/layouts"]);
+});
+
+const seen = (page: import("@playwright/test").Page) => page.locator(".topology-group-header__identity");
+
+async function openMap(page: import("@playwright/test").Page, devices: ReturnType<typeof mockDevice>[], groups: Record<string, unknown>[] = []) {
+  await setupCoreMocks(page);
+  await setupTopologyMocks(page, devices);
+  await page.route("**/api/v1/topology/groups*", route => route.fulfill({ json: groups }));
+  await page.goto("/topology");
+  await expect(seen(page).first()).toBeVisible();
+}
+
+async function display(page: import("@playwright/test").Page, act: () => Promise<unknown>) {
+  await page.locator(".topology-toolbar--ribbon").getByRole("button", { name: "Display" }).click();
+  await act();
+  await page.keyboard.press("Escape");
+}
+
+const placed = (page: import("@playwright/test").Page) => page.evaluate(() => {
+  const all = JSON.parse(localStorage.getItem("netmap.topology-layout.v3.1") ?? "{}") as Record<string, { x: number; y: number }>;
+  return Object.fromEntries(Object.entries(all).filter(([id]) => id.startsWith("device-")).map(([id, at]) => [id, [Math.round(at.x), Math.round(at.y)]]));
+});
+
+test("the menu names the layout in use and nothing else", async ({ page }) => {
+  await openMap(page, [1, 2].map(id => mockDevice({ id, hostname: `n${id}`, vlan_id: String(id) })));
+  const select = page.getByLabel("Arrange whole map");
+  const shown = () => select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0].textContent);
+  await display(page, async () => {
+    expect(await shown()).toBe("Hierarchy");
+    await expect(select.locator("option")).toHaveText(["Hierarchy", "VLAN", "Location", "Subnet", "Device type", "Health snapshot"]);
+    await select.selectOption("vlan");
+    await expect.poll(shown).toBe("VLAN");
+  });
+});
+
+test("VLAN and subnet come from the group and the address when the device has none", async ({ page }) => {
+  await openMap(page, [
+    mockDevice({ id: 1, hostname: "a", ip_address: "10.30.20.5", topology_group: "Servers", topology_group_id: 3 }),
+    mockDevice({ id: 2, hostname: "b", ip_address: "10.30.40.5", topology_group: "Things", topology_group_id: 4 }),
+    mockDevice({ id: 3, hostname: "c", ip_address: "10.30.40.6", topology_group: "Things", topology_group_id: 4, vlan_id: "99", subnet: "10.30.0.0/16" }),
+    mockDevice({ id: 4, hostname: "d", ip_address: "", topology_group: "Everything", topology_group_id: 5 }),
+    mockDevice({ id: 5, hostname: "e", ip_address: "fd00:0:0:7::12", topology_group: "Everything", topology_group_id: 5 }),
+  ], [{ id: 3, name: "Servers", vlan_id: "20" }, { id: 4, name: "Things", vlan_id: "40" }, { id: 5, name: "Everything", vlan_id: "0" }]);
+  await display(page, () => page.getByLabel("Arrange whole map").selectOption("vlan"));
+  await expect.poll(async () => (await seen(page).allInnerTexts()).sort()).toEqual(["No VLAN", "VLAN 20", "VLAN 40", "VLAN 99"]);
+  await display(page, () => page.getByLabel("Arrange whole map").selectOption("subnet"));
+  await expect.poll(async () => (await seen(page).allInnerTexts()).sort()).toEqual(["10.30.0.0/16", "10.30.20.0/24", "10.30.40.0/24", "No subnet", "fd00:0:0:7::/64"]);
+});
+
+test("Hierarchy brings back the map as it was, even after other layouts and a reload", async ({ page }) => {
+  const devices = [1, 2, 3, 4, 5, 6].map(id => mockDevice({ id, hostname: `n${id}`, vlan_id: String(id % 3), topology_group: id < 4 ? "A" : "B" }));
+  const mine = Object.fromEntries(devices.map((d, i) => [`device-${d.id}`, { x: 137 * i, y: i < 3 ? 40 + 11 * i : 520 - 23 * i }]));
+  let autosave: Record<string, unknown> = { id: 1, name: "__autosave__", positions: mine, display_prefs: null, updated_at: "2026-12-27T00:00:00Z" };
+  await setupCoreMocks(page);
+  await setupTopologyMocks(page, devices);
+  await page.route("**/api/v1/topology/layouts", route => {
+    if (route.request().method() !== "GET") autosave = { ...autosave, ...route.request().postDataJSON(), updated_at: new Date().toISOString() };
+    return route.fulfill({ json: route.request().method() === "GET" ? [autosave] : autosave });
+  });
+  await page.goto("/topology");
+  await expect(seen(page)).toHaveCount(2);
+  await expect.poll(async () => (await placed(page))["device-1"]).toEqual([0, 40]);
+  const before = await placed(page);
+  await display(page, () => page.getByLabel("Arrange whole map").selectOption("vlan"));
+  await expect(seen(page)).toHaveCount(3);
+  expect(await placed(page)).not.toEqual(before);
+  await display(page, () => page.getByLabel("Arrange whole map").selectOption("health"));
+  await expect(seen(page)).toHaveCount(1);
+  await page.reload();
+  await expect(seen(page)).toHaveCount(1);
+  await display(page, () => page.getByLabel("Arrange whole map").selectOption("hierarchy"));
+  await expect(seen(page)).toHaveCount(2);
+  await expect.poll(() => placed(page)).toEqual(before);
+});
+
+test("Auto-arrange sorts devices into the current layout again", async ({ page }) => {
+  const devices = [1, 2, 3].map(id => mockDevice({ id, hostname: `n${id}`, vlan_id: id < 3 ? "10" : "20" }));
+  await openMap(page, devices);
+  await display(page, () => page.getByLabel("Arrange whole map").selectOption("vlan"));
+  await expect(seen(page)).toHaveCount(2);
+  devices[1].vlan_id = "30" as never;
+  await page.reload();
+  await expect(seen(page)).toHaveCount(2);
+  await display(page, () => page.getByRole("button", { name: "Auto-arrange" }).click());
+  await expect(seen(page).filter({ hasText: "VLAN 30" })).toBeVisible();
 });

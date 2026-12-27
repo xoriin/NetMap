@@ -320,6 +320,13 @@ export type LayoutPosition = {
 export type TopologyPreset = {
   key: "vlan" | "location" | "subnet" | "type" | "health";
   labels: Record<number, string>;
+  /** The Hierarchy map as it was before the first preset, so choosing Hierarchy brings it back. */
+  original?: {
+    positions: Record<string, LayoutPosition>;
+    groups: NonNullable<TopologyDisplayPrefs["groupDisplayPrefs"]>;
+    hiddenGroupNames: string[];
+    showGroupZones: boolean;
+  };
 };
 
 export type TopologyDisplayPrefs = {
