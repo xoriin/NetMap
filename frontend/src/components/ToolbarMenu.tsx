@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 const MENU_ITEMS = '[role^="menuitem"]:not(:disabled)';
 
-/** Toolbar button that opens a panel. Closes on an outside click or Escape. */
+/** Toolbar button that opens a panel. Closes on an outside click or Escape. `floating` draws the panel over the page, clear of popup headers. */
 export function ToolbarPopover({
   label,
   ariaLabel,
@@ -11,6 +12,8 @@ export function ToolbarPopover({
   panelClassName = "nm-menu-panel nm-menu-panel--fields",
   align = "start",
   menu = false,
+  floating = false,
+  title,
   children,
 }: {
   label: ReactNode;
@@ -20,6 +23,8 @@ export function ToolbarPopover({
   panelClassName?: string;
   align?: "start" | "end";
   menu?: boolean;
+  floating?: boolean;
+  title?: string;
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
@@ -31,6 +36,13 @@ export function ToolbarPopover({
     const panel = panelRef.current;
     if (!open || !panel) return;
     const fit = () => {
+      if (floating) {
+        const button = buttonRef.current!.getBoundingClientRect();
+        const below = button.bottom + 6 + panel.offsetHeight <= window.innerHeight - 8;
+        panel.style.left = `${Math.max(8, Math.min(button.left, document.documentElement.clientWidth - panel.offsetWidth - 8))}px`;
+        panel.style.top = `${below ? button.bottom + 6 : Math.max(8, button.top - panel.offsetHeight - 6)}px`;
+        return;
+      }
       panel.style.marginLeft = "";
       const box = panel.getBoundingClientRect();
       panel.style.setProperty("--nm-menu-space", `${Math.max(200, window.innerHeight - box.top - 28)}px`);
@@ -39,15 +51,19 @@ export function ToolbarPopover({
       if (over > 0) panel.style.marginLeft = `-${over}px`;
     };
     fit();
-    if (menu) (panel.querySelector<HTMLElement>('[aria-checked="true"]') ?? panel.querySelector<HTMLElement>(MENU_ITEMS))?.focus();
+    if (menu) (panel.querySelector<HTMLElement>('[aria-checked="true"]') ?? panel.querySelector<HTMLElement>(MENU_ITEMS))?.focus({ preventScroll: floating });
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [open, menu]);
+    if (floating) window.addEventListener("scroll", fit, true);
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit, true);
+    };
+  }, [open, menu, floating]);
 
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
+      if (![wrapperRef, panelRef].some((ref) => ref.current?.contains(event.target as Node))) setOpen(false);
     }
     // Capture phase, so an open picker inside the panel is still there to take Escape first.
     function onEscape(event: globalThis.KeyboardEvent) {
@@ -78,6 +94,13 @@ export function ToolbarPopover({
     items[next]?.focus();
   }
 
+  const panel = open && (
+    <div className={`${panelClassName}${floating ? " nm-menu-panel--floating" : align === "end" ? " nm-menu-panel--end" : ""}`} ref={panelRef} role={menu ? "menu" : undefined}
+      onKeyDown={onMenuKeyDown} onClick={menu ? (event) => { event.stopPropagation(); setOpen(false); } : undefined}>
+      {typeof children === "function" ? children(() => setOpen(false)) : children}
+    </div>
+  );
+
   return (
     <div className={`nm-menu${className ? ` ${className}` : ""}`} ref={wrapperRef}>
       <button
@@ -85,18 +108,14 @@ export function ToolbarPopover({
         type="button"
         className={`${buttonClassName}${open && !buttonClassName.includes("nm-btn--primary") ? " nm-btn--active" : ""}`}
         aria-label={ariaLabel}
+        title={title}
         aria-haspopup={menu ? "menu" : undefined}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
         {label}
       </button>
-      {open && (
-        <div className={`${panelClassName}${align === "end" ? " nm-menu-panel--end" : ""}`} ref={panelRef} role={menu ? "menu" : undefined}
-          onKeyDown={onMenuKeyDown} onClick={menu ? () => setOpen(false) : undefined}>
-          {typeof children === "function" ? children(() => setOpen(false)) : children}
-        </div>
-      )}
+      {floating && panel ? createPortal(panel, document.body) : panel}
     </div>
   );
 }

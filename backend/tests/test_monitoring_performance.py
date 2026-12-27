@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.v1.admin import get_app_settings, update_settings
 from app.api.v1.monitoring import _build_device_summaries, _parse_port_results, device_analysis, get_device_summary, list_device_summaries
 from app.db.session import Base, _migrate_device_expected_status, _migrate_monitor_history_uptime_index
+from app.models.alert_snooze import AlertSnooze
 from app.models.device import Device
 from app.models.monitor_history import DeviceMonitorHistory
 from app.models.site import Site
@@ -36,7 +37,7 @@ def _session():
             Site.__table__,
             TopologyGroup.__table__,
             Device.__table__,
-            DeviceMonitorHistory.__table__,
+            AlertSnooze.__table__, DeviceMonitorHistory.__table__,
             SystemSetting.__table__,
         ],
     )

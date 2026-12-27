@@ -12,6 +12,7 @@ from app.db.retention import delete_rows_before
 from app.db.session import SessionLocal
 from app.models.alert_event import AlertEvent
 from app.models.alert_rule import AlertRule
+from app.services.alerting import snooze as alert_snooze
 from app.services.alerting.cooldown import cooldown_ok
 from app.models.monitor import Monitor, MonitorCheckHistory
 from app.models.notification_delivery import NotificationDelivery
@@ -108,6 +109,13 @@ class StandaloneMonitorService:
                 db.commit()
         except Exception:
             logger.exception("Could not read maintenance windows; monitor alerts are not suppressed this tick")
+        snoozes: dict[int, alert_snooze.Snooze] = {}
+        try:
+            with SessionLocal() as db:
+                snoozes = alert_snooze.load(db, "monitor")
+        except Exception:
+            logger.exception("Could not read alert snoozes; snoozed monitors can alert this tick")
+        settled: dict[int, alert_snooze.Snooze] = {}
         evaluated = exits - existing
         exit_fired: set[int] = set()
 
@@ -202,6 +210,13 @@ class StandaloneMonitorService:
                 if failures > monitor.max_retries:
                     new_status = "offline"
             monitor_states[monitor.id] = (failures, new_status)
+            ref = SourceRef("monitor", monitor_id=monitor.id)
+            snooze = snoozes.get(monitor.id)
+            snooze_ended = snooze is not None and snooze.ended(now)
+            if snooze is not None and snooze.until is None and new_status == "online":
+                settled[monitor.id] = snooze
+            elif snooze is not None and not snooze_ended:
+                suppressed.add(ref.key)
             if not result.open and was_status != "offline":
                 # Misses while a monitor is still up (retries); once offline, only the change is logged.
                 logger.info(
@@ -269,18 +284,21 @@ class StandaloneMonitorService:
                             "online", app_name, certificate_days_remaining=days_remaining,
                         ))
 
-            ref = SourceRef("monitor", monitor_id=monitor.id)
-            if ref.key in exits and ref.key not in suppressed:
+            if (ref.key in exits or snooze_ended) and ref.key not in suppressed:
                 evaluated.add(ref.key)
+                waiting = False
                 observation = evaluator.Observation(
                     at=now, status=new_status, health={"online": "healthy", "offline": "unhealthy"}.get(new_status, "unknown"),
                     response_ms=result.response_time_ms if result.open else None, cert_expires_at=result.cert_expires_at,
                     cert_days=monitor.certificate_expiry_days if monitor.certificate_expiry_alert else None,
                 )
                 for rule in rules:
-                    if (rule.id, monitor.id) in fired or rule.id in exit_fired or not self._cooldown_ok(rule, now):
+                    if (rule.id, monitor.id) in fired or (rule.id in exit_fired and not snooze_ended):
                         continue
                     if evaluator.predicate(rule, ref, observation) is not True:
+                        continue
+                    if not self._cooldown_ok(rule, now):
+                        waiting = True
                         continue
                     expires_at = self._as_aware(result.cert_expires_at) if result.cert_expires_at is not None else None
                     fire(rule, monitor, self._build_message(
@@ -289,6 +307,8 @@ class StandaloneMonitorService:
                         certificate_days_remaining=max(0, int((expires_at - now).total_seconds() // 86400)) if expires_at else None,
                     ))
                     exit_fired.add(rule.id)
+                if snooze_ended and (not waiting or any(monitor_id == monitor.id for _, monitor_id in fired)):
+                    settled[monitor.id] = snooze
 
         # Phase 3 — one short write transaction for everything the tick produced.
         with SessionLocal() as db:
@@ -317,6 +337,7 @@ class StandaloneMonitorService:
             for delivery in new_deliveries:
                 db.add(delivery)
             maintenance.clear_exits(db, evaluated, now)
+            alert_snooze.settle(db, "monitor", settled)
             db.commit()
 
         status_page_events.notify_sources_checked(SourceRef("monitor", monitor_id=m) for m in monitor_states)

@@ -3032,6 +3032,9 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
   font-size: 11px;
 }
 
+.details-snooze-note { flex-basis: 100%; color: var(--nm-text-muted); font-size: 12px; }
+.details-monitor-value .nm-snooze { align-self: center; }
+
 .editable-dd {
   cursor: text;
   border-radius: 3px;

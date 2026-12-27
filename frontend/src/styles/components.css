@@ -1084,6 +1084,27 @@ body.theme-dark :is(.nm-app-panel-header, .topology-toolbar--ribbon, .inventory-
   left: auto;
 }
 
+.nm-menu-panel--floating {
+  position: fixed;
+  z-index: 2700;
+}
+
+.nm-snooze-menu { width: 262px; }
+.nm-snooze-name { flex: 1; }
+.nm-snooze-menu small { color: var(--nm-text-muted); font-size: 12px; font-weight: 400; }
+.nm-snooze-check { display: inline-flex; width: 15px; }
+
+.nm-snooze-menu p {
+  margin: 4px 0 0;
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--nm-border);
+  color: var(--nm-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.nm-snooze-mark { display: inline-flex; margin-left: 6px; color: var(--nm-text-muted); vertical-align: -2px; }
+
 .nm-menu-panel--fields {
   display: grid;
   gap: 10px;

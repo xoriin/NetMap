@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Globe, Plus, Search, Star } from "lucide-react";
 import { IconGauge, IconPlugConnected, IconWifi, IconWifiOff } from "@tabler/icons-react";
-import { api, type HttpMethod, type Monitor, type MonitorCheckHistoryPoint, type MonitorPayload } from "../../api/client";
+import { api, type AlertSnooze, type HttpMethod, type Monitor, type MonitorCheckHistoryPoint, type MonitorPayload } from "../../api/client";
 import { DashStat } from "../../components/DashStat";
 import { HeartbeatBar } from "../../components/HeartbeatBar";
 import { Modal, ModalFooterActions } from "../../components/Modal";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { SnoozeAlerts, SnoozeMark } from "../../components/SnoozeAlerts";
 import { useToast } from "../../components/Toast";
 import { TableSkeleton } from "../../components/Skeleton";
 import { MonitorDetails } from "./MonitorDetails";
@@ -352,6 +353,15 @@ export function MonitorsPanel({
     }
   }
 
+  async function changeSnooze(id: number, change: () => Promise<AlertSnooze | null>) {
+    try {
+      const snooze = await change();
+      setMonitors((current) => current.map((row) => row.id === id ? { ...row, alert_snooze: snooze } : row));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not change the snooze");
+    }
+  }
+
   async function toggleEnabled(monitor: Monitor) {
     try {
       await api.updateMonitor(accessToken, monitor.id, { enabled: !monitor.enabled });
@@ -458,7 +468,7 @@ export function MonitorsPanel({
                       </button>
                     </td>
                     <td className="monitors-dot-cell"><span className={`mon-dot mon-dot-${monitor.last_status ?? "unknown"}`} /></td>
-                    <td className="monitors-text-cell" title={monitor.name}>{monitor.name}<MonitoringTags tags={monitor.tags} /></td>
+                    <td className="monitors-text-cell" title={monitor.name}>{monitor.name}<SnoozeMark snooze={monitor.alert_snooze} /><MonitoringTags tags={monitor.tags} /></td>
                     <td className="monitors-heartbeat-cell">
                       {monitor.heartbeat.length > 0 ? (
                         <HeartbeatBar beats={monitor.heartbeat} size="sm" />
@@ -509,6 +519,14 @@ export function MonitorsPanel({
                 history={history}
                 historyLoading={historyLoading}
                 onClose={() => setSelectedId(null)}
+                snoozeControl={canWrite && selectedMonitor.enabled && (
+                  <SnoozeAlerts
+                    snooze={selectedMonitor.alert_snooze}
+                    down={selectedMonitor.last_status === "offline"}
+                    onSnooze={(until) => changeSnooze(selectedMonitor.id, () => api.snoozeMonitor(accessToken, selectedMonitor.id, until))}
+                    onEnd={() => changeSnooze(selectedMonitor.id, () => api.endMonitorSnooze(accessToken, selectedMonitor.id).then(() => null))}
+                  />
+                )}
               />
             </div>,
             document.body,

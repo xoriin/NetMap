@@ -1033,6 +1033,9 @@ export type MonitorHistoryPoint = {
   note?: string | null;
 };
 
+/** `until` is null for "until it recovers". */
+export type AlertSnooze = { until: string | null; by: string };
+
 export type DeviceMonitorSummary = MonitorTargetInfo & {
   device_id: number;
   display_name: string | null;
@@ -1061,6 +1064,7 @@ export type DeviceMonitorSummary = MonitorTargetInfo & {
   rtt_sparkline: (number | null)[];
   is_favourite: boolean;
   flapping: boolean;
+  alert_snooze?: AlertSnooze | null;
 };
 
 export type FleetSummary = {
@@ -1152,6 +1156,7 @@ export type Monitor = {
   uptime_7d: number | null;
   avg_response_time_24h: number | null;
   heartbeat: string[];
+  alert_snooze?: AlertSnooze | null;
   created_at: string;
   updated_at: string;
 };
@@ -2521,6 +2526,16 @@ export const api = {
     request<MonitorHistoryPoint[]>(`/api/v1/monitoring/devices/${deviceId}/history?hours=${hours}`, { token }),
   checkDeviceNow: (token: string, deviceId: number) =>
     request<{ device_id: number; checked: boolean }>(`/api/v1/monitoring/devices/${deviceId}/check`, { method: "POST", token }),
+  getDeviceSnooze: (token: string, deviceId: number) =>
+    request<AlertSnooze | null>(`/api/v1/monitoring/devices/${deviceId}/snooze`, { token }),
+  snoozeDevice: (token: string, deviceId: number, until: string | null) =>
+    request<AlertSnooze>(`/api/v1/monitoring/devices/${deviceId}/snooze`, { method: "PUT", token, body: JSON.stringify({ until }) }),
+  endDeviceSnooze: (token: string, deviceId: number) =>
+    request<void>(`/api/v1/monitoring/devices/${deviceId}/snooze`, { method: "DELETE", token }),
+  snoozeMonitor: (token: string, id: number, until: string | null) =>
+    request<AlertSnooze>(`/api/v1/monitors/${id}/snooze`, { method: "PUT", token, body: JSON.stringify({ until }) }),
+  endMonitorSnooze: (token: string, id: number) =>
+    request<void>(`/api/v1/monitors/${id}/snooze`, { method: "DELETE", token }),
   getDeviceAnalysis: (token: string, deviceId: number) =>
     request<DeviceAnalysis>(`/api/v1/monitoring/devices/${deviceId}/analysis`, { token }),
   listPortTargets: (token: string) =>

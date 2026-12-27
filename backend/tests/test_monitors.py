@@ -23,6 +23,7 @@ from app.api.v1.monitors import (
 )
 from app.db.session import Base
 from app.models import device, site, snmp_profile, topology_group  # noqa: F401  (mapper config)
+from app.models.alert_snooze import AlertSnooze
 from app.models.alert_event import AlertEvent
 from app.models.alert_rule import AlertRule
 from app.models.audit_log import AuditLog
@@ -43,7 +44,7 @@ def _session():
     Base.metadata.create_all(
         engine,
         tables=[
-            Monitor.__table__, MonitorCheckHistory.__table__, AlertRule.__table__,
+            Monitor.__table__, AlertSnooze.__table__, MonitorCheckHistory.__table__, AlertRule.__table__,
             AlertEvent.__table__, NotificationDelivery.__table__, SystemSetting.__table__,
             NotificationProfile.__table__, AuditLog.__table__,
             UserMonitorFavourite.__table__, StatusPageItem.__table__,

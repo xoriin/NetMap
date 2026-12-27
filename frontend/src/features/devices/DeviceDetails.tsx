@@ -27,6 +27,7 @@ import {
   type TopologyGroup,
   type Site,
   type DeviceSecurityEventSummary,
+  type AlertSnooze,
   api,
 } from "../../api/client";
 import { deviceLabel, statusColor, formatDeviceTypeLabel, deviceVlanDisplay, formatEventTime } from "../../utils/format";
@@ -41,6 +42,9 @@ import { deviceTypeOptions } from "../../constants";
 import { deviceTypeIconMap } from "../../icons";
 import { DeviceTypeIcon } from "../../components/DeviceTypeIcon";
 import { editableField, useEditableFieldFocus } from "../../utils/editableField";
+import { SnoozeAlerts } from "../../components/SnoozeAlerts";
+import { useToast } from "../../components/Toast";
+import { currentSnooze, snoozeEnd } from "../../utils/alertSnooze";
 import { CopyButton } from "../../components/CopyButton";
 
 export function DeviceDetails({
@@ -97,6 +101,7 @@ export function DeviceDetails({
   const committingRef = useRef(false);
   const { listRef } = useEditableFieldFocus(editingField);
   const hintId = useId();
+  const toast = useToast();
 
   useEffect(() => {
     setEditingField(null);
@@ -139,6 +144,20 @@ export function DeviceDetails({
   const observedStatus = monitorSummary?.status ?? liveStatus?.status ?? device.monitor_status ?? device.status;
   const monitorHealth = monitoringPaused ? "paused" : (monitorSummary?.health_status ?? observedStatus);
   const dotStatus = monitorHealth;
+  const [snooze, setSnooze] = useState<AlertSnooze | null>(null);
+  const activeSnooze = currentSnooze(snooze);
+  useEffect(() => {
+    let stale = false;
+    api.getDeviceSnooze(accessToken, device.id).then((value) => { if (!stale) setSnooze(value); }).catch(() => { if (!stale) setSnooze(null); });
+    return () => { stale = true; };
+  }, [accessToken, device.id, monitorHealth]);
+  const changeSnooze = async (change: () => Promise<AlertSnooze | null>) => {
+    try {
+      setSnooze(await change());
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not change the snooze");
+    }
+  };
   const latestRtt = monitorSummary && monitorSummary.rtt_sparkline.length > 0
     ? monitorSummary.rtt_sparkline[monitorSummary.rtt_sparkline.length - 1]
     : liveStatus?.latency_ms ?? null;
@@ -422,6 +441,18 @@ export function DeviceDetails({
         <dd className="details-monitor-value">
           <span className={`details-monitor-state details-monitor-state--${monitorHealth}`}>{monitorHealth}</span>
           <span className="details-monitor-meta">observed {observedStatus}</span>
+          {canWrite && !monitoringPaused && (
+            <SnoozeAlerts
+              iconOnly
+              snooze={snooze}
+              down={monitorSummary
+                ? monitorSummary.health_status === "unhealthy" || monitorSummary.latest_port_results.some((port) => !port.open)
+                : ["online", "offline"].includes(observedStatus) && observedStatus !== (device.expected_status ?? "online")}
+              onSnooze={(until) => changeSnooze(() => api.snoozeDevice(accessToken, device.id, until))}
+              onEnd={() => changeSnooze(() => api.endDeviceSnooze(accessToken, device.id).then(() => null))}
+            />
+          )}
+          {activeSnooze && <span className="details-snooze-note" title={`Snoozed by ${activeSnooze.by}`}>Alerts snoozed {snoozeEnd(activeSnooze)}</span>}
         </dd>
         <dt><span className="details-field-icon"><IconGauge size={12} /></span>RTT</dt>
         <dd className="details-monitor-value">

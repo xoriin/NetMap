@@ -18,6 +18,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user
 from app.api.v1 import monitors as monitors_api
 from app.db.session import Base, get_db
+from app.models.alert_snooze import AlertSnooze
 from app.models.audit_log import AuditLog
 from app.models.monitor import Monitor, MonitorCheckHistory
 from app.models.user import User, UserRole
@@ -33,7 +34,7 @@ def _build_client() -> tuple[TestClient, sessionmaker]:
     Base.metadata.create_all(
         engine,
         tables=[
-            User.__table__, Monitor.__table__, MonitorCheckHistory.__table__,
+            User.__table__, Monitor.__table__, AlertSnooze.__table__, MonitorCheckHistory.__table__,
             UserMonitorFavourite.__table__, AuditLog.__table__,
         ],
     )

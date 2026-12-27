@@ -6,6 +6,7 @@ import logging
 import socket
 import threading
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -15,6 +16,7 @@ from app.db.retention import delete_rows_before
 from app.db.session import SessionLocal
 from app.models.alert_event import AlertEvent
 from app.models.alert_rule import AlertRule
+from app.services.alerting import snooze as alert_snooze
 from app.services.alerting.cooldown import cooldown_ok
 from app.models.device import Device
 from app.models.monitor_history import DeviceMonitorHistory
@@ -296,6 +298,12 @@ class AlertMonitorService:
                 db.commit()
         except Exception:
             logger.exception("Could not read maintenance windows; device alerts are not suppressed this cycle")
+        snoozes: dict[int, alert_snooze.Snooze] = {}
+        try:
+            with SessionLocal() as db:
+                snoozes = {d: s for d, s in alert_snooze.load(db, "device").items() if d in current}
+        except Exception:
+            logger.exception("Could not read alert snoozes; snoozed devices can alert this cycle")
 
         status_page_events.notify_sources_checked([
             *(SourceRef("device", device_id=device.id) for device in devices),
@@ -308,8 +316,22 @@ class AlertMonitorService:
             device.id: observed_health(current.get(device.id, "unknown"), device.expected_status)
             for device in devices
         }
+        ended = {d for d, s in snoozes.items() if s.ended(checked_at)}
+        recovered = {
+            d for d, s in snoozes.items()
+            if s.until is None and current_health[d] == "healthy" and (
+                self._known_health.get(d) == "unhealthy"
+                or all(entry["open"] for (device_id, _), entry in current_ports.items() if device_id == d)
+            )
+        }
+        suppressed |= self._snooze_keys(snoozes.keys() - ended - recovered, current_ports, exits)
+        if not self._initialized or scoped_device_id is not None:
+            ended = set()
+        ended_keys = self._snooze_keys(ended, current_ports)
+        settled = {d: snoozes[d] for d in recovered}
 
         if not self._initialized and (scoped_device_id is None or scoped_device_id not in self._known):
+            self._settle_snoozes(settled)
             self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
             if scoped_device_id is None:
                 self._initialized = True
@@ -318,6 +340,7 @@ class AlertMonitorService:
 
         if not rules:
             self._clear_exits(exits, checked_at)
+            self._settle_snoozes(settled | {d: snoozes[d] for d in ended})
             self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
             return
 
@@ -362,6 +385,8 @@ class AlertMonitorService:
             ))
             return True
 
+        waiting: set[int] = set()  # snooze ended while still down, but the rule is cooling down
+        ready = {rule.id for rule in rules if self._cooldown_ok(rule, now)}
         checked = {
             device.id: probes[device.id].address or device.monitored_hostname or device.ip_address for device in devices
         }
@@ -369,7 +394,7 @@ class AlertMonitorService:
         for device in devices:
             failed = device.id in lookup_failed
             # Muted during maintenance: tell people when it ends if the lookup is still failing.
-            muted_failure = failed and SourceRef("device", device_id=device.id).key in exits
+            muted_failure = failed and SourceRef("device", device_id=device.id).key in exits | ended_keys
             if not device.monitored_hostname or (failed == (device.id in self._lookup_failed) and not muted_failure):
                 continue
             event_type = "device_lookup_failed" if failed else "device_lookup_restored"
@@ -384,6 +409,8 @@ class AlertMonitorService:
                     continue
                 if self._cooldown_ok(rule, now):
                     fire(rule, device.id, message)
+                elif device.id in ended:
+                    waiting.add(device.id)
 
         for device_id, new_status in current.items():
             old_status = self._known.get(device_id, "unknown")
@@ -503,13 +530,22 @@ class AlertMonitorService:
                     app_name, flap_count=flap_count,
                 ))
 
-        breaches, evaluated = self._exit_breaches(exits, suppressed, rules, device_map, current, current_ports, app_name, checked)
+        breaches, evaluated = self._exit_breaches(exits | ended_keys, suppressed, rules, device_map, current, current_ports, app_name, checked)
         for rule, ref, message in breaches:
-            if (rule.id, ref.key) not in fired and self._cooldown_ok(rule, now) and fire(rule, ref.device_id, message, ref.key):
+            if (rule.id, ref.key) in fired:
+                continue
+            from_snooze = ref.key in ended_keys
+            if not (rule.id in ready if from_snooze else self._cooldown_ok(rule, now)):
+                if from_snooze:
+                    waiting.add(ref.device_id)
+            elif fire(rule, ref.device_id, message, ref.key):
                 rule.last_triggered_at = now
+        waiting -= {SourceRef.from_key(key).device_id for _, key in fired}
+        settled |= {d: snoozes[d] for d in ended - waiting if self._snooze_keys({d}, current_ports) <= evaluated}
 
-        if rule_updates or new_events or new_deliveries or evaluated:
+        if rule_updates or new_events or new_deliveries or evaluated or settled:
             with SessionLocal() as db:
+                alert_snooze.settle(db, "device", settled)
                 maintenance.clear_exits(db, evaluated, checked_at)
                 for rule_id, triggered_at in rule_updates:
                     db_rule = db.get(AlertRule, rule_id)
@@ -700,6 +736,22 @@ class AlertMonitorService:
                     continue
                 breaches.append((rule, device_id, target_id, response_ms, entry["label"]))
         return breaches
+
+    @staticmethod
+    def _snooze_keys(device_ids, current_ports, pending: Iterable[str] = ()) -> set[str]:  # type: ignore[no-untyped-def]
+        """Source keys of these devices and their service checks."""
+        from app.services.status_pages.sources import SourceRef
+
+        keys = {SourceRef("device", device_id=d).key for d in device_ids}
+        keys |= {SourceRef("service_check", device_id=d, port_target_id=t).key for d, t in current_ports if d in device_ids}
+        return keys | {key for key in pending if SourceRef.from_key(key).device_id in device_ids}
+
+    @staticmethod
+    def _settle_snoozes(settled: dict[int, alert_snooze.Snooze]) -> None:
+        if settled:
+            with SessionLocal() as db:
+                alert_snooze.settle(db, "device", settled)
+                db.commit()
 
     @staticmethod
     def _clear_exits(keys: set[str], taken_at: datetime) -> None:

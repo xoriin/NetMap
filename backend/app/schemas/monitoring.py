@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.alert_snooze import AlertSnoozeRead
 from app.schemas.datetimes import UtcDatetime
 
 
@@ -64,6 +65,7 @@ class DeviceMonitorSummary(BaseModel):
     rtt_sparkline: list[float | None] = []  # matching rtt_ms values, same order
     is_favourite: bool = False
     flapping: bool = False  # >= 4 status transitions in the last hour
+    alert_snooze: AlertSnoozeRead | None = None
 
 
 class FleetSummary(BaseModel):

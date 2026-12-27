@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Monitor, MonitorCheckHistoryPoint, MonitorHistoryPoint } from "../../api/client";
 import { fmtMonitorRtt, fmtMonitorUptime } from "../../utils/monitoring";
 import { PanelSkeleton } from "../../components/Skeleton";
@@ -25,11 +25,13 @@ export function MonitorDetails({
   history,
   historyLoading,
   onClose,
+  snoozeControl,
 }: {
   monitor: Monitor;
   history: MonitorCheckHistoryPoint[];
   historyLoading: boolean;
   onClose: () => void;
+  snoozeControl?: ReactNode;
 }) {
   const effectiveStatus = monitor.enabled ? monitor.last_status ?? "unknown" : "paused";
   const statusLabel = !monitor.enabled
@@ -84,6 +86,7 @@ export function MonitorDetails({
         </div>
         <div className="mon-hero-actions">
           <span className={`nm-pill monitor-http-status monitor-http-status--${effectiveStatus}`}>{statusLabel}</span>
+          {snoozeControl}
           <button type="button" className="mon-hero-close" onClick={onClose} title="Close">✕</button>
         </div>
       </div>

@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.alert_snooze import AlertSnoozeRead
 from app.schemas.datetimes import UtcDatetime
 
 VALID_HTTP_METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"}
@@ -324,6 +325,7 @@ class MonitorRead(BaseModel):
     uptime_7d: float | None = None
     avg_response_time_24h: float | None = None
     heartbeat: list[str] = Field(default_factory=list)
+    alert_snooze: AlertSnoozeRead | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

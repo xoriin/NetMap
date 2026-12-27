@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Row, case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_monitoring_write
+from app.api.deps import get_current_user, require_monitoring_write, require_topology_write
 from app.db.session import get_db
 from app.models.device import Device
 from app.models.monitor_history import DeviceMonitorHistory
@@ -31,6 +31,8 @@ from app.schemas.monitoring import (
     PortTargetOrder,
     PortTargetOrderConfig,
 )
+from app.schemas.alert_snooze import AlertSnoozeRead, AlertSnoozeSet
+from app.services.alerting import snooze as alert_snooze
 from app.services.monitoring.health import observed_health, observed_is_healthy
 from app.services.status_pages import evaluator as status_evaluator
 from app.services.status_pages import events as status_page_events
@@ -271,6 +273,7 @@ def _build_device_summaries(
         }
 
     one_hour_ago = now - timedelta(hours=1)
+    snoozes = alert_snooze.active(db, "device", [device.id for device in devices])
     results: list[DeviceMonitorSummary] = []
     for device in devices:
         history_recent = history_by_device.get(device.id, [])
@@ -326,6 +329,7 @@ def _build_device_summaries(
                 rtt_sparkline=rtt_sparkline,
                 is_favourite=bool(device.is_favourite),
                 flapping=transitions >= 4 and not is_paused,
+                alert_snooze=snoozes.get(device.id),
             )
         )
 
@@ -422,6 +426,41 @@ def device_history(
         )
         for r in rows
     ]
+
+
+@router.get("/devices/{device_id}/snooze", response_model=AlertSnoozeRead | None)
+def get_device_snooze(
+    device_id: int,
+    _current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AlertSnoozeRead | None:
+    return alert_snooze.active(db, "device", [device_id]).get(device_id)
+
+
+@router.put("/devices/{device_id}/snooze", response_model=AlertSnoozeRead)
+def snooze_device_alerts(
+    device_id: int,
+    payload: AlertSnoozeSet,
+    current_user: Annotated[User, Depends(require_topology_write)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AlertSnoozeRead:
+    global _device_summaries_cache
+    if db.get(Device, device_id) is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+    result = alert_snooze.apply(db, current_user, payload.until, device_id=device_id)
+    _device_summaries_cache = None
+    return result
+
+
+@router.delete("/devices/{device_id}/snooze", status_code=204)
+def end_device_snooze(
+    device_id: int,
+    current_user: Annotated[User, Depends(require_topology_write)],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    global _device_summaries_cache
+    alert_snooze.cancel(db, current_user, device_id=device_id)
+    _device_summaries_cache = None
 
 
 @router.get("/devices/{device_id}/analysis", response_model=DeviceAnalysis)

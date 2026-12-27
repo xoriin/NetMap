@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from app.api.v1.ipam import next_available_ip
 from app.api.v1.monitoring import _build_device_summaries
 from app.db.session import Base
+from app.models.alert_snooze import AlertSnooze
 from app.models.device import Device
 from app.models.dhcp_lease import DhcpLease
 from app.models.ip_reservation import IpReservation
@@ -40,7 +41,7 @@ def _session():
             Site.__table__,
             TopologyGroup.__table__,
             Device.__table__,
-            DeviceMonitorHistory.__table__,
+            AlertSnooze.__table__, DeviceMonitorHistory.__table__,
             Subnet.__table__,
             IpReservation.__table__,
             DhcpLease.__table__,

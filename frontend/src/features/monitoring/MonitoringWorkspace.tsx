@@ -3,11 +3,13 @@ import { useToast } from "../../components/Toast";
 import { monitoredDeviceName, monitoredHostname } from "../../utils/monitorTarget";
 import { LookupWarning, MonitorAddress } from "./HostnameStatus";
 import { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback, useContext, type DragEvent, type FormEvent } from "react";
+import { SnoozeAlerts, SnoozeMark } from "../../components/SnoozeAlerts";
 import { useSortableData } from "../../hooks/useSortableData";
 import { Search, Star, ChevronUp, ChevronDown, Activity, Gauge, HeartPulse, ShieldAlert, Timer, TrendingDown, Network, GripVertical, Pencil, Plug, SlidersHorizontal, X } from "lucide-react";
 import { IconServer, IconWifi, IconWifiOff, IconAlertCircle, IconPlugConnected, IconGauge } from "@tabler/icons-react";
 import {
   api,
+  type AlertSnooze,
   type FleetSummary, type DeviceMonitorSummary, type MonitorHistoryPoint,
   type PortTarget, type AlertEvent, type AlertRule, type DeviceAnalysis, type ServiceCheckType, type HttpMethod,
   type Device,
@@ -906,6 +908,15 @@ export function MonitoringWorkspace({
     }
   }
 
+  async function changeSnooze(deviceId: number, change: () => Promise<AlertSnooze | null>) {
+    try {
+      const snooze = await change();
+      setDevices((current) => current.map((row) => row.device_id === deviceId ? { ...row, alert_snooze: snooze } : row));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not change the snooze");
+    }
+  }
+
   async function toggleExpectedState(device: DeviceMonitorSummary) {
     const expectedStatus = device.expected_status === "offline" ? "online" : "offline";
     setExpectationBusyId(device.device_id);
@@ -1387,6 +1398,7 @@ export function MonitoringWorkspace({
                               {monitoredDeviceName(d)}
                               {d.flapping && <span className="mon-flap-badge" title="Status changed 4+ times in the last hour">flapping</span>}
                               {d.expected_status === "offline" && <span className="mon-expected-badge" title="This device is healthy while offline">expected offline</span>}
+                              <SnoozeMark snooze={d.alert_snooze} />
                             </span>
                             <span
                               className="mon-device-ip"
@@ -1861,6 +1873,14 @@ export function MonitoringWorkspace({
                       ? <span className="mon-expectation-saving">Saving…</span>
                       : <span className="mon-expectation-track" aria-hidden="true"><span /></span>}
                   </button>
+                )}
+                {canWrite && selectedDevice.health_status !== "paused" && (
+                  <SnoozeAlerts
+                    snooze={selectedDevice.alert_snooze}
+                    down={selectedDevice.health_status === "unhealthy" || selectedDevice.latest_port_results.some((port) => !port.open)}
+                    onSnooze={(until) => changeSnooze(selectedDevice.device_id, () => api.snoozeDevice(accessToken, selectedDevice.device_id, until))}
+                    onEnd={() => changeSnooze(selectedDevice.device_id, () => api.endDeviceSnooze(accessToken, selectedDevice.device_id).then(() => null))}
+                  />
                 )}
                 {canWrite && (
                   <button

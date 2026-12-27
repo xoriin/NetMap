@@ -18,6 +18,8 @@ from app.schemas.monitor import (
     MonitorRead,
     MonitorUpdate,
 )
+from app.schemas.alert_snooze import AlertSnoozeRead, AlertSnoozeSet
+from app.services.alerting import snooze as alert_snooze
 from app.services.audit.service import write_audit
 from app.services.status_pages import evaluator as status_evaluator
 from app.services.status_pages import events as status_page_events
@@ -112,6 +114,7 @@ def _build_reads(db: Session, monitors: list[Monitor], user: User | None = None)
     for monitor_id, check_status in heartbeat_rows:
         heartbeat_map[monitor_id].append(check_status)
 
+    snoozes = alert_snooze.active(db, "monitor", ids)
     reads = []
     for monitor in monitors:
         read = MonitorRead.model_validate(monitor)
@@ -126,6 +129,7 @@ def _build_reads(db: Session, monitors: list[Monitor], user: User | None = None)
             read.tags = json.loads(monitor.tags_json or "[]")
         except (TypeError, ValueError):
             read.tags = []
+        read.alert_snooze = snoozes.get(monitor.id)
         read.has_request_headers = bool(monitor.request_headers_encrypted)
         read.has_request_body = bool(monitor.request_body_encrypted)
         read.has_auth_password = bool(monitor.auth_password_encrypted)
@@ -290,6 +294,27 @@ def _set_encrypted(values: dict, key: str, value: str | None) -> None:
         values[key] = encrypt_secret(value)
 
 
+@router.put("/{monitor_id}/snooze", response_model=AlertSnoozeRead)
+def snooze_monitor_alerts(
+    monitor_id: int,
+    payload: AlertSnoozeSet,
+    current_user: Annotated[User, Depends(require_monitoring_write)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AlertSnoozeRead:
+    if db.get(Monitor, monitor_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Monitor not found")
+    return alert_snooze.apply(db, current_user, payload.until, monitor_id=monitor_id)
+
+
+@router.delete("/{monitor_id}/snooze", status_code=status.HTTP_204_NO_CONTENT)
+def end_monitor_snooze(
+    monitor_id: int,
+    current_user: Annotated[User, Depends(require_monitoring_write)],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    alert_snooze.cancel(db, current_user, monitor_id=monitor_id)
+
+
 @router.delete("/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_monitor(
     monitor_id: int,
@@ -305,6 +330,7 @@ def delete_monitor(
     db.query(UserMonitorFavourite).filter(
         UserMonitorFavourite.monitor_id == monitor_id
     ).delete(synchronize_session=False)
+    alert_snooze.remove(db, monitor_id=monitor_id)
     write_audit(
         db,
         action="monitor.deleted",
