@@ -686,7 +686,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
           </div>
           <div className="dash-panel-body">
             {subnets.length === 0 ? (
-              <p className="dash-empty">No subnets defined yet. Add one to start tracking utilization.</p>
+              <p className="dash-empty">No subnets defined yet. Add one to start tracking utilisation.</p>
             ) : (
               <table className="mon-table ipam-data-table ipam-subnets-table">
                 <colgroup>
@@ -704,7 +704,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
                   <tr>
                     <th><button type="button" className={`inventory-sort-btn${ipamSortKey === "name" ? " active" : ""}`} onClick={() => toggleIpamSort("name")}>Name{ipamSortKey === "name" && (ipamSortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}</button></th>
                     <th><button type="button" className={`inventory-sort-btn${ipamSortKey === "cidr" ? " active" : ""}`} onClick={() => toggleIpamSort("cidr")}>CIDR{ipamSortKey === "cidr" && (ipamSortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}</button></th>
-                    <th><button type="button" className={`inventory-sort-btn${ipamSortKey === "util" ? " active" : ""}`} onClick={() => toggleIpamSort("util")}>Utilization{ipamSortKey === "util" && (ipamSortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}</button></th>
+                    <th><button type="button" className={`inventory-sort-btn${ipamSortKey === "util" ? " active" : ""}`} onClick={() => toggleIpamSort("util")}>Utilisation{ipamSortKey === "util" && (ipamSortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}</button></th>
                     <th><button type="button" className={`inventory-sort-btn${ipamSortKey === "devices" ? " active" : ""}`} onClick={() => toggleIpamSort("devices")}>Devices{ipamSortKey === "devices" && (ipamSortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}</button></th>
 	                    <th><button type="button" className={`inventory-sort-btn${ipamSortKey === "dhcp" ? " active" : ""}`} onClick={() => toggleIpamSort("dhcp")}>DHCP{ipamSortKey === "dhcp" && (ipamSortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}</button></th>
 	                    <th>DHCP range</th>
@@ -997,7 +997,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
               <strong className="ipam-modal-stat-val">{selectedSubnet.free}</strong>
             </div>
             <div className="ipam-modal-stat">
-              <span className="ipam-modal-stat-label">Utilization</span>
+              <span className="ipam-modal-stat-label">Utilisation</span>
               <strong className="ipam-modal-stat-val">{Math.round(selectedSubnet.utilization * 100)}%</strong>
             </div>
             {selectedSubnet.gateway && (

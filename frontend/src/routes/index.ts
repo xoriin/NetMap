@@ -50,7 +50,7 @@ export const appRouteCopy: Partial<Record<AppRoute, { title: string; subtitle: s
   "/vlans":      { title: "Groups & VLANs", subtitle: "Topology groups and VLANs visible in your network map" },
   "/locations":  { title: "Locations",      subtitle: "Network sites and physical locations for multi-site topology" },
   "/monitoring": { title: "Monitoring",     subtitle: "Network device uptime, latency and service health" },
-  "/ipam":       { title: "IPAM",           subtitle: "IP address management, subnet utilization and DHCP leases" },
+  "/ipam":       { title: "IPAM",           subtitle: "IP address management, subnet utilisation and DHCP leases" },
   "/tools":      { title: "Tools",          subtitle: "Run network checks and diagnostics from one workspace" },
   "/security":   { title: "Security",       subtitle: "Firewall events, syslog search and device correlation" },
   "/exports":    { title: "Exports",        subtitle: "Download inventory, firewall and report data" },

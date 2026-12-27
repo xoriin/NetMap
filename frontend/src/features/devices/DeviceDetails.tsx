@@ -463,7 +463,7 @@ export function DeviceDetails({
             <span className="details-monitor-meta">24 h avg {monitorSummary.avg_rtt_24h.toFixed(1)} ms</span>
           )}
         </dd>
-        <dt><span className="details-field-icon"><IconPalette size={12} /></span>Color</dt>
+        <dt><span className="details-field-icon"><IconPalette size={12} /></span>Colour</dt>
         <dd
           {...editable("color", device.color ?? "")}
         >
@@ -483,7 +483,7 @@ export function DeviceDetails({
           ) : (
             <>
               <span className="color-readout" style={{ background: device.color ?? statusColor(device.status) }} />
-              {device.color || "Status color"}
+              {device.color || "Status colour"}
             </>
           )}
         </dd>
