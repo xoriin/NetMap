@@ -344,6 +344,7 @@ export type TopologyDisplayPrefs = {
     nodeScalePercent: number;
     spacingScalePercent: number;
     maxDevicesPerRow: number;
+    perRowChosen?: boolean;
     labelFontSize?: number;
     layoutShape?: "grid" | "radial";
     maxRings?: number;

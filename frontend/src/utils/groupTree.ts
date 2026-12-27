@@ -38,14 +38,16 @@ function shift(places: Map<string, Point>, dx: number, dy: number, into: Map<str
  * off it fanned out below, and devices without links in a block underneath.
  * `perRow` sets how wide the group may get; `mirrored` swaps the branches left to right.
  * A device linked to another group goes at the end of its row, on the right unless mirrored.
+ * `exact` is for a Per row the user chose: rows are filled to that number, however wide they get.
  */
-export function layoutGroupDevices({ devices, relationships, perRow, spacingScale, gateway, mirrored = false }: {
+export function layoutGroupDevices({ devices, relationships, perRow, spacingScale, gateway, mirrored = false, exact = false }: {
   devices: Device[];
   relationships: Relationship[];
   perRow: number;
   spacingScale: number;
   gateway: string | null;
   mirrored?: boolean;
+  exact?: boolean;
 }): Map<string, Point> {
   const labelScale = (ROOM * spacingScale) / 1.2;
   const cellX = CELL_X * spacingScale;
@@ -107,7 +109,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   const inRows = (list: Device[], step: number, rowY: number, limit: number, onColumns = false): Branch => {
     const places = new Map<string, Point>();
     const rowCount = Math.ceil(list.length / Math.max(1, limit));
-    const each = Math.ceil(list.length / rowCount);
+    const each = exact ? Math.min(limit, list.length) : Math.ceil(list.length / rowCount);
     list.forEach((device, index) => {
       const row = Math.floor(index / each);
       const inRow = onColumns ? each : Math.min(each, list.length - row * each);
@@ -149,10 +151,10 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
       const parts = inOrder(forks);
       if (leaves.length > 0) {
         const pairReach = (Math.max(...labels) + LABEL_CLEARANCE) * labelScale;
-        const fits = (leaves.length - 1) * step <= Math.max(width, step);
+        const fits = exact ? leaves.length <= perRow : (leaves.length - 1) * step <= Math.max(width, step);
         parts.splice(Math.ceil(forks.length / 2), 0, leaves.length > MANY_LEAVES
           ? inRows(inOrder(leaves), cellX, cellY, perRow)
-          : fits ? inRows(inOrder(leaves), step, tierY, leaves.length) : inPairs(inOrder(leaves), pairReach));
+          : fits || (exact && perRow !== 2) ? inRows(inOrder(leaves), step, tierY, fits ? leaves.length : perRow) : inPairs(inOrder(leaves), pairReach));
       }
       let cursor = 0;
       const centres = parts.map((part, index) => {
@@ -207,7 +209,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   if (line) add(line, cellY);
   if (spreadEntries) {
     const step = stepFor(entries.map((device) => reachesOut.get(device.id)!));
-    add(inRows(inOrder(entries), step, cellY, Math.max(1, Math.floor(width / step) + 1)), cellY);
+    add(inRows(inOrder(entries), step, cellY, exact ? perRow : Math.max(Math.min(2, entries.length - 1), Math.floor(width / step) + 1)), cellY);
   }
   if (block.length > 0) add(inRows(block, cellX, cellY, perRow, block.length >= SEQUENCE_BLOCK), cellY);
   return result;

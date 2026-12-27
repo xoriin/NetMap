@@ -13,6 +13,8 @@ export type GroupDisplayPref = {
   nodeScalePercent: number;
   spacingScalePercent: number;
   maxDevicesPerRow: number;
+  /** The user set Per row for this group, so Auto-arrange keeps it. */
+  perRowChosen?: boolean;
   labelFontSize?: number;
   layoutShape?: GroupLayoutShape;
   maxRings?: number;

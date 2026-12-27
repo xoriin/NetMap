@@ -26,7 +26,7 @@ import { compareGroupLabels } from "../../utils/sort";
 import { deviceLabel, statusColor } from "../../utils/format";
 import { isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceIconUrl, deviceIconPath, resolveDeviceIcon } from "../../icons";
-import { arrangeTopologyGroups, keepGroupsApart } from "../../utils/groupArrange";
+import { MAX_DEVICES_PER_ROW, MIN_DEVICES_PER_ROW, arrangeTopologyGroups, groupsCollide, keepGroupsApart } from "../../utils/groupArrange";
 import { scaleGroup, straightenRows, wrapRows } from "../../utils/groupRows";
 import { CELL_X, CELL_Y, layoutGroupDevices } from "../../utils/groupTree";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
@@ -950,6 +950,7 @@ export function TopologyWorkspace({
     shownDisplays.every((display) => display.nodeScalePercent === DEFAULT_GROUP_DISPLAY.nodeScalePercent
       && display.spacingScalePercent === DEFAULT_GROUP_DISPLAY.spacingScalePercent
       && display.maxDevicesPerRow === DEFAULT_GROUP_DISPLAY.maxDevicesPerRow
+      && !display.perRowChosen
       && display.maxRings === 1
       && display.labelFontSize === DEFAULT_NODE_LABEL_FONT_SIZE)
     && groupZoneOpacityPercent === DEFAULT_GROUP_ZONE_OPACITY_PERCENT
@@ -1867,7 +1868,7 @@ export function TopologyWorkspace({
       hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
       groupStyle: (name) => {
         const pref = groupDisplayPrefs[name] ?? DEFAULT_GROUP_DISPLAY;
-        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: !key && pref.layoutShape === "radial", gateway: groupGateway(name, nextPreset ?? null) };
+        return { spacingScale: Math.max(0.8, Math.min(2.2, pref.spacingScalePercent / 100)), radial: !key && pref.layoutShape === "radial", gateway: groupGateway(name, nextPreset ?? null), perRow: !key && pref.perRowChosen ? pref.maxDevicesPerRow : undefined };
       },
       aspect: mapArea(cy).width / mapArea(cy).height,
     });
@@ -1890,7 +1891,7 @@ export function TopologyWorkspace({
       ...current,
       ...Object.fromEntries(Object.entries(devicesPerRow)
         .filter(([name, perRow]) => key || (current[name] ?? DEFAULT_GROUP_DISPLAY).maxDevicesPerRow !== perRow)
-        .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], ...(key && { layoutShape: "grid" as const }), maxDevicesPerRow: perRow }])),
+        .map(([name, perRow]) => [name, { ...DEFAULT_GROUP_DISPLAY, ...current[name], ...(key && { layoutShape: "grid" as const, perRowChosen: undefined }), maxDevicesPerRow: perRow }])),
     }));
     flushSync(() => setArrangeUndo(undo));
     fitClearOfControls(cy);
@@ -1993,8 +1994,10 @@ export function TopologyWorkspace({
 
   /** Whether a group still stands exactly as its links laid it out, so nobody has placed its devices by hand. */
   function standsAsArranged(devices: Device[], current: Array<{ x: number; y: number }>, display: GroupDisplayPref, gateway: string | null) {
-    return [false, true].some((mirrored) => {
-      const places = layoutGroupDevices({ devices, relationships: liveGraph.relationships, perRow: display.maxDevicesPerRow, spacingScale: spacingScaleOf(display), gateway, mirrored });
+    const widths = Array.from({ length: MAX_DEVICES_PER_ROW - MIN_DEVICES_PER_ROW + 1 }, (_, index) => MIN_DEVICES_PER_ROW + index);
+    const ways = widths.flatMap((perRow) => [[false, false], [true, false], [false, true], [true, true]].map(([mirrored, exact]) => ({ perRow, mirrored, exact })));
+    return ways.some(({ perRow, mirrored, exact }) => {
+      const places = layoutGroupDevices({ devices, relationships: liveGraph.relationships, perRow, spacingScale: spacingScaleOf(display), gateway, mirrored, exact });
       const offsets = devices.map((device, index) => {
         const place = places.get(`device-${device.id}`)!;
         return { x: current[index].x - place.x, y: current[index].y - place.y };
@@ -2004,18 +2007,18 @@ export function TopologyWorkspace({
   }
 
   /** Applies new spacing and devices per row without re-sorting devices that were placed by hand. */
-  function respaceGroups(names: string[], displayOf: (name: string) => GroupDisplayPref) {
+  function respaceGroups(names: string[], displayOf: (name: string) => GroupDisplayPref, exact = false) {
     layoutGroups(names, displayOf, (name) => {
       const from = groupDisplay(name);
       const to = displayOf(name);
       const refilled = from.layoutShape === "radial" ? (from.maxRings ?? 1) !== (to.maxRings ?? 1) : from.maxDevicesPerRow !== to.maxDevicesPerRow;
       if (!refilled) return "scale";
       return from.layoutShape === "radial" ? "arrange" : "wrap";
-    });
+    }, exact);
   }
 
   /** Lays out the given groups where they stand. With All groups selected, groups move apart as they grow. */
-  function layoutGroups(names: string[], displayOf: (name: string) => GroupDisplayPref, how: (name: string) => "arrange" | "straighten" | "scale" | "wrap" = () => "arrange") {
+  function layoutGroups(names: string[], displayOf: (name: string) => GroupDisplayPref, how: (name: string) => "arrange" | "straighten" | "scale" | "wrap" = () => "arrange", exact = false) {
     const cy = cyRef.current;
     if (!cy) return;
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
@@ -2057,21 +2060,24 @@ export function TopologyWorkspace({
         perRow: display.maxDevicesPerRow,
         spacingScale,
         gateway: groupGateway(name),
+        exact: exact || display.perRowChosen,
       });
       const xs = [...arranged.values()].map((place) => place.x);
       const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
       for (const [id, place] of arranged) next[id] = { x: Math.round(centreX + place.x - middle), y: Math.round(top + place.y) };
     }
-    applyPositions(allGroupsSelected ? spaceOut(cy, before, next) : next);
+    applyPositions(spaceOut(cy, before, next));
   }
 
+  /** With All groups selected the gaps are kept; one group only moves the others if it would cover them. */
   function spaceOut(cy: Core, before: Record<string, { x: number; y: number }>, after: Record<string, { x: number; y: number }>) {
-    return keepGroupsApart({
+    const move = {
       devices: canvasGraph.devices,
       before,
       after,
-      hitSize: (device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
-    });
+      hitSize: (device: Device) => Number(cy.$id(`device-${device.id}`).data("hitSize")) || undefined,
+    };
+    return allGroupsSelected || groupsCollide(move) ? keepGroupsApart(move) : after;
   }
 
   /** Runs a Display change that can be undone, one Undo for each run of the same change to the same groups. */
@@ -2099,7 +2105,7 @@ export function TopologyWorkspace({
       arrangeGroups();
       return;
     }
-    changeDisplay("arrange", () => layoutGroups(displayGroups, groupDisplay));
+    changeDisplay("arrange", () => layoutGroups(displayGroups, groupDisplay, undefined, true));
   }
 
   function changeLayoutShape(shape: GroupLayoutShape) {
@@ -2230,9 +2236,9 @@ export function TopologyWorkspace({
   }
 
   function applyMaxPerRowChange(value: number) {
-    const displayOf = (name: string) => ({ ...groupDisplay(name), maxDevicesPerRow: value });
+    const displayOf = (name: string) => ({ ...groupDisplay(name), maxDevicesPerRow: value, perRowChosen: !allGroupsSelected || undefined });
     changeDisplay("per row", () => {
-      respaceGroups(displayGroups.filter((name) => groupDisplay(name).layoutShape !== "radial"), displayOf);
+      respaceGroups(displayGroups.filter((name) => groupDisplay(name).layoutShape !== "radial"), displayOf, true);
       saveGroupDisplay(displayOf);
     });
   }

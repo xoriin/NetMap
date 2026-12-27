@@ -186,7 +186,7 @@ export type GroupLayoutShape = "grid" | "radial";
 
 export type TopologyDisplayPrefsLocal = {
   preset?: TopologyPreset;
-  groups: Record<string, { nodeScalePercent: number; spacingScalePercent: number; maxDevicesPerRow: number; labelFontSize?: number; layoutShape?: GroupLayoutShape; maxRings?: number }>;
+  groups: Record<string, { nodeScalePercent: number; spacingScalePercent: number; maxDevicesPerRow: number; perRowChosen?: boolean; labelFontSize?: number; layoutShape?: GroupLayoutShape; maxRings?: number }>;
   groupZoneOpacityPercent?: number;
   showGroupZoneBorders?: boolean;
   showNodeIcons?: boolean;

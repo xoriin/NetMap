@@ -323,10 +323,11 @@ const GROUP_PADDING = 52;
 const MAX_SEPARATE_LINKS = 4;
 const MAX_LINKS_IN_DETAIL = 40;
 const DEFAULT_HIT_SIZE = 60;
-export const MIN_DEVICES_PER_ROW = 2;
+export const MIN_DEVICES_PER_ROW = 1;
 export const MAX_DEVICES_PER_ROW = 12;
 
-type GroupStyle = { spacingScale: number; radial: boolean; gateway: string | null };
+/** `perRow` is set when the user chose it for this group, so the search leaves it alone. */
+type GroupStyle = { spacingScale: number; radial: boolean; gateway: string | null; perRow?: number };
 /** One way to lay out a group: device positions around the box centre. */
 /** From this many devices a group is only offered shapes near a square, never a slab or a tower. */
 const LARGE_GROUP = 12;
@@ -363,14 +364,21 @@ function groupVariants(devices: Device[], relationships: Relationship[], style: 
     });
     variants.set(key, { ...variant, mirrored, lines });
   };
-  for (let perRow = MIN_DEVICES_PER_ROW; perRow <= MAX_DEVICES_PER_ROW; perRow++) {
+  const { perRow: chosen } = style;
+  const widestRow = (points: Map<string, Point>) => {
+    const rows = new Map<number, number>();
+    for (const { y } of points.values()) rows.set(Math.round(y), (rows.get(Math.round(y)) ?? 0) + 1);
+    return Math.max(MIN_DEVICES_PER_ROW, Math.min(MAX_DEVICES_PER_ROW, Math.max(...rows.values())));
+  };
+  for (let perRow = chosen ?? 2; perRow <= (chosen ?? MAX_DEVICES_PER_ROW); perRow++) {
     for (const mirrored of [false, true]) {
-      add(layoutGroupDevices({ devices, relationships, perRow, spacingScale: style.spacingScale / ROOM, gateway: style.gateway, mirrored }), perRow, mirrored);
+      const points = layoutGroupDevices({ devices, relationships, perRow, spacingScale: style.spacingScale / ROOM, gateway: style.gateway, mirrored, exact: chosen !== undefined });
+      add(points, chosen ?? widestRow(points), mirrored);
     }
   }
   const all = [...variants.values()];
   const compact = all.filter((variant) => Math.abs(Math.log(variant.width / variant.height / 1.15)) <= Math.log(1.3));
-  return devices.length >= LARGE_GROUP && compact.length > 0 ? compact : all;
+  return chosen === undefined && devices.length >= LARGE_GROUP && compact.length > 0 ? compact : all;
 }
 
 /**
@@ -499,28 +507,42 @@ export function arrangeTopologyGroups({ devices, visibleDeviceIds, relationships
   return { positions: next, devicesPerRow };
 }
 
-/**
- * Moves groups that have changed size so they keep the order and gaps they had before.
- * Groups that overlapped are separated.
- */
-export function keepGroupsApart({ devices, before, after, hitSize }: {
+type Move = {
   devices: Device[];
   before: Record<string, Point>;
   after: Record<string, Point>;
   hitSize: (device: Device) => number | undefined;
-}): Record<string, Point> {
+};
+
+function groupBoxes({ devices, before, after, hitSize }: Move) {
   const members = new Map<string, Device[]>();
   for (const device of devices) {
     const id = groupId(device.topology_group ?? "Ungrouped");
     members.set(id, [...(members.get(id) ?? []), device]);
   }
-  const boxes = [...members].flatMap(([id, own]) => {
+  return [...members].flatMap(([id, own]) => {
     const placed = own.filter((device) => device.status !== "disabled" && before[`device-${device.id}`] && after[`device-${device.id}`]);
     if (placed.length === 0) return [];
     const reach = Math.max(...placed.map((device) => hitSize(device) ?? DEFAULT_HIT_SIZE)) / 2 + GROUP_PADDING;
     const boxIn = (positions: Record<string, Point>) => measure(new Map(placed.map((device) => [`device-${device.id}`, positions[`device-${device.id}`]])), reach, null);
     return [{ id, own, was: boxIn(before), now: boxIn(after) }];
   });
+}
+
+/** Whether a change put one group on top of another that it was clear of before. */
+export function groupsCollide(move: Move) {
+  const boxes = groupBoxes(move);
+  const overlap = (a: Size & { centre: Point }, b: Size & { centre: Point }) => Math.abs(a.centre.x - b.centre.x) < (a.width + b.width) / 2
+    && Math.abs(a.centre.y - b.centre.y) < (a.height + b.height) / 2;
+  return boxes.some((a, i) => boxes.slice(i + 1).some((b) => overlap(a.now, b.now) && !overlap(a.was, b.was)));
+}
+
+/**
+ * Moves groups that have changed size so they keep the order and gaps they had before.
+ * Groups that overlapped are separated.
+ */
+export function keepGroupsApart({ devices, before, after, hitSize }: Move): Record<string, Point> {
+  const boxes = groupBoxes({ devices, before, after, hitSize });
   const gap = (a: number, b: number, axis: "x" | "y") => {
     const size = axis === "x" ? "width" : "height";
     return Math.abs(boxes[a].was.centre[axis] - boxes[b].was.centre[axis]) - (boxes[a].was[size] + boxes[b].was[size]) / 2;

@@ -32,12 +32,12 @@ export function scaleGroup(places: Record<string, Point>, ratio: number, from: "
   return Object.fromEntries(Object.entries(places).map(([id, place]) => [id, { x: scale(place.x, middleX), y: scale(place.y, originY) }]));
 }
 
-/** Refills a group's rows in the order they already read, with up to `perRow` devices in each. */
+/** Refills a group's rows in the order they already read, `perRow` devices in each until they run out. */
 export function wrapRows(places: Record<string, Point>, { cellX, cellY, readY, perRow }: { cellX: number; cellY: number; readY: number; perRow: number }): Record<string, Point> {
   const ids = readRows(places, readY).flatMap((row) => row.map(([id]) => id));
   if (ids.length === 0) return places;
   const { middleX, top } = extent(places);
-  const each = Math.ceil(ids.length / Math.ceil(ids.length / Math.max(1, perRow)));
+  const each = Math.max(1, perRow);
   return Object.fromEntries(ids.map((id, index) => {
     const row = Math.floor(index / each);
     const inRow = Math.min(each, ids.length - row * each);
