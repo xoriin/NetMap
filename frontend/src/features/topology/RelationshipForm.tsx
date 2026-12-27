@@ -295,15 +295,6 @@ export const LINK_SPEED_OPTIONS: { label: string; value: number | null }[] = [
   { label: "100 Gbps", value: 100_000 },
 ];
 
-export function formatLinkSpeed(mbps: number | null): string {
-  if (mbps === null) return "";
-  if (mbps >= 1000) {
-    const gbps = mbps / 1000;
-    return `${Number.isInteger(gbps) ? gbps : gbps.toFixed(1)} Gbps`;
-  }
-  return `${mbps} Mbps`;
-}
-
 function LinkSpeedSelect({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
   return (
     <select

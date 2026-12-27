@@ -26,17 +26,17 @@ export function useRemotePorts(accessToken: string, device: Device): RemotePorts
   return found?.key === key ? found.ports : null;
 }
 
+export function downloadRdp(device: Device, address: string, access: RemoteAccess) {
+  const name = deviceLabel(device).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "device";
+  downloadTextFile(rdpFile(address, access), `${name}.rdp`, "application/x-rdp");
+}
+
 /** The Connect row in device details, shown only for open ports. The buttons open a client on the viewer's own computer. */
 export function RemoteAccessRow({ device, ports, canEdit, onEdit }: { device: Device; ports: RemotePorts | null; canEdit: boolean; onEdit: () => void }) {
   const access = remoteAccessFor(device, ports);
   const visible = visibleRemoteAccess(device, ports);
   const host = connectHost(device);
   if (!host || (!visible.ssh && !visible.rdp)) return null;
-
-  function downloadRdp(address: string) {
-    const name = deviceLabel(device).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "device";
-    downloadTextFile(rdpFile(address, access), `${name}.rdp`, "application/x-rdp");
-  }
 
   return (
     <>
@@ -52,7 +52,7 @@ export function RemoteAccessRow({ device, ports, canEdit, onEdit }: { device: De
             </>
           )}
           {visible.rdp && (
-            <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" title="Downloads a file that opens Remote Desktop" onClick={() => downloadRdp(host)}>
+            <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" title="Downloads a file that opens Remote Desktop" onClick={() => downloadRdp(device, host, access)}>
               <Monitor size={14} aria-hidden="true" />RDP
             </button>
           )}

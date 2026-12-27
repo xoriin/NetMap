@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Check, Gauge, Link2, Network, X } from "lucide-react";
 import { type Device, type Relationship } from "../../api/client";
 import { parseRelationshipVisualEndpoints, stripRelationshipMetadata, relationshipEndpointLabel } from "../../utils/relationship";
-import { formatLinkSpeed } from "./RelationshipForm";
+import { formatLinkSpeed } from "../../utils/format";
 
 export function RelationshipDetails({
   canWrite,

@@ -98,3 +98,12 @@ export function statusColor(status: DeviceStatus | "paused" | string) {
     paused:   "#9aabb6",
   } as Record<string, string>)[status] ?? "#5b7c91";
 }
+
+export function formatLinkSpeed(mbps: number | null): string {
+  if (mbps === null) return "";
+  if (mbps >= 1000) {
+    const gbps = mbps / 1000;
+    return `${Number.isInteger(gbps) ? gbps : gbps.toFixed(1)} Gbps`;
+  }
+  return `${mbps} Mbps`;
+}

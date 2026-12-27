@@ -23,7 +23,7 @@ import {
   type GroupLayoutShape,
 } from "../../utils/topology";
 import { compareGroupLabels } from "../../utils/sort";
-import { deviceLabel, statusColor } from "../../utils/format";
+import { formatLinkSpeed, deviceLabel, statusColor } from "../../utils/format";
 import { isDeviceMonitoringPaused } from "../../utils/device";
 import { deviceIconUrl, deviceIconPath, resolveDeviceIcon } from "../../icons";
 import { MAX_DEVICES_PER_ROW, MIN_DEVICES_PER_ROW, arrangeTopologyGroups, groupsCollide, keepGroupsApart, placeReshapedGroup } from "../../utils/groupArrange";
@@ -32,7 +32,7 @@ import { CELL_X, CELL_Y, layoutGroupDevices } from "../../utils/groupTree";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
 import { DeviceForm } from "../devices/DeviceForm";
 import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
-import { RelationshipEditForm, RelationshipForm, formatLinkSpeed } from "./RelationshipForm";
+import { RelationshipEditForm, RelationshipForm } from "./RelationshipForm";
 import { DiscoveryModal } from "./DiscoveryModal";
 import { LayoutsModal } from "./LayoutsModal";
 import { MiniMap, type MiniMapExtent, type MiniMapNode } from "./MiniMap";
