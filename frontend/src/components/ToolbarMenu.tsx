@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+const MENU_ITEMS = '[role^="menuitem"]:not(:disabled)';
+
 /** Toolbar button that opens a panel. Closes on an outside click or Escape. */
 export function ToolbarPopover({
   label,
@@ -37,7 +39,7 @@ export function ToolbarPopover({
       if (over > 0) panel.style.marginLeft = `-${over}px`;
     };
     fit();
-    if (menu) panel.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    if (menu) (panel.querySelector<HTMLElement>('[aria-checked="true"]') ?? panel.querySelector<HTMLElement>(MENU_ITEMS))?.focus();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [open, menu]);
@@ -68,7 +70,7 @@ export function ToolbarPopover({
       setOpen(false);
       return;
     }
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>(MENU_ITEMS)];
     const current = items.indexOf(document.activeElement as HTMLElement);
     const next = { ArrowDown: (current + 1) % items.length, ArrowUp: (current - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[event.key];
     if (next === undefined) return;
@@ -99,9 +101,10 @@ export function ToolbarPopover({
   );
 }
 
-export function ToolbarMenuItem({ icon, disabled, onClick, children }: { icon: ReactNode; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+/** `checked` marks an item as one of several choices, with the current one ticked. */
+export function ToolbarMenuItem({ icon, disabled, checked, onClick, children }: { icon: ReactNode; disabled?: boolean; checked?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" role="menuitem" className="nm-menu-item" disabled={disabled} onClick={onClick}>
+    <button type="button" role={checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={checked} className="nm-menu-item" disabled={disabled} onClick={onClick}>
       {icon}
       {children}
     </button>

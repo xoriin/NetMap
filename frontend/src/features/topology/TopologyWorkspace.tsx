@@ -1,5 +1,5 @@
 import { placeLinkLabels, placeTitles, titleRects, type Rect } from "./overlayLayout";
-import { presetGraph, presets, snapshotPreset, validPreset } from "./layoutPresets";
+import { presetGraph, presets, snapshotPreset, validPreset, type PresetKey } from "./layoutPresets";
 import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import "./topology.css";
@@ -1836,7 +1836,12 @@ export function TopologyWorkspace({
     return groups.find((group) => group.name === name || group.display_name === name)?.gateway ?? null;
   }
 
-  function arrangeGroups(key?: keyof typeof presets) {
+  function presetBoxCount(key: PresetKey) {
+    const active = liveGraph.devices.filter((device) => device.status !== "disabled");
+    return new Set(Object.values(snapshotPreset(key, active, sites, groups, liveStatusByDeviceId)?.labels ?? {})).size;
+  }
+
+  function arrangeGroups(key?: PresetKey) {
     const cy = cyRef.current;
     if (!cy || (!key && !preset && visibleGroupNames.length < 2)) return;
     if (key === "hierarchy" && preset?.original) {
@@ -1868,6 +1873,7 @@ export function TopologyWorkspace({
     });
     const undo = { positions: before, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs,
       view: key || preset ? { preset, hiddenGroupNames, chosenDisplayGroup, showGroupZones } : undefined,
+      change: key && key !== "hierarchy" ? { key: `view:${key}`, label: `Arranged by ${presets[key]}` } : undefined,
     };
     if (key) {
       flushSync(() => {
@@ -1894,6 +1900,7 @@ export function TopologyWorkspace({
     persistCurrentTopologyLayout(cy, userId, layoutPositionsRef);
     const undo = { positions: layoutPositionsRef.current, zoom: cy.zoom(), pan: { ...cy.pan() }, groupPrefs: groupDisplayPrefs,
       view: { preset, hiddenGroupNames, chosenDisplayGroup, showGroupZones },
+      change: { key: "view:hierarchy", label: "Your own map is back" },
     };
     // Set first, so the redraw gives devices added since then a place of their own.
     layoutPositionsRef.current = original.positions;
@@ -2284,8 +2291,6 @@ export function TopologyWorkspace({
         onSelectGroupForDisplay={setChosenDisplayGroup}
         onSetGroupPref={setGroupPref}
         onLayoutShapeChange={changeLayoutShape}
-        activePreset={preset?.key ?? "hierarchy"}
-        onPreset={arrangeGroups}
         onAutoArrange={autoArrangeSelected}
         onResetGroup={resetSelectedGroup}
         onResetDisplaySliders={resetDisplaySliders}
@@ -2310,6 +2315,9 @@ export function TopologyWorkspace({
             onLocateDevice={locateDevice}
             onTogglePathMode={togglePathMode}
             onOpenLayouts={() => setShowLayoutsModal(true)}
+            view={preset?.key ?? "hierarchy"}
+            viewBoxCount={presetBoxCount}
+            onChooseView={(key) => { if (key !== (preset?.key ?? "hierarchy")) arrangeGroups(key); }}
           />
           <EntityList
             devices={filteredGraph.devices}

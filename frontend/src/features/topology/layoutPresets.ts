@@ -9,8 +9,10 @@ export const presets = {
   location: "Location",
   subnet: "Subnet",
   type: "Device type",
-  health: "Health snapshot",
+  health: "Health",
 };
+
+export type PresetKey = keyof typeof presets;
 
 const healthLabels = {
   online: "Healthy", offline: "Unhealthy", warning: "Warning",

@@ -1,6 +1,6 @@
-import { presets } from "./layoutPresets";
+import { presets, type PresetKey } from "./layoutPresets";
 import { useMemo, useState } from "react";
-import { ChevronDown, Download, EyeOff, Eye, FileCode, FileText, Image, Layers3, Link2, Maximize, Network, Plus, Radar, Route, Search } from "lucide-react";
+import { Binary, Check, ChevronDown, Download, EyeOff, Eye, FileCode, FileText, HeartPulse, Image, Layers3, Link2, MapPin, Maximize, MonitorSmartphone, Network, Plus, Radar, Route, Search, Split } from "lucide-react";
 import { IconWifi, IconWifiOff } from "@tabler/icons-react";
 import type { Device, Site } from "../../api/client";
 import type { GroupLayoutShape } from "../../utils/topology";
@@ -112,6 +112,39 @@ function DeviceSearch({ devices, onLocate }: { devices: Device[]; onLocate: (dev
   );
 }
 
+const VIEW_ICONS = { hierarchy: Network, vlan: Split, location: MapPin, subnet: Binary, type: MonitorSmartphone, health: HeartPulse };
+
+function ViewMenu({ view, boxCount, phoneLayout, onChoose }: {
+  view: PresetKey;
+  boxCount: (key: PresetKey) => number;
+  phoneLayout: boolean;
+  onChoose: (key: PresetKey) => void;
+}) {
+  const Icon = VIEW_ICONS[view];
+  const phoneName = view === "type" ? "Type" : presets[view];
+  return (
+    <ToolbarPopover
+      menu
+      ariaLabel={`View: ${presets[view]}`}
+      buttonClassName="nm-btn nm-btn--sm nm-btn--secondary topology-canvas-control topology-view-button"
+      panelClassName="nm-menu-panel topology-view-menu"
+      label={<><Icon size={14} aria-hidden="true" />{phoneLayout ? phoneName : `View: ${presets[view]}`}<ChevronDown size={12} aria-hidden="true" /></>}
+    >
+      {() => (Object.keys(presets) as PresetKey[]).map((key) => {
+        const ItemIcon = VIEW_ICONS[key];
+        const count = key === "hierarchy" ? 0 : boxCount(key);
+        return (
+          <ToolbarMenuItem key={key} icon={<ItemIcon size={15} aria-hidden="true" />} checked={key === view} onClick={() => onChoose(key)}>
+            <span className="topology-view-name">{presets[key]}</span>
+            <small>{key === "hierarchy" ? "Your own map" : `${count} box${count === 1 ? "" : "es"}`}</small>
+            <span className="topology-view-check">{key === view && <Check size={15} aria-hidden="true" />}</span>
+          </ToolbarMenuItem>
+        );
+      })}
+    </ToolbarPopover>
+  );
+}
+
 export function TopologyCanvasControls({
   devices,
   pathMode,
@@ -119,9 +152,15 @@ export function TopologyCanvasControls({
   onLocateDevice,
   onTogglePathMode,
   onOpenLayouts,
+  view,
+  viewBoxCount,
+  onChooseView,
 }: {
   devices: Device[];
   pathMode: boolean;
+  view: PresetKey;
+  viewBoxCount: (key: PresetKey) => number;
+  onChooseView: (key: PresetKey) => void;
   onFit: () => void;
   onLocateDevice: (deviceId: number) => void;
   onTogglePathMode: () => void;
@@ -155,6 +194,7 @@ export function TopologyCanvasControls({
         <Layers3 size={14} aria-hidden="true" />
         Layouts
       </button>
+      <ViewMenu view={view} boxCount={viewBoxCount} phoneLayout={phoneLayout} onChoose={onChooseView} />
     </div>
   );
 }
@@ -196,8 +236,6 @@ export function TopologyToolbar({
   onSelectGroupForDisplay,
   onSetGroupPref,
   onLayoutShapeChange,
-  onPreset,
-  activePreset,
   onAutoArrange,
   onResetGroup,
   onResetDisplaySliders,
@@ -248,8 +286,6 @@ export function TopologyToolbar({
   onSelectGroupForDisplay: (groupName: string) => void;
   onSetGroupPref: (patch: Partial<GroupDisplayPref>) => void;
   onLayoutShapeChange: (shape: GroupLayoutShape) => void;
-  onPreset: (key: keyof typeof presets) => void;
-  activePreset: keyof typeof presets;
   onAutoArrange: () => void;
   onResetGroup: () => void;
   onResetDisplaySliders: () => void;
@@ -368,16 +404,6 @@ export function TopologyToolbar({
               </label>
             </div>
           )}
-          <label>
-            Arrange whole map
-            <select className="nm-select" aria-label="Arrange whole map" value={activePreset} disabled={!totalDeviceCount}
-              onChange={(event) => {
-                onPreset(event.target.value as keyof typeof presets);
-                if (phoneLayout) close();
-              }}>
-              {Object.entries(presets).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
           <label>
             Group
             <select aria-label="Group" value={selectedGroupForDisplay} onChange={(e) => onSelectGroupForDisplay(e.target.value)}>

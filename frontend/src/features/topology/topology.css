@@ -577,13 +577,25 @@ body.theme-dark .topology-details-panel dd {
   white-space: nowrap;
 }
 
+.topology-view-menu { min-width: 250px; }
+.topology-view-name { flex: 1; }
+.topology-view-menu small { color: var(--nm-text-muted); font-size: 12px; font-weight: 400; }
+.topology-view-check { display: inline-flex; width: 15px; }
+
+@media (max-width: 760px) {
+  .topology-canvas-controls > .topology-canvas-control svg,
+  .topology-canvas-controls > .topo-search > .topology-canvas-control svg { display: none; }
+  .topology-canvas-controls { gap: 4px; padding: 5px; }
+  .topology-canvas-controls .topology-canvas-control { gap: 5px; padding-inline: 8px; }
+}
+
 /* Counters drop below the map controls when both no longer fit on one line. */
-@media (max-width: 1160px) {
+@media (max-width: 1340px) {
   .topology-content .topo-entity-panel { top: 64px; }
   .topology-content .topo-pathbar { top: 106px; }
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1420px) {
   .topology-content.details-open .topo-entity-panel { top: 64px; }
   .topology-content.details-open .topo-pathbar { top: 106px; }
 }
