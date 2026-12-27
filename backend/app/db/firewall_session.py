@@ -225,7 +225,8 @@ def _drop_firewall_fts_objects(conn) -> None:
 
 
 def _is_malformed_fts_error(exc: DatabaseError) -> bool:
-    return "database disk image is malformed" in str(exc).lower()
+    msg = str(exc).lower()
+    return "database disk image is malformed" in msg or "fts5: corruption found" in msg
 
 
 def is_corrupt_firewall_db_error(exc: BaseException) -> bool:

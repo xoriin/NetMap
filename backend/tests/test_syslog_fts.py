@@ -1,11 +1,13 @@
 import pytest
 from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.api.v1.syslog import apply_event_filters
 from app.db.firewall_session import (
     FirewallBase,
+    _is_malformed_fts_error,
     _sync_firewall_fts,
     setup_firewall_fts,
 )
@@ -178,6 +180,15 @@ def test_firewall_fts_setup_recovers_from_malformed_index():
         assert [event.raw_log for event in db.scalars(query).all()] == [
             "pf block tcp from 10.0.0.5 to 10.0.0.10"
         ]
+
+
+@pytest.mark.parametrize(("message", "damaged"), [
+    ("database disk image is malformed", True),
+    ('fts5: corruption found reading blob 10 from table "firewall_events_fts"', True),  # SQLite 3.53+
+    ("database is locked", False),
+])
+def test_damaged_search_index_is_recognised_in_old_and_new_sqlite_wording(message, damaged):
+    assert _is_malformed_fts_error(DatabaseError("SELECT 1", {}, Exception(message))) is damaged
 
 
 def test_firewall_fts_force_rebuild_does_not_query_damaged_index():
