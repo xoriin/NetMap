@@ -49,6 +49,7 @@ Everything runs in a single container. The web UI, API, database, and syslog rec
 - [Features](#-features)
 - [Installation](#-installation)
   - [Quick start](#quick-start)
+  - [Stable or latest features](#stable-or-latest-features)
   - [Full compose file](#full-compose-file)
   - [Generating secrets](#generating-secrets)
   - [First login](#first-login)
@@ -207,6 +208,23 @@ http://localhost:8080
 On first run you'll be prompted to create your admin account. Once that's done, you're in.
 
 ---
+
+### Stable or latest features
+
+New features land on the `test` branch first, and move to `main` when they are released.
+
+| Image | Branch | What you get |
+|---|---|---|
+| `xoriin/netmap:latest` | `main` | The newest stable release. Best for most people. |
+| `xoriin/netmap:test` | `test` | The newest features before they are released. Can be less stable. |
+
+To follow the newest features, change the image in your compose file and recreate the container:
+
+```yaml
+    image: xoriin/netmap:test
+```
+
+[Back up your data directory](#-upgrading) before you switch. A test build can change the database, so going back to `latest` may mean restoring that backup.
 
 ### Full compose file
 
