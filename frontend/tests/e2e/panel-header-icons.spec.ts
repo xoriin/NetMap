@@ -45,6 +45,7 @@ for (const theme of ["light", "slate", "zinc"] as const) {
         localStorage.setItem("netmap.theme", t === "light" ? "light" : "dark");
         localStorage.setItem("netmap.dark_style", t === "zinc" ? "zinc" : "slate");
       }, theme);
+      await page.route("**/api/v1/exports/uptime?*", (route) => route.fulfill({ json: { start: "2026-07-02T00:00:00Z", end: "2026-08-01T00:00:00Z", total: 0, rows: [], groups: [], sites: [], vlans: [] } }));
       await page.route("**/api/v1/exports/summary", route => route.fulfill({ json: { inventory_rows: 2, firewall_events: 0, exports_last_30_days: 0, last_export_at: null, last_export_type: null, last_export_detail: null } }));
       for (const path of ["admin/cloud-providers", "auth/users", "ipam/external/addresses"]) await page.route(`**/api/v1/${path}`, route => route.fulfill({ json: [] }));
       await page.route("**/api/v1/ipam/summary", route => route.fulfill({ json: { total_hosts: 100, used: 25, free: 75, subnet_count: 0, conflict_count: 0, dhcp_lease_count: 0, reservation_count: 0 } }));

@@ -246,3 +246,27 @@ body.theme-dark .exports-panel .nm-select:focus {
   .exports-panel-actions--split { align-items: stretch; flex-direction: column-reverse; }
   .exports-panel-actions--split .nm-btn { width: 100%; }
 }
+
+.uptime-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.uptime-table td:first-child strong { display: block; font-weight: 600; }
+.uptime-table td:first-child small { display: block; color: var(--nm-text-muted); font-size: 12px; }
+.uptime-table td:first-child small::first-letter { text-transform: uppercase; }
+.uptime-table th:not(:first-child),
+.uptime-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.uptime-low { color: var(--nm-danger); font-weight: 600; }
+.uptime-ok { font-weight: 600; }
+.uptime-foot { align-items: center; }
+.uptime-foot p { margin: 0; }
+
+@media (max-width: 760px) {
+  .uptime-fields { grid-template-columns: minmax(0, 1fr); }
+  body .nm-phone-cards.uptime-wrap { padding: 0; background: none; }
+  .uptime-table td:first-child { flex: 1; }
+  .uptime-table td:nth-child(n+3) { color: var(--nm-text-muted); font-size: 12px; }
+  .uptime-table td:nth-child(3) { flex: 1 1 100%; }
+  .uptime-table td:nth-child(3)::before { content: "Down "; }
+  .uptime-table td:nth-child(4)::after { content: attr(data-unit); }
+  .uptime-table td:nth-child(5)::before { content: "longest "; }
+  body .nm-phone-cards .uptime-table tbody tr.uptime-clear > td:nth-child(5),
+  body .nm-phone-cards .uptime-table tbody tr.uptime-none > td:nth-child(n+3) { display: none; }
+}

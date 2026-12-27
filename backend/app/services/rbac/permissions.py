@@ -45,7 +45,7 @@ PERMISSION_META: dict[str, dict[str, str]] = {
     "tools_active":     {"label": "Use active scanning",           "description": "Run ping, traceroute, TCP port checks, SNMP probes and LLDP scans"},
     "inventory_export": {"label": "Export device inventory",       "description": "Download device list as CSV, JSON or PDF"},
     "firewall_export":  {"label": "Export firewall logs",          "description": "Download syslog and firewall event logs as CSV"},
-    "report_export":    {"label": "Generate PDF reports",          "description": "Generate and download full network PDF reports"},
+    "report_export":    {"label": "Generate reports",          "description": "Download the network PDF report and uptime reports"},
     "ipam_write":       {"label": "Edit IPAM",                     "description": "Create and modify subnets, import DHCP lease files"},
     "ipam_reservation_claim": {"label": "Claim reserved IPs",      "description": "Convert an IP reservation into an inventory device after confirmation"},
     "monitoring_write": {"label": "Configure monitoring",          "description": "Add and remove port monitoring targets"},

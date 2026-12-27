@@ -1720,6 +1720,41 @@ export type ExportSummary = {
   last_export_detail: string | null;
 };
 
+export type UptimeReportBy = "device" | "group" | "location" | "vlan";
+
+export type UptimeReportParams = {
+  by: UptimeReportBy;
+  days?: number;
+  start?: string;
+  end?: string;
+  group?: string;
+  site_id?: string;
+  vlan?: string;
+};
+
+export type UptimeReport = {
+  start: string;
+  end: string;
+  total: number;
+  rows: {
+    name: string;
+    group: string | null;
+    devices: number;
+    uptime: number | null;
+    down_seconds: number;
+    outages: number;
+    longest_seconds: number;
+    coverage: number;
+  }[];
+  groups: string[];
+  sites: { id: number; name: string }[];
+  vlans: string[];
+};
+
+function uptimeQuery(params: UptimeReportParams) {
+  return new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])).toString();
+}
+
 async function requestBlob(path: string, options: RequestOptions = {}, isRetry = false): Promise<DownloadResult> {
   const response = await fetch(path, {
     ...options,
@@ -2302,6 +2337,10 @@ export const api = {
     });
     return requestBlob(`/api/v1/exports/firewall?${search.toString()}`, { token });
   },
+  getUptimeReport: (token: string, params: UptimeReportParams) =>
+    request<UptimeReport>(`/api/v1/exports/uptime?${uptimeQuery(params)}`, { token }),
+  downloadUptimeReport: (token: string, params: UptimeReportParams) =>
+    requestBlob(`/api/v1/exports/uptime.csv?${uptimeQuery(params)}`, { token }),
   downloadReport: (token: string) => requestBlob("/api/v1/exports/report.pdf", { token }),
   downloadBackup: (token: string) => requestBlob("/api/v1/exports/backup", { token }),
   downloadEncryptedBackup: (token: string, passphrase: string) =>

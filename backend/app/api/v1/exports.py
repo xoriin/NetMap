@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -24,6 +24,7 @@ from app.models.audit_log import AuditLog
 from app.models.device import Device
 from app.models.user import User, UserRole
 from app.schemas.datetimes import UtcDatetime
+from app.services.alerting.service import HISTORY_RETAIN_DAYS
 from app.services.audit.service import write_audit
 from app.services.exports import (
     backup_database_bytes,
@@ -38,6 +39,7 @@ from app.services.exports.backup_schedule import (
     backup_filename_path,
     list_scheduled_backups,
 )
+from app.services.exports.uptime import UptimeReport, build_uptime_report, uptime_csv
 from app.services.rbac.permissions import has_permission
 from app.services.syslog.storage import count_events
 
@@ -79,6 +81,7 @@ EXPORT_ACTION_LABELS = {
     "export.inventory": "Inventory",
     "export.firewall": "Firewall events",
     "export.report_pdf": "Network report",
+    "export.uptime": "Uptime report",
 }
 
 
@@ -219,6 +222,91 @@ def export_network_report(
         payload,
         media_type="application/pdf",
         filename="netmap-network-report.pdf",
+    )
+
+
+class UptimeRowRead(BaseModel):
+    name: str
+    group: str | None = None
+    devices: int
+    uptime: float | None
+    down_seconds: float
+    outages: int
+    longest_seconds: float
+    coverage: float
+
+    model_config = {"from_attributes": True}
+
+
+class UptimeSiteRead(BaseModel):
+    id: int
+    name: str
+
+
+class UptimeReportRead(BaseModel):
+    start: UtcDatetime
+    end: UtcDatetime
+    total: int
+    rows: list[UptimeRowRead]
+    groups: list[str]
+    sites: list[UptimeSiteRead]
+    vlans: list[str]
+
+
+def _uptime_report(
+    current_user: Annotated[User, Depends(require_report_export)],
+    db: Annotated[Session, Depends(get_db)],
+    by: Literal["device", "group", "location", "vlan"] = "device",
+    days: Annotated[int, Query(ge=1, le=HISTORY_RETAIN_DAYS)] = HISTORY_RETAIN_DAYS,
+    start: AwareDatetime | None = None,
+    end: AwareDatetime | None = None,
+    group: Annotated[str | None, Query(max_length=120)] = None,
+    site_id: int | None = None,
+    vlan: Annotated[str | None, Query(max_length=32)] = None,
+) -> UptimeReport:
+    now = datetime.now(timezone.utc)
+    if (start is None) != (end is None):
+        raise HTTPException(status_code=422, detail="Choose both a start and an end date.")
+    if start is None or end is None:
+        start, end = now - timedelta(days=days), now
+    start, end = max(start, now - timedelta(days=HISTORY_RETAIN_DAYS)), min(end, now)
+    if end <= start:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Choose dates in the last {HISTORY_RETAIN_DAYS} days, with the start before the end.",
+        )
+    return build_uptime_report(db, start=start, end=end, by=by, group=group, site_id=site_id, vlan=vlan)
+
+
+@router.get("/uptime", response_model=UptimeReportRead)
+def preview_uptime_report(
+    report: Annotated[UptimeReport, Depends(_uptime_report)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 5,
+) -> UptimeReportRead:
+    return UptimeReportRead(
+        start=report.start, end=report.end, total=len(report.rows),
+        rows=[UptimeRowRead.model_validate(row) for row in report.rows[:limit]],
+        groups=report.groups, sites=[UptimeSiteRead(id=site, name=name) for site, name in report.sites], vlans=report.vlans,
+    )
+
+
+@router.get("/uptime.csv")
+def export_uptime_report(
+    report: Annotated[UptimeReport, Depends(_uptime_report)],
+    current_user: Annotated[User, Depends(require_report_export)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    write_audit(
+        db,
+        action="export.uptime",
+        actor_user_id=current_user.id,
+        detail=f"by={report.by} rows={len(report.rows)}",
+    )
+    db.commit()
+    return download_response(
+        uptime_csv(report),
+        media_type="text/csv",
+        filename=f"netmap-uptime-{report.by}-{report.end:%Y%m%d}.csv",
     )
 
 

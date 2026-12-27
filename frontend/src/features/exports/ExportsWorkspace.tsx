@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./exports.css";
 import { Database, Download, FileText, History, ShieldCheck, TableProperties } from "lucide-react";
 import { api, type DownloadResult, type ExportSummary, type User } from "../../api/client";
@@ -6,16 +6,8 @@ import { useToast } from "../../components/Toast";
 import { triggerDownload } from "../../utils/download";
 import { userHasPermission } from "../../utils/permissions";
 import { PanelSkeleton } from "../../components/Skeleton";
-
-function ExportPanelHeader({ icon, title }: { icon: ReactNode; title: string }) {
-  return (
-    <div className="exports-panel-header nm-app-panel-header">
-      <span className="exports-panel-identity">
-        <span className="exports-panel-icon">{icon}</span><h2>{title}</h2>
-      </span>
-    </div>
-  );
-}
+import { ExportPanelHeader } from "./ExportPanelHeader";
+import { UptimeReportPanel } from "./UptimeReportPanel";
 
 const EMPTY_FIREWALL_FILTERS = {
   q: "", src_ip: "", dst_ip: "", action: "", protocol: "", interface: "", limit: "5000",
@@ -65,6 +57,7 @@ export function ExportsWorkspace({ accessToken, user }: { accessToken: string; u
 
       <div className="exports-workspace-grid">
         <div className={`exports-console-grid${hasStack && canExportFirewall ? "" : " exports-console-grid--single"}`}>
+          {canExportReport && <UptimeReportPanel accessToken={accessToken} busy={busyKey === "uptime"} onDownload={(download) => void runDownload("uptime", download)} />}
           {hasStack && <div className="exports-stack">
             {canExportInventory && <section className="exports-panel nm-app-panel">
               <ExportPanelHeader icon={<Database size={18} />} title="Device Inventory" />
@@ -174,8 +167,8 @@ export function ExportsWorkspace({ accessToken, user }: { accessToken: string; u
           <section className="exports-panel nm-app-panel">
             <ExportPanelHeader icon={<FileText size={18} />} title="Choose a Format" />
             <div className="exports-panel-body exports-format-guide">
+              {(canExportInventory || canExportFirewall || canExportReport) && <div><span className="nm-chip">CSV</span><p className="nm-panel-meta">Open in a spreadsheet to sort, filter and review rows.</p></div>}
               {(canExportInventory || canExportFirewall) && <>
-                <div><span className="nm-chip">CSV</span><p className="nm-panel-meta">Open in a spreadsheet to sort, filter and review rows.</p></div>
                 <div><span className="nm-chip">JSON</span><p className="nm-panel-meta">Keep structured fields for scripts and integrations.</p></div>
               </>}
               {canExportReport && <div><span className="nm-chip">PDF</span><p className="nm-panel-meta">Share a network snapshot with topology, inventory and subnet summaries.</p></div>}

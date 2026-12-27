@@ -60,6 +60,7 @@ async function setupWorkspaceMocks(page: Page, theme: "light" | "dark") {
       active_network_public_targets_enabled: false,
     },
   }));
+  await page.route("**/api/v1/exports/uptime?*", (route) => route.fulfill({ json: { start: "2026-07-02T00:00:00Z", end: "2026-08-01T00:00:00Z", total: 0, rows: [], groups: [], sites: [], vlans: [] } }));
   await page.route("**/api/v1/exports/summary", (route) => route.fulfill({ json: {
     inventory_rows: 1,
     firewall_events: 0,

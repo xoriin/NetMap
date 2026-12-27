@@ -1364,6 +1364,7 @@ for (const style of ["slate", "zinc"] as const) {
   test(`Shared dark field surfaces stay consistent in ${style}`, async ({ page }) => {
     await setupAdminMocks(page);
     await page.route("**/api/v1/exports/summary", route => route.fulfill({ json: { inventory_rows: 1, firewall_events: 0, exports_last_30_days: 0, last_export_at: null, last_export_type: null, last_export_detail: null } }));
+    await page.route("**/api/v1/exports/uptime?*", route => route.fulfill({ json: { start: "2026-07-02T00:00:00Z", end: "2026-08-01T00:00:00Z", total: 0, rows: [], groups: [], sites: [], vlans: [] } }));
     await page.addInitScript(value => {
       localStorage.setItem("netmap.theme", "dark"); localStorage.setItem("netmap.dark_style", value);
     }, style);

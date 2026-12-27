@@ -12,6 +12,9 @@ async function setupExports(page: Page, theme: "light" | "dark") {
     last_export_type: "Firewall events",
     last_export_detail: "format=csv rows=5000",
   } }));
+  await page.route("**/api/v1/exports/uptime?*", (route) => route.fulfill({ json: {
+    start: "2026-07-02T00:00:00Z", end: "2026-08-01T00:00:00Z", total: 0, rows: [], groups: [], sites: [], vlans: [],
+  } }));
   await page.addInitScript((selectedTheme) => window.localStorage.setItem("netmap.theme", selectedTheme), theme);
   await page.goto("/exports");
   await page.locator(".exports-layout").waitFor({ state: "visible" });
@@ -27,12 +30,13 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator(".exports-activity")).toContainText("85");
     await expect(page.locator(".exports-activity")).toContainText("1,247");
     await expect(page.locator(".exports-activity")).toContainText("Firewall events");
-    await expect(page.locator(".exports-console-grid .exports-panel")).toHaveCount(3);
+    await expect(page.locator(".exports-console-grid .exports-panel")).toHaveCount(4);
     await expect(page.locator(".exports-panel").first()).toHaveCSS("background-image", "none");
-    await expect(page.locator(".exports-console-grid .exports-panel-header")).toHaveCount(3);
-    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(0)).toContainText("Device Inventory");
-    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(1)).toContainText("Network Report");
-    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(2)).toContainText("Firewall Events");
+    await expect(page.locator(".exports-console-grid .exports-panel-header")).toHaveCount(4);
+    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(0)).toContainText("Uptime Report");
+    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(1)).toContainText("Device Inventory");
+    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(2)).toContainText("Network Report");
+    await expect(page.locator(".exports-console-grid .exports-panel-header").nth(3)).toContainText("Firewall Events");
     await expect(page.locator(".exports-panel-header").first()).toHaveCSS("min-height", "44px");
     await expect(page.locator(".exports-panel .nm-input").first()).toHaveCSS("background-color", theme === "dark" ? "rgb(18, 22, 36)" : "rgb(254, 254, 254)");
   });
@@ -177,7 +181,7 @@ for (const theme of ["light", "dark"] as const) {
       const icon = node.querySelector(".exports-panel-icon");
       return { height: Math.round(node.getBoundingClientRect().height), background: s.backgroundColor, title: getComputedStyle(node.querySelector("h2")!).fontSize, hasIcon: Boolean(icon) };
     }));
-    expect(styles.length).toBe(5);
+    expect(styles.length).toBe(6);
     for (const style of styles) expect(style).toEqual(styles[0]);
   });
 }
