@@ -28,6 +28,7 @@ import { AddressUsage, IpGrid } from "../../components/IpGrid";
 import { Modal, ModalFooterActions } from "../../components/Modal";
 import { MonStatusDot } from "../../components/MonitorBadges";
 import { SubnetForm } from "../ipam/SubnetForm";
+import { saveSubnet as persistSubnet } from "../ipam/saveSubnet";
 import { useApiQuery } from "../../hooks/useApiQuery";
 import { useSortableData } from "../../hooks/useSortableData";
 import { useConfirm } from "../../components/ConfirmDialog";
@@ -202,23 +203,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
   async function saveSubnet(payload: SubnetPayload, createVlanGroup = false) {
     setFormBusy(true); setFormError(null);
     try {
-      if (editingSubnet) {
-        await api.updateSubnet(accessToken, editingSubnet.id, payload);
-      } else {
-        await api.createSubnet(accessToken, payload);
-        if (createVlanGroup) {
-          try {
-            await api.createTopologyGroup(accessToken, {
-              name: payload.name,
-              display_name: null,
-              vlan_id: payload.vlan_id ?? null,
-              ip_range: payload.cidr,
-              gateway: payload.gateway ?? null,
-              description: payload.description ?? null,
-            });
-          } catch { /* skip silently if group already exists */ }
-        }
-      }
+      await persistSubnet(accessToken, editingSubnet?.id ?? null, payload, createVlanGroup);
       setShowSubnetForm(false); setEditingSubnet(null);
       await load();
     } catch (err) {
