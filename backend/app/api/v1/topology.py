@@ -142,7 +142,8 @@ def _sync_group_ipam_subnet(
     subnet.dhcp_end = group.dhcp_end
     subnet.dns_servers = group.dns_servers
 MAX_LIVE_STATUS_DEVICES = 64
-LIVE_STATUS_FALLBACK_PORTS = (22, 80, 443, 53)
+# Not 53: a firewall that redirects DNS answers it for every address.
+LIVE_STATUS_FALLBACK_PORTS = (22, 80, 443)
 
 
 def sync_topology_group_entities(db: Session) -> None:

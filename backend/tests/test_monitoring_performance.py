@@ -369,6 +369,43 @@ def test_alert_monitor_tcp_fallback_marks_device_offline_when_all_probes_fail(mo
     assert rtt_ms is None
 
 
+def _only_port_open(open_port):
+    @contextmanager
+    def connect(address, *_args, **_kwargs):
+        if address[1] != open_port:
+            raise OSError("closed")
+        yield object()
+
+    return connect
+
+
+def _silent_ping(*_args, **_kwargs):
+    raise RuntimeError("icmp unavailable")
+
+
+@pytest.mark.parametrize(("port", "expected"), [(53, "offline"), (443, "online")])
+def test_an_open_dns_port_alone_is_not_online(monkeypatch, port, expected):
+    # A firewall that redirects DNS answers port 53 for every address, used or not.
+    monkeypatch.setattr(alerting_service, "ping_host", _silent_ping)
+    monkeypatch.setattr(alerting_service.socket, "create_connection", _only_port_open(port))
+    device = Device(id=1, ip_address="10.0.0.1")
+    assert alerting_service.AlertMonitorService()._probe_device_status(device)[0] == expected
+
+
+@pytest.mark.parametrize(("port", "expected"), [(53, "offline"), (443, "online")])
+def test_live_status_ignores_an_open_dns_port(monkeypatch, port, expected):
+    from app.api.v1 import topology
+    from app.schemas.topology import DeviceLiveStatusRequest
+
+    monkeypatch.setattr(topology, "ping_host", _silent_ping)
+    monkeypatch.setattr(topology.socket, "create_connection", _only_port_open(port))
+    with _session() as db:
+        db.add(Device(id=1, ip_address="10.0.0.1"))
+        db.commit()
+        result = topology.list_live_device_status(DeviceLiveStatusRequest(device_ids=[1]), object(), db)
+    assert result.statuses[0].status == expected
+
+
 def test_admin_settings_persist_monitor_interval_seconds():
     db = _session()
 
