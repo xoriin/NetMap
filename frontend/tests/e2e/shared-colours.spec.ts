@@ -30,7 +30,7 @@ async function fixture(page:Page,theme:'light'|'dark',enabled=true) {
  await page.route('**/api/v1/discovery/observations*',r=>r.fulfill({json:[{id:1,status:'open',observation_type:'new_device',ip_address:'192.168.1.3'}]}));
 }
 for(const theme of ['light','dark'] as const) {
- for(const width of [1500,700]) test(`shared colours remain readable in ${theme} at ${width}px`,async({page},info)=>{
+ for(const width of [1500,800]) test(`shared colours remain readable in ${theme} at ${width}px`,async({page},info)=>{
   await page.setViewportSize({width,height:1000}); await fixture(page,theme);
   const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/overview');

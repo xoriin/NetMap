@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockDevice, mockRelationship, setupCoreMocks, setupMonitoringMocks, setupTopologyMocks } from "./helpers/api-mocks";
 
-async function setupOverview(page: Page, theme: "light" | "dark", announcement: string | null = null) {
+async function setupOverview(page: Page, theme: "light" | "dark", announcement: string | null = null, path = "/overview") {
   await setupCoreMocks(page, announcement);
   await setupTopologyMocks(page, [
     mockDevice({ id: 1, hostname: "gateway-01", device_type: "router", vendor: "NetMap", os: "RouterOS", topology_group: "Core", lifecycle: "active" }),
@@ -23,7 +23,7 @@ async function setupOverview(page: Page, theme: "light" | "dark", announcement: 
   await page.addInitScript((selectedTheme) => {
     window.localStorage.setItem("netmap.theme", selectedTheme);
   }, theme);
-  await page.goto("/overview");
+  await page.goto(path);
   await page.locator(".overview-workspace").waitFor({ state: "visible", timeout: 8000 });
 }
 
@@ -164,7 +164,7 @@ test("Overview renders a paused device with visible status marks", async ({ page
 
 test("Overview panels and header controls reflow without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 900 });
-  await setupOverview(page, "dark");
+  await setupOverview(page, "dark", null, "/overview#charts");
 
   const favouritesHeader = page.locator(".overview-panel-header", { hasText: "Favourites" });
   await expect(favouritesHeader).toHaveCSS("flex-direction", "column");
@@ -282,7 +282,7 @@ for (const theme of ["light", "dark"] as const) {
 for (const style of ["light", "slate", "zinc"] as const) {
   test(`Shared bar tracks and labels use the approved brightness in ${style}`, async ({ page }) => {
     await page.addInitScript(value => localStorage.setItem("netmap.dark_style", value), style === "zinc" ? "zinc" : "slate");
-    await setupOverview(page, style === "light" ? "light" : "dark");
+    await setupOverview(page, style === "light" ? "light" : "dark", null, "/overview#charts");
     const distribution = style === "light" ? "rgb(211, 211, 211)" : style === "slate" ? "rgb(52, 67, 91)" : "rgb(63, 63, 70)";
     for (const width of [1600, 820, 430]) {
       await page.setViewportSize({ width, height: 1100 });
