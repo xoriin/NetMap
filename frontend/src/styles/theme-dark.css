@@ -550,7 +550,6 @@ body:not(.theme-dark) .graph-surface {
 }
 
 body.theme-dark .device-detail-tabs { border-color: color-mix(in srgb, var(--nm-border-strong) 70%, transparent); }
-body.theme-dark .device-detail-tab { color: var(--nm-text-faint); }
 body.theme-dark .device-detail-tab:hover { color: var(--nm-modal-label); }
 body.theme-dark .device-detail-tab.active { color: var(--nm-accent-strong); border-bottom-color: var(--nm-accent-strong); }
 
@@ -569,10 +568,6 @@ body.theme-dark .details-inline-auto {
   background: var(--nm-border);
   color: var(--nm-text-muted);
   border-color: var(--nm-border-strong);
-}
-
-body.theme-dark .details-edit-hint {
-  color: var(--nm-text-faint);
 }
 
 body.theme-dark .security-table-header,
@@ -657,9 +652,9 @@ body.theme-dark .status-pill.paused::before { background: var(--nm-text-faint); 
 body.theme-dark .status-pill.warning { background: color-mix(in srgb, var(--nm-warning) 10%, transparent); border-color: color-mix(in srgb, var(--nm-warning) 25%, transparent); color: #fbbf24; }
 
 body.theme-dark .details-live-badge--online,
-body.theme-dark .details-live-badge--healthy { background: var(--nm-success-soft); border-color: color-mix(in srgb, var(--nm-success) 25%, transparent); color: var(--nm-success); }
+body.theme-dark .details-live-badge--healthy { background: var(--nm-success-soft); border-color: color-mix(in srgb, var(--nm-success) 25%, transparent); }
 body.theme-dark .details-live-badge--offline,
-body.theme-dark .details-live-badge--unhealthy { background: var(--nm-danger-soft); border-color: color-mix(in srgb, var(--nm-danger) 25%, transparent); color: var(--nm-danger); }
+body.theme-dark .details-live-badge--unhealthy { background: var(--nm-danger-soft); border-color: color-mix(in srgb, var(--nm-danger) 25%, transparent); }
 body.theme-dark .details-live-badge--warning { background: var(--nm-warning-soft); border-color: color-mix(in srgb, var(--nm-warning) 25%, transparent); color: var(--nm-warning); }
 body.theme-dark .details-live-badge--online .details-live-dot,
 body.theme-dark .details-live-badge--healthy .details-live-dot { background: var(--nm-success); }
@@ -691,7 +686,7 @@ body.theme-dark .details-heading h3 {
 }
 
 body.theme-dark .details-panel dt {
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
 }
 
 body.theme-dark .details-panel dd {
@@ -917,7 +912,6 @@ body.theme-dark .dash-device-row { border-bottom-color: color-mix(in srgb, var(-
 body.theme-dark .dash-device-name { color: var(--nm-text); }
 body.theme-dark .dash-device-meta { color: var(--nm-text-muted); }
 body.theme-dark .dash-device-group { color: var(--nm-text-muted); }
-body.theme-dark .dash-dim { color: var(--nm-text-faint); }
 
 body.theme-dark .dash-tag { background: rgba(29,154,176,0.08); border-color: rgba(29,154,176,0.2); color: var(--nm-text-muted); }
 body.theme-dark .dash-tag-count { color: #4db8cc; }
@@ -990,7 +984,7 @@ body.theme-dark .action-pill.block,
 body.theme-dark .action-pill.deny,
 body.theme-dark .action-pill.drop {
   background: color-mix(in srgb, var(--nm-danger) 22%, transparent);
-  color: #f06060;
+  color: color-mix(in srgb, var(--nm-danger) 55%, var(--nm-text));
 }
 
 body.theme-dark .action-pill.pass,

@@ -900,7 +900,7 @@
   font-size: var(--nm-text-xs);
 }
 
-.admin-layout .device-types-locked { color: var(--nm-text-faint); }
+.admin-layout .device-types-locked { color: var(--nm-text-muted); }
 
 .admin-layout .device-types-row--editing td { padding: 12px 14px; }
 

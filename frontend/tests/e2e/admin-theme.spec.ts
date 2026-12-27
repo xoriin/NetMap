@@ -956,14 +956,14 @@ for (const theme of ["light", "dark"] as const) {
     const row = page.getByRole("region", { name: "Users", exact: true }).locator("tbody tr", { hasText: "bob" });
     const pill = row.getByText("2FA", { exact: true });
     await expect(pill).toBeVisible();
-    const pillStyle = await pill.evaluate((node, light) => {
+    const pillStyle = await pill.evaluate((node) => {
       const probe = document.createElement("span");
       node.parentElement!.appendChild(probe);
-      probe.style.color = light ? "color-mix(in srgb, var(--nm-success) 65%, var(--nm-text))" : "var(--nm-success)";
+      probe.style.color = "color-mix(in srgb, var(--nm-success) 65%, var(--nm-text))";
       const success = getComputedStyle(probe).color;
       probe.remove();
       return { color: getComputedStyle(node).color, success };
-    }, theme === "light");
+    });
     expect(pillStyle.color).toBe(pillStyle.success);
     await row.click();
     const details = page.getByRole("region", { name: "User details", exact: true });

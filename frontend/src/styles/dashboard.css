@@ -599,7 +599,7 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   text-align: right;
 }
 
-.dash-dim { color: #b0c4cc; }
+.dash-dim { color: var(--nm-text-muted); }
 
 /* Vendor tag cloud */
 .dash-tag-cloud {

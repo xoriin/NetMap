@@ -1963,7 +1963,7 @@ body:not(.theme-dark) .inventory-row.active:hover {
 
 .notif-modal-type-desc {
   font-size: 12px;
-  color: #6a8090;
+  color: var(--nm-text-muted);
   margin: 0;
   line-height: 1.4;
 }
@@ -2994,7 +2994,7 @@ body.route-inventory .details-panel .device-security-panel {
 .details-live-badge--healthy {
   background: var(--nm-success-soft);
   border-color: color-mix(in srgb, var(--nm-success) 22%, transparent);
-  color: var(--nm-success);
+  color: color-mix(in srgb, var(--nm-success) 65%, var(--nm-text));
 }
 .details-live-badge--online .details-live-dot,
 .details-live-badge--healthy .details-live-dot {
@@ -3005,7 +3005,7 @@ body.route-inventory .details-panel .device-security-panel {
 .details-live-badge--unhealthy {
   background: var(--nm-danger-soft);
   border-color: color-mix(in srgb, var(--nm-danger) 22%, transparent);
-  color: var(--nm-danger);
+  color: color-mix(in srgb, var(--nm-danger) 62%, var(--nm-text));
 }
 .details-live-badge--offline .details-live-dot,
 .details-live-badge--unhealthy .details-live-dot {
@@ -3041,13 +3041,13 @@ body.route-inventory .details-panel .device-security-panel {
   text-transform: capitalize;
 }
 
-.details-monitor-state--healthy { color: var(--nm-success); }
-.details-monitor-state--unhealthy { color: var(--nm-danger); }
+.details-monitor-state--healthy { color: color-mix(in srgb, var(--nm-success) 65%, var(--nm-text)); }
+.details-monitor-state--unhealthy { color: color-mix(in srgb, var(--nm-danger) 62%, var(--nm-text)); }
 .details-monitor-state--paused,
 .details-monitor-state--unknown { color: var(--nm-text-muted); }
 
 .details-monitor-meta {
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
   font-size: 11px;
 }
 
@@ -3131,7 +3131,7 @@ textarea.details-inline-input {
 
 .details-edit-hint {
   font-size: 0.73em;
-  color: var(--nm-text-faint);
+  color: var(--nm-text-muted);
   margin: 4px 0 14px;
   text-align: center;
   letter-spacing: 0.01em;
@@ -3484,7 +3484,6 @@ body.theme-dark .ep-trigger {
 body.theme-dark .ep-trigger:hover,
 body.theme-dark .ep-trigger--open { border-color: var(--nm-accent); }
 body.theme-dark .ep-trigger-name { color: var(--nm-modal-label); }
-body.theme-dark .ep-trigger-sub { color: var(--nm-text-faint); }
 body.theme-dark .ep-trigger-placeholder { color: var(--nm-text-faint); }
 body.theme-dark .ep-chevron { color: var(--nm-text-faint); }
 

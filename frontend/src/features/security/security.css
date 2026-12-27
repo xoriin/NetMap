@@ -80,7 +80,7 @@ body.route-security .security-layout {
 }
 
 .security-source-count small {
-  color: var(--dash-red);
+  color: color-mix(in srgb, var(--nm-danger) 70%, var(--nm-text));
   font-size: var(--nm-text-xs);
   font-weight: 600;
 }
