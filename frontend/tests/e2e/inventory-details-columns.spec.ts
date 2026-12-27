@@ -5,7 +5,7 @@ const KEY = "netmap.inv_col_widths_v2";
 const ALL = ["Device", "IP", "Device Type", "OS", "Status", "Latency", "VLAN / Group", "Location"];
 const sites = [{ id: 1, name: "Head Office", color: "#14b8a6" }, { id: 2, name: "Branch Office", color: "#f97316" }];
 const devices = [
-  ["WLAN Controller", "10.20.20.102", "wireless", "Wireless", "AireOS 8.10", "online"],
+  ["WLAN Controller", "192.168.100.100", "wireless", "Wireless", "AireOS 8.10", "online"],
   ["Core Switch A", "10.20.0.3", "switch", "Core", "IOS-XE 17.9", "online"],
   ["Reception PC", "10.20.30.41", "workstation", "Office", "Windows Server 2022", "offline"],
   ["Backup Server", "10.20.10.40", "server", "Servers", "Ubuntu 24.04", "offline"],
