@@ -158,15 +158,15 @@ test("users without active-tool rights only see the passive tools, with no acces
   await page.addInitScript(() => localStorage.setItem("netmap.tools.recent_v1", JSON.stringify([])));
   await page.goto("/tools");
   const tabs = page.getByRole("tablist", { name: "Network tools" }).getByRole("tab");
-  await expect(tabs).toHaveText(["DNS Lookup", "Reverse DNS", "Subnet Calculator"]);
-  await expect(page.locator(".tools-summary-card").first()).toContainText("3");
+  await expect(tabs).toHaveText(["DNS Lookup", "Reverse DNS", "Subnet Calculator", "LLDP"]);
+  await expect(page.locator(".tools-summary-card").first()).toContainText("4");
   await expect(page.getByText(/Passive|Restricted|Active tools are disabled/)).toHaveCount(0);
   await expect(page.locator(".tools-summary-grid")).not.toContainText("Access level");
 });
 
 test("users with every tool right see all tools and still no access chips", async ({ page }) => {
   await setupTools(page, "light");
-  await expect(page.getByRole("tablist", { name: "Network tools" }).getByRole("tab")).toHaveCount(7);
+  await expect(page.getByRole("tablist", { name: "Network tools" }).getByRole("tab")).toHaveCount(8);
   await page.getByRole("tab", { name: "Ping Test" }).click();
   await expect(page.locator(".tool-card-header")).not.toContainText("Active");
   await expect(page.locator(".tools-guide")).not.toContainText("Active");

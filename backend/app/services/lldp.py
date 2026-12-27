@@ -3,14 +3,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db.limits import fit, fit_columns
 from app.models.device import Device
 from app.models.lldp import LldpNeighbour
+from app.models.relationship import DeviceRelationship
 from app.services.discovery.scheduled import normalize_mac
 from app.services.snmp import SnmpClient, value_to_text
+
+_WALK = {"max_rows": 8192, "max_wall_seconds": 45.0, "complete": True}
 
 # LLDP-MIB OID bases
 _REM_TABLE = (1, 0, 8802, 1, 1, 2, 1, 4, 1, 1)
@@ -99,7 +102,7 @@ def walk_lldp_neighbours(
     # Walk lldpRemTable — indexed by (timeMark, localPortNum, remIndex)
     # OID suffix after base: (col, timeMark, localPortNum, remIndex)
     rem_rows: dict[tuple[int, int, int], _RemEntry] = {}
-    for oid, value in client.walk(_REM_TABLE):
+    for oid, value in client.walk(_REM_TABLE, **_WALK):
         suffix = oid[len(_REM_TABLE):]
         if len(suffix) != 4:
             continue
@@ -121,7 +124,7 @@ def walk_lldp_neighbours(
 
     # Walk lldpRemManAddrTable — address encoded in OID suffix
     # suffix after base: (col, timeMark, localPortNum, remIndex, addrSubtype, addrLen, addr octets…)
-    for oid, _value in client.walk(_REM_MAN_ADDR_TABLE):
+    for oid, _value in client.walk(_REM_MAN_ADDR_TABLE, **_WALK):
         suffix = oid[len(_REM_MAN_ADDR_TABLE):]
         if len(suffix) < 7:
             continue
@@ -144,7 +147,7 @@ def walk_lldp_neighbours(
     # OID suffix after base: (col, portNum)
     loc_port_ids: dict[int, str | None] = {}
     loc_port_descs: dict[int, str | None] = {}
-    for oid, value in client.walk(_LOC_PORT_TABLE):
+    for oid, value in client.walk(_LOC_PORT_TABLE, **_WALK):
         suffix = oid[len(_LOC_PORT_TABLE):]
         if len(suffix) != 2:
             continue
@@ -172,26 +175,36 @@ def walk_lldp_neighbours(
     return neighbours
 
 
-def _match_device(db: Session, chassis_id: str, mgmt_addr: str | None, sys_name: str | None) -> int | None:
-    """Return devices.id for the best inventory match, or None."""
-    norm_chassis = normalize_mac(chassis_id)
-    if norm_chassis:
-        for device in db.scalars(select(Device).where(Device.mac_address.is_not(None))).all():
-            if normalize_mac(device.mac_address) == norm_chassis:
-                return device.id
+class _Matcher:
+    """Finds the inventory device a neighbour is, by MAC address, then IP address, then hostname."""
 
-    if mgmt_addr:
-        device = db.scalars(select(Device).where(Device.ip_address == mgmt_addr).limit(1)).first()
-        if device:
-            return device.id
+    def __init__(self, db: Session, source_device_id: int) -> None:
+        self.ids: set[int] = set()
+        self.by_mac: dict[str, int] = {}
+        self.by_ip: dict[str, int] = {}
+        self.by_name: dict[str, int] = {}
+        rows = db.execute(
+            select(Device.id, Device.mac_address, Device.ip_address, Device.hostname)
+            .where(Device.id != source_device_id).order_by(Device.id)
+        )
+        for device_id, mac, ip, hostname in rows:
+            self.ids.add(device_id)
+            if mac and (normal := normalize_mac(mac)):
+                self.by_mac.setdefault(normal, device_id)
+            if ip:
+                self.by_ip.setdefault(ip, device_id)
+            if hostname and hostname.strip():
+                self.by_name.setdefault(hostname.strip().lower(), device_id)
 
-    if sys_name:
-        sys_name_lower = sys_name.strip().lower()
-        for device in db.scalars(select(Device).where(Device.hostname.is_not(None))).all():
-            if device.hostname and device.hostname.strip().lower() == sys_name_lower:
-                return device.id
+    def find(self, n: LldpNeighbourData) -> int | None:
+        return (
+            self.by_mac.get(normalize_mac(n.remote_chassis_id) or "")
+            or self.by_ip.get(n.remote_mgmt_addr or "")
+            or self.by_name.get((n.remote_sys_name or "").strip().lower())
+        )
 
-    return None
+
+_COPIED = ("local_port_id", "local_port_desc", "remote_port_id", "remote_port_desc", "remote_sys_name", "remote_mgmt_addr")
 
 
 def upsert_lldp_neighbours(
@@ -199,46 +212,50 @@ def upsert_lldp_neighbours(
     source_device_id: int,
     neighbours: list[LldpNeighbourData],
 ) -> list[LldpNeighbour]:
+    """Store a finished scan. Neighbours it no longer lists are removed, unless they were hidden."""
     now = datetime.now(timezone.utc)
+    matcher = _Matcher(db, source_device_id)
+    known = {
+        (row.local_port_index, row.remote_chassis_id): row
+        for row in db.scalars(select(LldpNeighbour).where(LldpNeighbour.source_device_id == source_device_id))
+    }
+    found = {(n.local_port_index, fit(LldpNeighbour, "remote_chassis_id", n.remote_chassis_id)): n for n in neighbours}
     results: list[LldpNeighbour] = []
-    for n in neighbours:
-        matched_id = _match_device(db, n.remote_chassis_id, n.remote_mgmt_addr, n.remote_sys_name)
-        existing = db.scalars(
-            select(LldpNeighbour).where(
-                LldpNeighbour.source_device_id == source_device_id,
-                LldpNeighbour.local_port_index == n.local_port_index,
-                LldpNeighbour.remote_chassis_id == fit(LldpNeighbour, "remote_chassis_id", n.remote_chassis_id),
-            ).limit(1)
-        ).first()
-        if existing:
-            existing.local_port_id = n.local_port_id
-            existing.local_port_desc = n.local_port_desc
-            existing.remote_port_id = n.remote_port_id
-            existing.remote_port_desc = n.remote_port_desc
-            existing.remote_sys_name = n.remote_sys_name
-            existing.remote_mgmt_addr = n.remote_mgmt_addr
-            existing.matched_device_id = matched_id
-            existing.last_seen = now
-            fit_columns(existing)
-            results.append(existing)
-        else:
-            row = LldpNeighbour(
-                source_device_id=source_device_id,
-                local_port_index=n.local_port_index,
-                local_port_id=n.local_port_id,
-                local_port_desc=n.local_port_desc,
-                remote_chassis_id=n.remote_chassis_id,
-                remote_port_id=n.remote_port_id,
-                remote_port_desc=n.remote_port_desc,
-                remote_sys_name=n.remote_sys_name,
-                remote_mgmt_addr=n.remote_mgmt_addr,
-                matched_device_id=matched_id,
-                dismissed=False,
-                last_seen=now,
-                created_at=now,
-            )
-            fit_columns(row)
+    for key, n in found.items():
+        row = known.get(key)
+        if row is None:
+            row = LldpNeighbour(source_device_id=source_device_id, local_port_index=key[0], remote_chassis_id=key[1],
+                                dismissed=False, created_at=now)
             db.add(row)
-            results.append(row)
+        for name in _COPIED:
+            setattr(row, name, getattr(n, name))
+        if row.matched_device_id not in matcher.ids:
+            row.matched_device_id = matcher.find(n)
+        row.last_seen = now
+        fit_columns(row)
+        results.append(row)
+    for key, row in known.items():
+        if key not in found and not row.dismissed:
+            db.delete(row)
     db.flush()
     return results
+
+
+def linked_neighbour_ids(db: Session, rows: list[LldpNeighbour]) -> set[int]:
+    """Neighbours whose two devices already have a link on the map, in either direction."""
+    sources = {row.source_device_id for row in rows}
+    if not sources:
+        return set()
+    pairs = {
+        frozenset(pair) for pair in db.execute(
+            select(DeviceRelationship.source_device_id, DeviceRelationship.target_device_id).where(
+                or_(DeviceRelationship.source_device_id.in_(sources), DeviceRelationship.target_device_id.in_(sources))
+            )
+        )
+    }
+    return {row.id for row in rows if frozenset((row.source_device_id, row.matched_device_id)) in pairs}
+
+
+def remove_device(db: Session, device_id: int) -> None:
+    db.execute(delete(LldpNeighbour).where(LldpNeighbour.source_device_id == device_id))
+    db.execute(update(LldpNeighbour).where(LldpNeighbour.matched_device_id == device_id).values(matched_device_id=None))

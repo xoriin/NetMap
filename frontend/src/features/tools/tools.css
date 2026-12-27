@@ -384,10 +384,10 @@ body.theme-dark .tools-workspace .tools-nav .tools-nav-item.nm-workspace-tab {
   min-height: 34px;
   min-width: 0;
   flex: 1 1 auto;
-  gap: 5px;
+  gap: 4px;
   border-color: var(--nm-border);
   border-radius: var(--nm-radius-md) var(--nm-radius-md) 0 0;
-  padding: 0 8px;
+  padding: 0 5px;
   background: color-mix(in srgb, var(--nm-modal-header) 62%, transparent);
   font-size: var(--nm-text-xs);
   white-space: nowrap;
@@ -962,4 +962,31 @@ body.theme-dark .tools-workspace .tool-output {
   .tools-summary-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* LLDP neighbours */
+.lldp-body { display: grid; gap: 14px; }
+.lldp-pick { display: flex; align-items: flex-end; gap: 12px; }
+.lldp-pick label { flex: 1; min-width: 0; }
+.lldp-pick .nm-btn { min-height: 38px; white-space: nowrap; }
+.lldp-meta { display: flex; justify-content: space-between; gap: 12px; color: var(--nm-text-muted); font-size: 12px; }
+.lldp-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.lldp-table strong { display: block; font-weight: 600; }
+.lldp-table small { color: var(--nm-text-muted); font-size: 12px; }
+.lldp-table th:last-child,
+.lldp-table td:last-child { text-align: right; white-space: nowrap; }
+.lldp-table td:last-child > * { vertical-align: middle; }
+.lldp-table td:last-child > * + * { margin-left: 4px; }
+.lldp-hidden td { opacity: .55; }
+.lldp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+
+@media (max-width: 760px) {
+  .lldp-pick { flex-direction: column; align-items: stretch; }
+  body .nm-phone-cards.lldp-wrap { padding: 0; background: none; }
+  .lldp-table td:nth-child(2) { order: 1; flex: 1 1 100%; }
+  .lldp-table td:nth-child(1) { order: 2; color: var(--nm-text-muted); font-size: 12px; }
+  .lldp-table td:nth-child(3) { order: 3; color: var(--nm-text-muted); font-size: 12px; }
+  .lldp-table td:nth-child(3)::before { content: "to "; }
+  .lldp-table td:nth-child(4) { order: 4; margin-left: auto; }
+  .lldp-foot .nm-btn--primary { width: 100%; }
 }

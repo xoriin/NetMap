@@ -15,6 +15,7 @@ class LldpNeighbourRead(BaseModel):
     remote_sys_name: str | None
     remote_mgmt_addr: str | None
     matched_device_id: int | None
+    linked: bool = False
     dismissed: bool
     last_seen: UtcDatetime
     created_at: UtcDatetime

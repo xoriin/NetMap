@@ -214,6 +214,9 @@ export function DashboardView({
           graph={graph}
           selectedDevice={selectedTopologyDevice}
           canRunActiveTools={canRunActiveTools}
+          canWrite={canWrite}
+          onGraphChange={onGraphChange}
+          onDeviceChange={onDeviceChange}
         />
       )}
       {currentRoute === "/exports" && accessToken && canAccessExports && (

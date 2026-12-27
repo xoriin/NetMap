@@ -70,6 +70,7 @@ from app.schemas.topology import (
 )
 from app.schemas.tools import PingRequest
 from app.services.search import build_device_event_counts, correlation_window_start, list_recent_device_events
+from app.services import lldp
 from app.services.alerting import snooze as alert_snooze
 from app.services.audit.service import write_audit
 from app.services.monitoring.remote_ports import open_remote_ports
@@ -1283,6 +1284,7 @@ def delete_device(
         UserDeviceFavourite.device_id == device_id
     ).delete(synchronize_session=False)
     alert_snooze.remove(db, device_id=device_id)
+    lldp.remove_device(db, device_id)
     write_audit(
         db,
         action="topology.device_deleted",

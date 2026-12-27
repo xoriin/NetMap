@@ -11,10 +11,26 @@ from app.models.lldp import LldpNeighbour
 from app.models.relationship import DeviceRelationship
 from app.models.user import User
 from app.schemas.lldp import LldpNeighbourPatch, LldpNeighbourRead, LldpScanResult
-from app.services.lldp import upsert_lldp_neighbours, walk_lldp_neighbours
+from app.services.audit.service import write_audit
+from app.services.lldp import linked_neighbour_ids, upsert_lldp_neighbours, walk_lldp_neighbours
 from app.services.snmp import SnmpError
 
 router = APIRouter(prefix="/lldp", tags=["lldp"])
+
+
+def _read(db: Session, rows: list[LldpNeighbour]) -> list[LldpNeighbourRead]:
+    linked = linked_neighbour_ids(db, rows)
+    return [LldpNeighbourRead.model_validate(row).model_copy(update={"linked": row.id in linked}) for row in rows]
+
+
+def _stored(db: Session, source_device_id: int | None = None, dismissed: bool | None = None) -> list[LldpNeighbourRead]:
+    q = select(LldpNeighbour)
+    if source_device_id is not None:
+        q = q.where(LldpNeighbour.source_device_id == source_device_id)
+    if dismissed is not None:
+        q = q.where(LldpNeighbour.dismissed == dismissed)
+    q = q.order_by(LldpNeighbour.source_device_id, LldpNeighbour.local_port_index, LldpNeighbour.id)
+    return _read(db, list(db.scalars(q)))
 
 
 def _get_snmp_creds(device: Device, db: Session) -> tuple[Any, int]:
@@ -49,24 +65,21 @@ def scan_lldp(
 
     try:
         neighbours = walk_lldp_neighbours(
-            device.ip_address,
+            device.monitored_hostname or device.ip_address,
             community,
             port=snmp_port,
             timeout_seconds=5,
         )
-    except (SnmpError, TimeoutError, OSError) as exc:
+    except (SnmpError, TimeoutError, OSError, ValueError) as exc:
         return LldpScanResult(
             source_device_id=device_id,
             neighbours=[],
             error=str(exc),
         )
 
-    rows = upsert_lldp_neighbours(db, device_id, neighbours)
+    upsert_lldp_neighbours(db, device_id, neighbours)
     db.commit()
-    return LldpScanResult(
-        source_device_id=device_id,
-        neighbours=[LldpNeighbourRead.model_validate(r) for r in rows],
-    )
+    return LldpScanResult(source_device_id=device_id, neighbours=_stored(db, device_id))
 
 
 @router.get("/neighbours", response_model=list[LldpNeighbourRead])
@@ -75,14 +88,8 @@ def list_neighbours(
     current_user: Annotated[User, Depends(require_tools_passive)],
     source_device_id: int | None = None,
     dismissed: bool | None = None,
-) -> list[LldpNeighbour]:
-    q = select(LldpNeighbour)
-    if source_device_id is not None:
-        q = q.where(LldpNeighbour.source_device_id == source_device_id)
-    if dismissed is not None:
-        q = q.where(LldpNeighbour.dismissed == dismissed)
-    q = q.order_by(LldpNeighbour.last_seen.desc())
-    return list(db.scalars(q).all())
+) -> list[LldpNeighbourRead]:
+    return _stored(db, source_device_id, dismissed)
 
 
 @router.patch("/neighbours/{neighbour_id}", response_model=LldpNeighbourRead)
@@ -91,7 +98,7 @@ def patch_neighbour(
     payload: LldpNeighbourPatch,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_tools_active)],
-) -> LldpNeighbour:
+) -> LldpNeighbourRead:
     row = db.get(LldpNeighbour, neighbour_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Neighbour not found.")
@@ -103,7 +110,7 @@ def patch_neighbour(
         row.matched_device_id = payload.matched_device_id
     db.commit()
     db.refresh(row)
-    return row
+    return _read(db, [row])[0]
 
 
 @router.post("/neighbours/{neighbour_id}/create-link", response_model=dict)
@@ -145,6 +152,14 @@ def create_link_from_neighbour(
         notes=f"LLDP: {port_label}",
     )
     db.add(rel)
+    db.flush()
+    write_audit(
+        db,
+        action="topology.relationship_created",
+        actor_user_id=current_user.id,
+        target=f"relationship:{rel.id}",
+        detail=f"{rel.source_device_id}->{rel.target_device_id}",
+    )
     db.commit()
     db.refresh(rel)
     return {"relationship_id": rel.id, "created": True}

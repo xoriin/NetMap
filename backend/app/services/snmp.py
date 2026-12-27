@@ -293,7 +293,9 @@ class SnmpClient:
         *,
         max_rows: int = MAX_SNMP_WALK_ROWS,
         max_wall_seconds: float = 30.0,
+        complete: bool = False,
     ) -> list[tuple[tuple[int, ...], Any]]:
+        """With complete=True a walk that hits a limit raises instead of returning part of the table."""
         rows: list[tuple[tuple[int, ...], Any]] = []
         current_oid = base_oid
         deadline = time.monotonic() + max_wall_seconds
@@ -302,11 +304,13 @@ class SnmpClient:
                 break
             varbind = self._request(SNMP_GET_NEXT_REQUEST, current_oid)
             if not oid_starts_with(varbind.oid, base_oid):
-                break
+                return rows
             if varbind.value_type in {SNMP_NO_SUCH_OBJECT, SNMP_NO_SUCH_INSTANCE, SNMP_END_OF_MIB_VIEW}:
-                break
+                return rows
             rows.append((varbind.oid, varbind.value))
             current_oid = varbind.oid
+        if complete:
+            raise SnmpError(f"{self.host} sent more than NetMap could read in one scan")
         return rows
 
     def _request(self, pdu_type: int, oid: tuple[int, ...]) -> "SnmpVarBind":

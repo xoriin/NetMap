@@ -560,6 +560,7 @@ export type LldpNeighbour = {
   remote_sys_name: string | null;
   remote_mgmt_addr: string | null;
   matched_device_id: number | null;
+  linked: boolean;
   dismissed: boolean;
   last_seen: string;
   created_at: string;

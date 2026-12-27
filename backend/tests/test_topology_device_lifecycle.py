@@ -14,6 +14,7 @@ from app.models.alert_snooze import AlertSnooze
 from app.models.audit_log import AuditLog
 from app.models.device import Device
 from app.models.ip_reservation import IpReservation
+from app.models.lldp import LldpNeighbour
 from app.models.relationship import DeviceRelationship
 from app.models.site import Site
 from app.models.status_page import StatusPageItem
@@ -39,7 +40,7 @@ def _session():
             Device.__table__,
             IpReservation.__table__,
             DeviceRelationship.__table__,
-            AlertSnooze.__table__, UserDeviceFavourite.__table__,
+            AlertSnooze.__table__, LldpNeighbour.__table__, UserDeviceFavourite.__table__,
             AuditLog.__table__,
             StatusPageItem.__table__,
         ],

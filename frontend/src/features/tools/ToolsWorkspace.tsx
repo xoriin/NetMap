@@ -1,13 +1,13 @@
 import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import "./tools.css";
-import { Activity, BookOpen, Bookmark, CheckCircle2, Clock3, Copy, Download, History, Network, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Activity, BookOpen, Bookmark, Cable, CheckCircle2, Clock3, Copy, Download, History, Network, RotateCcw, Search, Trash2 } from "lucide-react";
 import { IconWifi, IconServer, IconWorld, IconLayoutDashboard, IconRouter } from "@tabler/icons-react";
 import {
   api,
   type DnsRecordType, type DnsLookupResult, type ReverseDnsResult,
   type PingResult, type TracerouteResult, type TcpPortCheckResult,
   type SubnetCalculatorResult, type SnmpProbeResult, type SnmpProfile,
-  type LldpNeighbour, type Device, type TopologyGraph,
+  type Device, type TopologyGraph,
 } from "../../api/client";
 import { SUBNET_REF } from "../../constants";
 import { DashStat } from "../../components/DashStat";
@@ -15,6 +15,7 @@ import { InsightPanel } from "../../components/InsightPanel";
 import { BarList, CountUp } from "../../components/Charts";
 import { timeAgo } from "../../utils/history";
 import { deviceLabel, formatMs } from "../../utils/format";
+import { LldpTool } from "./LldpTool";
 import { prefixToMask, wildcardMask, ipClass, ipType } from "../../utils/ip";
 
 function ToolPanelHeader({ icon, title }: { icon: ReactNode; title: string }) {
@@ -92,15 +93,23 @@ const TOOL_DEFINITIONS = [
     guide: "Queries an SNMP endpoint for system identity, uptime, interfaces and ARP information.",
     steps: ["Select a saved profile or manual community.", "Enter the target host and connection settings.", "Run the probe and inspect returned device data."],
   },
+  {
+    id: "lldp",
+    label: "LLDP",
+    description: "List what is plugged into each switch port",
+    Icon: Cable,
+    passive: true,
+    guide: "Switches and many devices tell each other what they are plugged into. NetMap reads that list over SNMP.",
+    steps: ["Pick a device that has an SNMP profile.", "Scan it to list what is on each port.", "Add the links you want to the map."],
+  },
 ] as const;
 
-// LLDP remains implemented behind its currently hidden selector.
-type ToolId = (typeof TOOL_DEFINITIONS)[number]["id"] | "lldp";
+type ToolId = (typeof TOOL_DEFINITIONS)[number]["id"];
 
 type ToolRunStatus = "success" | "error";
 type ToolRun = {
   id: string;
-  tool: Exclude<ToolId, "lldp">;
+  tool: ToolId;
   target: string;
   summary: string;
   status: ToolRunStatus;
@@ -141,11 +150,17 @@ export function ToolsWorkspace({
   graph,
   selectedDevice,
   canRunActiveTools,
+  canWrite,
+  onGraphChange,
+  onDeviceChange,
 }: {
   accessToken: string;
   graph: TopologyGraph;
   selectedDevice: Device | null;
   canRunActiveTools: boolean;
+  canWrite: boolean;
+  onGraphChange: () => Promise<void>;
+  onDeviceChange: (device: Device) => void;
 }) {
   const [dnsName, setDnsName] = useState("");
   const [dnsRecordType, setDnsRecordType] = useState<DnsRecordType>("A");
@@ -191,10 +206,6 @@ export function ToolsWorkspace({
   const [snmpError, setSnmpError] = useState<string | null>(null);
   const [snmpLoading, setSnmpLoading] = useState(false);
   const [lldpDeviceId, setLldpDeviceId] = useState<string>(() => String(selectedDevice?.id ?? ""));
-  const [lldpNeighbours, setLldpNeighbours] = useState<LldpNeighbour[]>([]);
-  const [lldpError, setLldpError] = useState<string | null>(null);
-  const [lldpLoading, setLldpLoading] = useState(false);
-  const [lldpScanned, setLldpScanned] = useState(false);
   const [recentRuns, setRecentRuns] = useState<ToolRun[]>(() => loadStoredRuns<ToolRun>(TOOLS_RECENT_KEY, 30));
   const [savedResults, setSavedResults] = useState<SavedToolResult[]>(() => loadStoredRuns<SavedToolResult>(TOOLS_SAVED_KEY, 15));
 
@@ -202,7 +213,7 @@ export function ToolsWorkspace({
   const availableTools = TOOL_DEFINITIONS.filter((tool) => tool.passive || canRunActiveTools);
   const [requestedTool, setActiveTool] = useState<ToolId>("dns");
   const activeToolDefinition = availableTools.find((tool) => tool.id === requestedTool) ?? availableTools[0];
-  const activeTool = activeToolDefinition.id as ToolId;
+  const activeTool = activeToolDefinition.id;
 
   useEffect(() => {
     window.localStorage.setItem(TOOLS_RECENT_KEY, JSON.stringify(recentRuns));
@@ -278,6 +289,8 @@ export function ToolsWorkspace({
       setSnmpPort(String(run.inputs.port || "161"));
       setSnmpTimeout(String(run.inputs.timeout || "3"));
       if (run.result) setSnmpResult(run.result as SnmpProbeResult);
+    } else if (run.tool === "lldp") {
+      setLldpDeviceId(String(run.inputs.deviceId || ""));
     }
   }
 
@@ -1069,116 +1082,20 @@ export function ToolsWorkspace({
             )}
           </section>}
 
-          {activeTool === "lldp" && <section className="tool-card">
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const id = Number(lldpDeviceId);
-              if (!id) return;
-              setLldpLoading(true);
-              setLldpError(null);
-              setLldpNeighbours([]);
-              try {
-                const result = await api.lldpScan(accessToken, id);
-                if (result.error) setLldpError(result.error);
-                setLldpNeighbours(result.neighbours);
-                setLldpScanned(true);
-              } catch (err) {
-                setLldpError(err instanceof Error ? err.message : "Scan failed.");
-              } finally {
-                setLldpLoading(false);
-              }
-            }}>
-              <div className="tool-form-header">
-                <h3>LLDP Neighbours</h3>
-              </div>
-              <label>
-                Device (must have SNMP profile assigned)
-                <select
-                  value={lldpDeviceId}
-                  onChange={(e) => setLldpDeviceId(e.target.value)}
-                  disabled={!canRunActiveTools}
-                >
-                  <option value="">— select a device —</option>
-                  {graph.devices.map((d) => (
-                    <option key={d.id} value={String(d.id)}>
-                      {deviceLabel(d)} ({d.ip_address})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="submit" disabled={lldpLoading || !canRunActiveTools || !lldpDeviceId}>
-                {lldpLoading ? "Scanning…" : "Scan LLDP"}
-              </button>
-            </form>
-            {lldpError && <div className="form-error">{lldpError}</div>}
-            {lldpNeighbours.length > 0 && (
-              <div className="tool-result">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Local port</th>
-                      <th>Remote name</th>
-                      <th>Chassis ID</th>
-                      <th>Mgmt IP</th>
-                      <th>Remote port</th>
-                      <th>Matched device</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lldpNeighbours.map((n) => {
-                      const matched = n.matched_device_id
-                        ? graph.devices.find((d) => d.id === n.matched_device_id)
-                        : null;
-                      return (
-                        <tr key={n.id} style={{ opacity: n.dismissed ? 0.4 : 1 }}>
-                          <td>{n.local_port_desc || n.local_port_id || `port ${n.local_port_index}`}</td>
-                          <td>{n.remote_sys_name || "—"}</td>
-                          <td style={{ fontFamily: "monospace", fontSize: 12 }}>{n.remote_chassis_id}</td>
-                          <td>{n.remote_mgmt_addr || "—"}</td>
-                          <td>{n.remote_port_desc || n.remote_port_id || "—"}</td>
-                          <td>{matched ? deviceLabel(matched) : <span className="text-muted">unmatched</span>}</td>
-                          <td style={{ display: "flex", gap: 6 }}>
-                            {!n.dismissed && matched && (
-                              <button
-                                type="button"
-                                className="btn-xs btn-primary"
-                                onClick={async () => {
-                                  try {
-                                    await api.lldpCreateLink(accessToken, n.id);
-                                    setLldpNeighbours((prev) => prev.map((x) => x.id === n.id ? { ...x, dismissed: true } : x));
-                                  } catch { /* ignore */ }
-                                }}
-                              >
-                                Create link
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn-xs"
-                              onClick={async () => {
-                                const dismissed = !n.dismissed;
-                                await api.patchLldpNeighbour(accessToken, n.id, { dismissed });
-                                setLldpNeighbours((prev) => prev.map((x) => x.id === n.id ? { ...x, dismissed } : x));
-                              }}
-                            >
-                              {n.dismissed ? "Restore" : "Dismiss"}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {!lldpLoading && !lldpError && !lldpScanned && (
-              <p className="tool-result-empty">Select a device with an SNMP profile assigned and click Scan LLDP.</p>
-            )}
-            {!lldpLoading && !lldpError && lldpScanned && lldpNeighbours.length === 0 && (
-              <p className="tool-result-empty">No LLDP neighbours found. The device responded via SNMP but its LLDP-MIB table is empty — check that the LLDP daemon is configured to expose its neighbour table via SNMP (see notes below).</p>
-            )}
-          </section>}
+          {activeTool === "lldp" && (
+            <LldpTool
+              accessToken={accessToken}
+              devices={graph.devices}
+              deviceId={lldpDeviceId}
+              onDeviceIdChange={setLldpDeviceId}
+              canScan={canRunActiveTools}
+              canWrite={canWrite}
+              relativeTime={relativeRunTime}
+              onGraphChange={onGraphChange}
+              onDeviceAdded={onDeviceChange}
+              onRun={({ device, ...run }) => recordRun({ tool: "lldp", target: deviceLabel(device), inputs: { deviceId: device.id }, ...run })}
+            />
+          )}
 
           </div>
         </div>
