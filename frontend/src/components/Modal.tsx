@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 const FOCUSABLE_SELECTOR =
@@ -27,6 +27,12 @@ function modalSizeClass(size: ModalSize, wide: boolean) {
   if (size === "sm") return "modal modal--sm";
   if (size === "lg") return "modal modal--lg";
   return "modal";
+}
+
+/** The control that opened a popup. A menu item is gone once its menu closes, so its menu button stands in. */
+function findOpener() {
+  const active = document.activeElement as HTMLElement | null;
+  return active?.closest('[role="menu"]') ? document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]') : active;
 }
 
 export function Modal({
@@ -58,6 +64,8 @@ export function Modal({
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const stackEntry = useRef({}).current;
+  // Read before the first commit: an autoFocus field takes focus before any effect runs.
+  const [opener] = useState(findOpener);
 
   useEffect(() => {
     modalStack.push(stackEntry);
@@ -98,7 +106,6 @@ export function Modal({
   }, [dismissible, onCancel, stackEntry]);
 
   useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
     lockBodyScroll();
     const dialog = dialogRef.current;
     if (dialog && !dialog.contains(document.activeElement)) {
@@ -111,11 +118,9 @@ export function Modal({
     }
     return () => {
       unlockBodyScroll();
-      if (previouslyFocused && document.contains(previouslyFocused)) {
-        previouslyFocused.focus();
-      }
+      if (opener && document.contains(opener)) opener.focus();
     };
-  }, []);
+  }, [opener]);
 
   return (
     <div

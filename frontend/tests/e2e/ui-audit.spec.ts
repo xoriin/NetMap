@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { setupPopupMocks } from "./helpers/popups";
+import { FORM_POPUPS, setupPopupMocks } from "./helpers/popups";
 
 const shown = (page: Page, name: string) => page.locator(".sidebar nav").getByRole("link", { name, exact: true }).last();
 
@@ -23,3 +23,17 @@ test("the sidebar stays put when the selected page is already in view", async ({
   await expect(page).toHaveURL(/locations/);
   expect(await page.locator(".sidebar nav").evaluate((nav) => nav.scrollTop)).toBe(0);
 });
+
+// Opened by double-clicking a value, so there is no button to return to.
+for (const popup of FORM_POPUPS.filter(({ name }) => name !== "Edit monitoring")) {
+  test(`closing the ${popup.name} popup returns focus to the button that opened it`, async ({ page }) => {
+    await setupPopupMocks(page, "light");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(popup.at);
+    await popup.open(page);
+    await page.locator(".modal").first().waitFor();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".modal")).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
+  });
+}

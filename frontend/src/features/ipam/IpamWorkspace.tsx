@@ -673,7 +673,7 @@ export function IpamWorkspace({ accessToken, canWrite, canCreateDevice = false, 
                 <span className="ipam-panel-meta">{subnets.length} subnet{subnets.length === 1 ? "" : "s"}</span>
               </span>
             </span>
-            {canWrite && !showSubnetForm && (
+            {canWrite && (
               <span style={{ display: "flex", gap: 8 }}>
                 <button type="button" className="nm-btn" onClick={() => void openVlanImport()}>
                   Import from VLANs
