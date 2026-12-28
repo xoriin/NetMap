@@ -26,7 +26,7 @@ body.route-overview .overview-workspace .overview-panel.nm-app-panel {
 .overview-workspace .overview-panel-header.nm-app-panel-header {
   height: 44px;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }

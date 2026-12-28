@@ -383,7 +383,7 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px 12px;
+  padding: 14px var(--nm-panel-inset) 12px;
   border-bottom: 1px solid var(--nm-border);
 }
 
@@ -446,11 +446,11 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   text-transform: none;
   letter-spacing: 0.06em;
   color: var(--nm-text-muted);
-  padding: 0 18px 6px;
+  padding: 0 var(--nm-panel-inset) 6px;
 }
 
 .dash-empty {
-  padding: 18px;
+  padding: var(--nm-panel-inset);
   color: var(--nm-text-muted);
   font-size: 13px;
   margin: 0;
@@ -504,7 +504,7 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   grid-template-columns: 10px 1fr auto auto;
   align-items: center;
   gap: 10px;
-  padding: 9px 18px;
+  padding: 9px var(--nm-panel-inset);
   border-bottom: 1px solid var(--nm-border);
   transition: background 0.12s;
 }
@@ -606,7 +606,7 @@ body.theme-dark .dash-alert-tag--more { background: color-mix(in srgb, var(--nm-
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 0 18px 14px;
+  padding: 0 var(--nm-panel-inset) 14px;
 }
 
 .dash-tag {

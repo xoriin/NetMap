@@ -221,7 +221,7 @@
   height: 44px;
   min-height: 44px;
   margin: 0 -16px;
-  padding: 0 18px;
+  padding: 0 var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -242,7 +242,7 @@
   height: auto;
   min-height: 44px;
   margin: 0;
-  padding: 5px 18px;
+  padding: 5px var(--nm-panel-inset);
 }
 
 .admin-layout .admin-system-card-body {
@@ -823,7 +823,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--nm-space-3);
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -1023,12 +1023,12 @@ body.theme-dark .admin-layout .admin-task-panel--nested > .admin-task-title {
   background: var(--nm-module-header-bg);
 }
 
-.admin-version-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nm-space-5); padding: var(--nm-space-4) 18px; }
+.admin-version-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nm-space-5); padding: var(--nm-space-4) var(--nm-panel-inset); }
 .admin-version-now { display: grid; gap: 4px; min-width: 0; justify-items: start; }
 .admin-version-now strong { color: var(--nm-text); font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .admin-version-now > span:first-child { color: var(--nm-text-muted); font-size: var(--nm-text-sm); }
 .admin-version-facts { flex: 1 1 auto; margin: 0; padding-left: var(--nm-space-5); border-left: 1px solid var(--nm-border); grid-template-columns: auto auto; justify-content: start; column-gap: var(--nm-space-4); }
-.admin-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--nm-space-3); padding: var(--nm-space-3) 18px; border-top: 1px solid var(--nm-border); color: var(--nm-text-muted); font-size: var(--nm-text-sm); }
+.admin-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--nm-space-3); padding: var(--nm-space-3) var(--nm-panel-inset); border-top: 1px solid var(--nm-border); color: var(--nm-text-muted); font-size: var(--nm-text-sm); }
 .admin-live-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--dash-green); vertical-align: 1px; }
 @keyframes admin-live { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dash-green) 55%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
 @media (prefers-reduced-motion: no-preference) { .admin-live-dot { animation: admin-live 2.4s ease-in-out infinite; } }

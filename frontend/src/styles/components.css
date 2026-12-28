@@ -997,7 +997,7 @@ body:not(.theme-dark) .status-pill.warning {
   justify-content: space-between;
   gap: var(--nm-space-3);
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 var(--nm-panel-inset);
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -2234,10 +2234,10 @@ body.theme-dark .nm-pick-filter input {
   .nm-bento .dash-stat-sub { display: none; }
   .nm-bento > :has(> .nm-chart-body) ~ .nm-bento-stats { order: -1; }
 }
-.nm-chart-body { padding: var(--nm-space-4) 18px; align-content: start; }
+.nm-chart-body { padding: var(--nm-space-4) var(--nm-panel-inset); align-content: start; }
 .nm-chart-body > .tool-note:not(.nm-chart-empty) { margin: 0 0 var(--nm-space-3); font-size: var(--nm-text-sm); }
 .nm-chart-empty { margin: 0; font-size: var(--nm-text-md); }
-.nm-event-list { display: grid; align-content: start; margin: 0; padding: var(--nm-space-2) 18px var(--nm-space-4); list-style: none; }
+.nm-event-list { display: grid; align-content: start; margin: 0; padding: var(--nm-space-2) var(--nm-panel-inset) var(--nm-space-4); list-style: none; }
 .nm-chart-body .nm-event-list { padding: 0; }
 .nm-event-list li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--nm-space-3); padding: var(--nm-space-3) 0; border-bottom: 1px solid var(--nm-border); }
 .nm-event-list li:last-child { border-bottom: 0; }
@@ -2273,7 +2273,7 @@ body.theme-dark .nm-pick-filter input {
 .nm-insight { margin: 0; }
 .nm-insight-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .nm-insight-title strong { overflow: hidden; color: inherit; font-size: var(--nm-text-lg, 15px); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.nm-insight > .nm-chart-body { padding: var(--nm-space-4) 18px; }
+.nm-insight > .nm-chart-body { padding: var(--nm-space-4) var(--nm-panel-inset); }
 /* Compact side visuals retain their inset; hero spacing is owned separately. */
 :not(:where(.nm-hero-visual)) > .nm-chart-body:has(> .nm-bar-list),
 :not(:where(.nm-hero-visual)) > .nm-chart-body:has(> .nm-personal-chart > .nm-bar-list),

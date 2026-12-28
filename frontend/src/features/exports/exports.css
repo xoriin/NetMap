@@ -50,7 +50,7 @@ body.theme-dark .exports-panel.nm-app-panel {
 .exports-panel-header.nm-app-panel-header {
   min-height: 44px;
   gap: 16px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
 }

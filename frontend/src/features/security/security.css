@@ -39,6 +39,7 @@ body.route-security .security-layout {
 }
 
 .security-sources-body > :not(.security-source-row) { grid-column: 1 / -1; }
+.security-sources-body > .dash-empty { padding-inline: 0; }
 
 .security-source-row {
   display: grid;
@@ -141,7 +142,7 @@ body.route-security .security-filters {
 
 .security-panel-header.nm-app-panel-header {
   margin: -16px -16px 2px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
 }
 
 /* Hero panels have no padding to cancel, so their headers sit flush inside the border. */

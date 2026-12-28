@@ -126,3 +126,20 @@ test("SNMP preview changes use the same rows", async ({ page }) => {
   await expect(events(page)).toContainText("10.30.20.6");
   await expect(events(page)).toContainText("empty → aa:bb:cc:dd:ee:ff");
 });
+
+for (const [where, width] of [["topology", 1600], ["inventory", 1600], ["inventory", 390]] as const) {
+  test(`the event list lines up with the summary above it in ${where} at ${width}px`, async ({ page }) => {
+    await open(page, { where, width });
+    await expect(events(page)).toHaveCount(6);
+    const edges = await page.locator(".device-security-panel").evaluate((panel) => {
+      const inner = (selector: string) => {
+        const node = panel.querySelector(selector)!;
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return [Math.round(box.left + parseFloat(style.paddingLeft)), Math.round(box.right - parseFloat(style.paddingRight))];
+      };
+      return { summary: inner(".device-activity-summary"), list: inner(".nm-event-list") };
+    });
+    expect(edges.list).toEqual(edges.summary);
+  });
+}

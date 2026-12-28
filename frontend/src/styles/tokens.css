@@ -173,6 +173,7 @@
   --nm-content-max: clamp(1800px, 80vw, 2400px);
   --nm-workspace-gutter-y: 24px;
   --nm-workspace-section-gap: 16px;
+  --nm-panel-inset: 16px;
   --nm-space-1: 4px;
   --nm-space-2: 8px;
   --nm-space-3: 12px;

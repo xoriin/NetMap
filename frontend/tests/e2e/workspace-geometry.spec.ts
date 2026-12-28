@@ -319,8 +319,8 @@ test("workspace panel headers use the canonical height, inset, and icon well", a
     });
     expect(metrics, `${route} panel header geometry`).toEqual({
       minHeight: "44px",
-      paddingLeft: "18px",
-      paddingRight: "18px",
+      paddingLeft: "16px",
+      paddingRight: "16px",
     });
 
     const icon = page.locator(iconSelector).first();

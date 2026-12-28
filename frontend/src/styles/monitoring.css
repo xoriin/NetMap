@@ -1022,7 +1022,7 @@ body:not(.theme-dark) .mon-uptime-bad {
 body.theme-dark .mon-mini-sparkline-line { stroke: #4db8cc; opacity: 0.75; }
 
 /* RTT chart */
-.mon-chart-body { padding: 0 18px 14px; }
+.mon-chart-body { padding: 0 var(--nm-panel-inset) 14px; }
 
 /* Time-range select */
 .mon-hours-select {
@@ -1036,7 +1036,7 @@ body.theme-dark .mon-mini-sparkline-line { stroke: #4db8cc; opacity: 0.75; }
 }
 
 /* Port rows in detail */
-.mon-port-rows { padding: 10px 18px 14px; display: flex; flex-direction: column; gap: 8px; }
+.mon-port-rows { padding: 10px var(--nm-panel-inset) 14px; display: flex; flex-direction: column; gap: 8px; }
 .mon-port-row { display: flex; align-items: center; gap: 9px; font-size: 13px; }
 .mon-port-label { font-weight: 500; color: var(--nm-text); }
 .mon-port-error { color: var(--nm-danger); }
@@ -1166,7 +1166,7 @@ tr.mon-port-sort-row.is-drag-over > td:not(:last-child)::before { right: 0; bord
 
 /* ── Heartbeat bar ──────────────────────────────────────────────────────────── */
 
-.mon-heartbeat-body { padding: 10px 18px 14px; }
+.mon-heartbeat-body { padding: 10px var(--nm-panel-inset) 14px; }
 
 .heartbeat-bar {
   display: flex;
@@ -1303,7 +1303,7 @@ tr.mon-port-sort-row.is-drag-over > td:not(:last-child)::before { right: 0; bord
 /* ── Incident log ───────────────────────────────────────────────────────────── */
 
 .incident-log {
-  padding: 6px 18px 14px;
+  padding: 6px var(--nm-panel-inset) 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1671,7 +1671,7 @@ body.theme-dark .incident-alert-tag { color: #e0b060; background: color-mix(in s
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 18px;
+  padding: 7px var(--nm-panel-inset);
   gap: 12px;
   font-size: 12.5px;
 }
@@ -2881,7 +2881,7 @@ body.route-monitoring .mon-view-window.nm-app-panel {
 }
 body.route-monitoring .mon-view-window .nm-app-panel-header {
   min-height: 44px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }

@@ -39,7 +39,7 @@ body.route-locations .workspace {
   min-height: 44px;
   flex: 0 0 auto;
   gap: 16px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -189,7 +189,7 @@ body.theme-dark .locations-workspace .loc-card-addr {
 .locations-workspace .loc-card-footer,
 body.theme-dark .locations-workspace .loc-card-footer {
   min-height: 45px;
-  padding: 8px 14px;
+  padding: 8px var(--nm-panel-inset);
   border-top-color: var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -232,7 +232,7 @@ body.theme-dark .locations-workspace .loc-item-badge--zero {
   min-height: 44px;
   flex: 0 0 auto;
   align-items: center;
-  padding: 7px 14px;
+  padding: 7px var(--nm-panel-inset);
   border-top: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
   color: var(--nm-text-muted);

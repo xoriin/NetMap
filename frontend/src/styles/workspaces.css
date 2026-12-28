@@ -1224,7 +1224,7 @@ body:not(.theme-dark) .inventory-row.active:hover {
 }
 
 .inventory-empty {
-  padding: 28px 18px;
+  padding: 28px var(--nm-panel-inset);
   color: var(--nm-text-muted);
   font-size: var(--nm-text-md);
 }
@@ -2856,6 +2856,10 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 
 body.route-inventory .details-panel .device-security-panel {
   margin: 0 -18px;
+}
+
+.device-security-panel {
+  --nm-panel-inset: 18px;
 }
 
 .device-security-panel .nm-event-list strong {

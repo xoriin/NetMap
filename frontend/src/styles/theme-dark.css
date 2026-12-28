@@ -251,7 +251,7 @@ html:has(body.theme-dark.theme-dark-zinc) {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 18px;
+  padding: 10px var(--nm-panel-inset);
   border-bottom: 1px solid rgba(175,198,216,0.35);
 }
 

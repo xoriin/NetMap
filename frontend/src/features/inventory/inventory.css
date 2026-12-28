@@ -15,7 +15,7 @@
   flex-wrap: wrap;
   justify-content: flex-start;
   min-height: 44px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }

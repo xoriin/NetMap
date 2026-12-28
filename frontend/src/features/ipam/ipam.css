@@ -55,7 +55,7 @@
    defeat the right alignment. Natural widths, flush right. */
 .external-ip-table td.external-ip-actions .nm-table-actions .nm-btn--sm { flex: 0 0 auto; }
 .external-ip-table td.external-ip-actions .nm-btn { white-space: nowrap; }
-.external-ip-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px 18px; color: var(--nm-text-muted); text-align: center; }
+.external-ip-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px var(--nm-panel-inset); color: var(--nm-text-muted); text-align: center; }
 .external-ip-empty p { margin: 0; }
 .external-ip-error { color: var(--dash-red); }
 
@@ -234,7 +234,7 @@
 
 .ipam-workspace .ipam-panel-header.nm-app-panel-header {
   min-height: 44px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -363,7 +363,7 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
 }
 
 .ipam-workspace .ipam-dhcp-importer {
-  padding: 16px 18px;
+  padding: 16px var(--nm-panel-inset);
   border-bottom: 1px solid var(--nm-border);
   background: var(--nm-modal-section);
 }
@@ -699,8 +699,10 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
 .ipam-busiest-body {
   display: flex;
   flex-direction: column;
-  padding: var(--nm-space-2) 18px var(--nm-space-3);
+  padding: var(--nm-space-2) var(--nm-panel-inset) var(--nm-space-3);
 }
+
+.ipam-busiest-body > .dash-empty { padding-inline: 0; }
 
 .ipam-busiest-row {
   display: grid;

@@ -75,14 +75,14 @@
 }
 
 .status-pages-alert {
-  margin: var(--nm-space-3) 18px 0;
+  margin: var(--nm-space-3) var(--nm-panel-inset) 0;
 }
 
 .status-pages-table th:first-child,
 .status-pages-table td:first-child,
 .status-manage-table th:first-child,
 .status-manage-table td:first-child {
-  padding-left: 18px;
+  padding-left: var(--nm-panel-inset);
 }
 
 .status-pages-actions,
@@ -180,7 +180,7 @@
   display: grid;
   gap: var(--nm-space-4);
   max-width: 640px;
-  padding: var(--nm-space-4) 18px;
+  padding: var(--nm-space-4) var(--nm-panel-inset);
 }
 
 .status-editor-accent {
@@ -225,12 +225,12 @@
 .status-layout-intro {
   display: grid;
   gap: var(--nm-space-2);
-  padding: var(--nm-space-3) 18px;
+  padding: var(--nm-space-3) var(--nm-panel-inset);
 }
 
 .status-layout-group-header {
   gap: var(--nm-space-3);
-  padding: 6px 18px 6px 10px;
+  padding: 6px var(--nm-panel-inset) 6px 10px;
 }
 
 .status-layout-group-icon {
@@ -381,7 +381,7 @@
 .status-editor-preview-body {
   display: grid;
   gap: var(--nm-space-3);
-  padding: var(--nm-space-4) 18px;
+  padding: var(--nm-space-4) var(--nm-panel-inset);
 }
 
 .status-editor-preview-frame {

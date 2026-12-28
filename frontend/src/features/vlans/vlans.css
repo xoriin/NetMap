@@ -27,7 +27,7 @@
   min-height: 44px;
   flex: 0 0 auto;
   gap: 16px;
-  padding: 6px 18px;
+  padding: 6px var(--nm-panel-inset);
   border-bottom-color: var(--nm-border);
   background: var(--nm-modal-header);
 }
@@ -97,8 +97,8 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 840px;
-  padding-right: 18px;
-  padding-left: 18px;
+  padding-right: var(--nm-panel-inset);
+  padding-left: var(--nm-panel-inset);
 }
 
 .vlan-table-writable .vlan-table-header,
@@ -249,7 +249,7 @@ body.theme-dark .vlan-workspace .vlan-device-badge {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 14px;
+  padding: 7px var(--nm-panel-inset);
   border-top: 1px solid var(--nm-border);
   background: var(--nm-modal-header);
   color: var(--nm-text-muted);
