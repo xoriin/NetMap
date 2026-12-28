@@ -70,7 +70,7 @@ for (const theme of ["light", "slate", "zinc"] as const) {
     await page.setViewportSize({ width: 2560, height: 1200 });
     await setupExports(page, theme === "light" ? "light" : "dark");
     const layout = page.locator(".exports-layout");
-    expect((await layout.boundingBox())!.width).toBeLessThanOrEqual(1440);
+    await expect.poll(async () => Math.round((await layout.boundingBox())!.width)).toBe(2048);
     await expect(page.getByRole("complementary", { name: "Export information" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Choose a Format" })).toBeVisible();
     await expect(page.locator(".exports-format-guide")).toContainText("CSV");
@@ -90,7 +90,7 @@ for (const theme of ["light", "slate", "zinc"] as const) {
       else expect(guide.y - activity.y - activity.height).toBeCloseTo(width > 760 ? 16 : 12, 0);
       if (width >= 1440) {
         expect(context.x).toBeGreaterThan(tasks.x + tasks.width);
-        expect(tasks.width).toBeLessThanOrEqual(1104);
+        expect(Math.round(context.x - tasks.x - tasks.width)).toBe(16);
       } else {
         expect(context.y).toBeGreaterThan(tasks.y + tasks.height);
       }

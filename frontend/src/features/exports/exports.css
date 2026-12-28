@@ -2,8 +2,6 @@
 .exports-layout {
   display: flex;
   width: 100%;
-  max-width: 1440px;
-  margin-inline: auto;
   min-width: 0;
   flex-direction: column;
   gap: var(--nm-workspace-section-gap);
@@ -203,7 +201,7 @@ body.theme-dark .exports-panel .nm-select:focus {
 /* Task controls have a readable main column; information fills the side. */
 .exports-workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) var(--nm-side-column);
   gap: var(--nm-workspace-section-gap);
   align-items: start;
   min-width: 0;

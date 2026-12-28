@@ -2179,15 +2179,14 @@ body.theme-dark .nm-pick-filter input {
 }
 .nm-donut-chart .dash-donut-center { pointer-events: none; }
 
-/* Dense page layout: hero + stat band (.nm-bento), then a main column beside a 380px side column (.nm-console).
+/* Dense page layout: hero + stat band (.nm-bento), then a main column beside a shared-width side column (.nm-console).
    Used by Admin, Tools, Monitoring, Locations and VLANs. */
 .nm-bento {
   display: grid;
   margin-bottom: var(--nm-workspace-section-gap);
   gap: var(--nm-workspace-section-gap);
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.nm-bento--chart { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .nm-bento > .admin-panel,
 .nm-bento > .nm-summary-band { margin: 0; }
 .nm-bento .nm-bento-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2219,10 +2218,15 @@ body.theme-dark .nm-pick-filter input {
 .nm-pair { display: grid; gap: var(--nm-workspace-section-gap); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 
 @media (min-width: 1200px) {
-  .nm-console { grid-template-columns: minmax(0, 1fr) 380px; }
+  .nm-console { grid-template-columns: minmax(0, 1fr) var(--nm-side-column); }
 }
 @media (max-width: 1279px) {
-  .nm-bento, .nm-bento--chart { grid-template-columns: minmax(0, 1fr); }
+  .nm-bento { grid-template-columns: minmax(0, 1fr); }
+}
+/* Six tiles need more than half of a small desktop; a pair below follows the same split. */
+@media (min-width: 1280px) and (max-width: 1699px) {
+  .nm-bento:not(.nm-bento--four),
+  .nm-bento:not(.nm-bento--four) ~ .nm-pair { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 }
 .nm-console-main { container-type: inline-size; }
 @container (max-width: 959px) {

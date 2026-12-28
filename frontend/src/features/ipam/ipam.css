@@ -656,7 +656,7 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
   display: grid;
   margin-bottom: var(--nm-workspace-section-gap);
   gap: var(--nm-workspace-section-gap);
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .ipam-bento .ipam-space-panel { margin: 0; }
@@ -688,10 +688,13 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
 }
 
 @media (min-width: 1200px) {
-  .ipam-console-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+  .ipam-console-grid { grid-template-columns: minmax(0, 1fr) var(--nm-side-column); }
   .ipam-context { position: sticky; top: var(--nm-space-4); }
 }
 
+@media (min-width: 1100px) and (max-width: 1699px) {
+  .ipam-bento { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
 @media (max-width: 1099px) {
   .ipam-bento { grid-template-columns: minmax(0, 1fr); }
 }

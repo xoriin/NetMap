@@ -9,7 +9,7 @@ body.route-security .security-layout {
   display: grid;
   flex: 0 0 auto;
   gap: var(--nm-workspace-section-gap);
-  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-columns: 300px minmax(0, 4fr) minmax(0, 5fr);
 }
 
 .security-bento > .nm-summary-band {
