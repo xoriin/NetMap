@@ -3,7 +3,7 @@ import { mockDevice, mockRelationship, setupCoreMocks, setupTopologyMocks } from
 import type { Device, Relationship } from "../../src/api/client";
 import { arrangeTopologyGroups } from "../../src/utils/groupArrange";
 import { wrapRows } from "../../src/utils/groupRows";
-import { layoutGroupDevices } from "../../src/utils/groupTree";
+import { CELL_X, layoutGroupDevices } from "../../src/utils/groupTree";
 
 type Point = { x: number; y: number };
 type Positions = Record<string, Point>;
@@ -50,6 +50,48 @@ for (const [perRow, rows] of Object.entries(expected)) {
     expect(rowSizes([...places.values()])).toEqual([1, ...rows]);
   });
 }
+
+const vlan = ["Devices Gateway", "Phone", "10.30.30.105", "TV", "RHYS-PC", "Laptop", "10.30.30.194"].map((hostname, index) =>
+  mockDevice({ id: 51 + index, hostname, ip_address: `10.30.30.${index === 0 ? 1 : 100 + index}`, device_type: index === 0 ? "router" : "workstation", topology_group: "Cloud" })) as Device[];
+const joined = (pairs: number[][]) => pairs.map(([from, to], index) => mockRelationship({ id: 60 + index, source_device_id: from, target_device_id: to, relationship_type: "link" })) as Relationship[];
+const chain = joined([[51, 52], [52, 53], [53, 54]]);
+const rowsOf = (list: Device[], relationships: Relationship[], perRow: number, exact = true) =>
+  rowSizes([...layoutGroupDevices({ devices: list, relationships, perRow, spacingScale: 1.2, gateway: null, exact }).values()]);
+
+for (const [perRow, rows] of Object.entries({ 1: [1, 1, 1, 1, 1, 1, 1], 2: [2, 2, 2, 1], 3: [3, 3, 1], 5: [5, 2], 9: [7] })) {
+  test(`Per row ${perRow} puts a chain of linked devices on rows of ${rows}`, () => {
+    expect(rowsOf(vlan, chain, Number(perRow))).toEqual(rows);
+  });
+}
+
+test("linked devices in a chain stay next to each other, also where a row ends", () => {
+  for (const perRow of [2, 3, 9]) {
+    const places = layoutGroupDevices({ devices: vlan, relationships: chain, perRow, spacingScale: 1.2, gateway: null, exact: true });
+    const at = (id: number) => places.get(`device-${id}`)!;
+    for (const [from, to] of [[51, 52], [52, 53], [53, 54]]) {
+      const between = vlan.filter(({ id }) => id !== from && id !== to && at(id).y === at(from).y && at(from).y === at(to).y && (at(id).x - at(from).x) * (at(id).x - at(to).x) < 0);
+      expect(between).toEqual([]);
+      if (at(from).y !== at(to).y) expect(Math.abs(at(from).x - at(to).x)).toBeLessThanOrEqual(CELL_X * 1.2);
+    }
+  }
+});
+
+test("a chain in the middle of a lead's two links stays on one row", () => {
+  expect(rowsOf(vlan.slice(0, 5), joined([[51, 52], [51, 53], [53, 54]]), 9)).toEqual([5]);
+});
+
+test("a branch starts a new row, so no link runs behind another device", () => {
+  expect(rowsOf(vlan, joined([[51, 52], [52, 53], [53, 54], [53, 55]]), 9)).toEqual([3, 4]);
+});
+
+test("Auto-arrange does not stand a chain of links in a column", () => {
+  const { positions } = arrangeTopologyGroups({
+    devices: vlan, visibleDeviceIds: new Set(vlan.map((device) => device.id)), relationships: chain, positions: {}, hitSize: () => undefined, aspect: 1.6,
+    groupStyle: () => ({ spacingScale: 1.2, radial: false, gateway: null }),
+  });
+  const rows = rowSizes(vlan.map((device) => positions[`device-${device.id}`]));
+  expect(rows.length).toBeLessThanOrEqual(3);
+});
 
 function arrange(perRow?: number, aspect = 1.6) {
   return arrangeTopologyGroups({
@@ -186,4 +228,26 @@ test("one long row is kept clear of its own links and stays on screen", async ({
     const boxes = await page.locator(".topology-overlay-node").evaluateAll((nodes) => nodes.map((node) => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { left, right, top, bottom }; }));
     return boxes.length === devices.length && boxes.every((box) => box.left >= map.x && box.right <= map.x + map.width && box.top >= map.y && box.bottom <= map.y + map.height);
   }).toBe(true);
+});
+
+test("Per row turns a column of linked devices into rows on the map, and Auto-arrange keeps them", async ({ page }) => {
+  const ids = vlan.map((device) => `device-${device.id}`);
+  const column = Object.fromEntries(ids.map((id, index) => [id, index < 4 ? { x: 0, y: index * 277 } : { x: (index - 5) * 246, y: 1050 }]));
+  await page.addInitScript((positions) => {
+    localStorage.setItem("netmap.topology-layout.v3.1", JSON.stringify(positions));
+    localStorage.setItem("netmap.topology-layout.meta.1", JSON.stringify({ savedAt: Date.now() + 86_400_000 }));
+  }, column);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await setupCoreMocks(page);
+  await setupTopologyMocks(page, vlan, chain);
+  await page.goto("/topology");
+  await expect(page.locator(".topology-overlay-node")).toHaveCount(vlan.length);
+  await openDisplay(page);
+  const rows = async () => { const now = await saved(page); return rowSizes(ids.map((id) => now[id])); };
+  await perRow(page).fill("5");
+  await expect.poll(rows).toEqual([5, 2]);
+  await perRow(page).fill("9");
+  await expect.poll(rows).toEqual([7]);
+  await menu(page).getByRole("button", { name: "Auto-arrange" }).click();
+  await expect.poll(rows).toEqual([7]);
 });

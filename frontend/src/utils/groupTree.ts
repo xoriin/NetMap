@@ -18,6 +18,8 @@ const LABEL_CHAR_WIDTH = 8;
 const MANY_LEAVES = 10;
 /** From this many devices a block keeps to its columns; a smaller one centres its last row. */
 const SEQUENCE_BLOCK = 12;
+/** A chain of up to this many devices may stand top to bottom when nobody chose Per row. */
+const LONGEST_LADDER = 3;
 
 const LABEL_CLEARANCE = 75;
 const LABEL_GAP = 50;
@@ -38,7 +40,9 @@ function shift(places: Map<string, Point>, dx: number, dy: number, into: Map<str
  * off it fanned out below, and devices without links in a block underneath.
  * `perRow` sets how wide the group may get; `mirrored` swaps the branches left to right.
  * A device linked to another group goes at the end of its row, on the right unless mirrored.
- * `exact` is for a Per row the user chose: rows are filled to that number, however wide they get.
+ * `exact` is for a Per row the user chose: plain rows of that number, however wide they get. Links only
+ * decide who stands beside whom, and a device with several links under it ends its row.
+ * A longer chain of links is always laid out in rows, as a tree would be a single column.
  */
 export function layoutGroupDevices({ devices, relationships, perRow, spacingScale, gateway, mirrored = false, exact = false }: {
   devices: Device[];
@@ -109,7 +113,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   const inRows = (list: Device[], step: number, rowY: number, limit: number, onColumns = false): Branch => {
     const places = new Map<string, Point>();
     const rowCount = Math.ceil(list.length / Math.max(1, limit));
-    const each = exact ? Math.min(limit, list.length) : Math.ceil(list.length / rowCount);
+    const each = Math.ceil(list.length / rowCount);
     list.forEach((device, index) => {
       const row = Math.floor(index / each);
       const inRow = onColumns ? each : Math.min(each, list.length - row * each);
@@ -130,8 +134,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
     return { left: reach, right: reach, bottom: (Math.ceil(list.length / 2) - 1) * tierY * 0.9, places };
   };
 
-  const buildTree = (members: Device[]): Branch => {
-    const root = pickRoot(members);
+  const childrenFrom = (root: Device) => {
     const children = new Map<number, Device[]>([[root.id, []]]);
     for (const [id, own] of children) {
       const next = [...near.get(id)!.keys()].filter((other) => !children.has(other)).map((other) => byId.get(other)!).sort(compareDevices);
@@ -140,6 +143,55 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
         children.set(child.id, []);
       }
     }
+    return children;
+  };
+
+  /** Rows of linked devices: a chain runs along them, and whatever hangs off a branching device starts below it. */
+  const linkedRuns = (members: Device[]): Device[][] => {
+    const root = pickRoot(members);
+    const children = childrenFrom(root);
+    const runFrom = (device: Device) => {
+      const run = [device];
+      for (let own = children.get(device.id)!; own.length === 1; own = children.get(own[0].id)!) run.push(own[0]);
+      return run;
+    };
+    const branches = (device: Device) => children.get(device.id)!.length > 1;
+    const arms = children.get(root.id)!.map(runFrom).sort((a, b) => a.length - b.length);
+    if (arms.length === 2 && !arms.some((arm) => branches(arm[arm.length - 1]))) return [[...arms[0]].reverse().concat(root, arms[1])];
+    const first = runFrom(root);
+    const runs = [first];
+    const waiting = [first[first.length - 1]];
+    for (const device of waiting) {
+      const own = children.get(device.id)!.map(runFrom).sort((a, b) => a.length - b.length);
+      if (own.length > 0) runs.push(own.flat());
+      waiting.push(...own.map((run) => run[run.length - 1]).filter(branches));
+    }
+    return runs;
+  };
+
+  const plainRows = (runs: Device[][], step: number, rowY: number): Map<string, Point> => {
+    const each = Math.max(1, perRow);
+    const rows = runs.flatMap((run) => Array.from({ length: Math.ceil(run.length / each) }, (_, row) => run.slice(row * each, (row + 1) * each)));
+    const onColumns = runs.length === 1 && devices.length >= SEQUENCE_BLOCK;
+    const widest = Math.max(...rows.map((row) => row.length));
+    const places = new Map<string, Point>();
+    let end = { x: 0, back: mirrored };
+    rows.forEach((row, index) => {
+      const above = rows[index - 1];
+      // A chain that carries on below turns back, so its link drops straight down.
+      const turns = above !== undefined && !runs.some((run) => run[0] === row[0]) && near.get(above[above.length - 1].id)!.has(row[0].id);
+      const back = turns ? !end.back : mirrored;
+      const way = back ? -1 : 1;
+      const from = turns ? end.x : -way * (((onColumns ? widest : row.length) - 1) / 2) * step;
+      row.forEach((device, column) => places.set(nodeId(device.id), { x: from + way * column * step, y: index * rowY }));
+      end = { x: from + way * (row.length - 1) * step, back };
+    });
+    return places;
+  };
+
+  const buildTree = (members: Device[]): Branch => {
+    const root = pickRoot(members);
+    const children = childrenFrom(root);
     const grow = (device: Device): Branch => {
       const own = children.get(device.id)!;
       const places = new Map<string, Point>([[nodeId(device.id), { x: 0, y: 0 }]]);
@@ -151,10 +203,10 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
       const parts = inOrder(forks);
       if (leaves.length > 0) {
         const pairReach = (Math.max(...labels) + LABEL_CLEARANCE) * labelScale;
-        const fits = exact ? leaves.length <= perRow : (leaves.length - 1) * step <= Math.max(width, step);
+        const fits = (leaves.length - 1) * step <= Math.max(width, step);
         parts.splice(Math.ceil(forks.length / 2), 0, leaves.length > MANY_LEAVES
           ? inRows(inOrder(leaves), cellX, cellY, perRow)
-          : fits || (exact && perRow !== 2) ? inRows(inOrder(leaves), step, tierY, fits ? leaves.length : perRow) : inPairs(inOrder(leaves), pairReach));
+          : fits ? inRows(inOrder(leaves), step, tierY, leaves.length) : inPairs(inOrder(leaves), pairReach));
       }
       let cursor = 0;
       const centres = parts.map((part, index) => {
@@ -183,6 +235,30 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
     block.splice(mirrored ? 0 : firstRow - 1, 0, entries[0]);
   }
 
+  const allTrees = headTree ? [headTree, ...gatewayFirst] : gatewayFirst;
+  const isChain = (members: Device[]) => {
+    const runs = linkedRuns(members);
+    return members.length > LONGEST_LADDER && runs.length === 1 && runs[0][0] === pickRoot(members);
+  };
+  if (exact || (allTrees.length > 0 && allTrees.every(isChain))) {
+    const others = [...(headDevice ? [headDevice] : []), ...(spreadEntries ? entries : []), ...block];
+    const runs: Device[][] = [];
+    const branched = (run: Device[][]) => run.length > 1;
+    const linked = allTrees.map(linkedRuns).sort((a, b) => Number(branched(b)) - Number(branched(a)));
+    linked.forEach((own, index) => {
+      if (index > 0 && !branched(own)) runs[runs.length - 1].push(...own[0]);
+      else runs.push(...own.map((run) => [...run]));
+    });
+    if (runs.length > 0) runs[runs.length - 1].push(...others);
+    else runs.push(others);
+    const inside = Math.max(MIN_LABEL_WIDTH, ...[...near.values()].flatMap((own) => [...own.values()]));
+    const step = Math.max(
+      spreadEntries ? stepFor(entries.map((device) => reachesOut.get(device.id)!)) : cellX,
+      linked.some(branched) ? stepFor([inside]) : (inside + LABEL_GAP) * labelScale,
+    );
+    return plainRows(runs, step, linked.length > 0 ? tierY : cellY);
+  }
+
   const result = new Map<string, Point>();
   let y = 0;
   const add = (part: Branch, gap: number) => {
@@ -209,7 +285,7 @@ export function layoutGroupDevices({ devices, relationships, perRow, spacingScal
   if (line) add(line, cellY);
   if (spreadEntries) {
     const step = stepFor(entries.map((device) => reachesOut.get(device.id)!));
-    add(inRows(inOrder(entries), step, cellY, exact ? perRow : Math.max(Math.min(2, entries.length - 1), Math.floor(width / step) + 1)), cellY);
+    add(inRows(inOrder(entries), step, cellY, Math.max(Math.min(2, entries.length - 1), Math.floor(width / step) + 1)), cellY);
   }
   if (block.length > 0) add(inRows(block, cellX, cellY, perRow, block.length >= SEQUENCE_BLOCK), cellY);
   return result;
