@@ -2184,7 +2184,7 @@ body.theme-dark .nm-pick-filter input {
 .nm-bento {
   display: grid;
   margin-bottom: var(--nm-workspace-section-gap);
-  gap: 12px;
+  gap: var(--nm-workspace-section-gap);
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 }
 .nm-bento--chart { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }

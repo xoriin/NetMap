@@ -203,6 +203,7 @@
 @media (max-width: 760px) {
   :root {
     --nm-workspace-gutter-x: 12px;
-    --nm-workspace-gutter-y: 16px;
+    --nm-workspace-gutter-y: 12px;
+    --nm-workspace-section-gap: 12px;
   }
 }

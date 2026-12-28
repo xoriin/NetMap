@@ -198,10 +198,13 @@
 
 .admin-layout .admin-tab-content {
   display: grid;
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
   min-width: 0;
   padding-top: 0;
 }
+/* The grid already spaces these; their own margins would double the gap. */
+.admin-layout .admin-tab-content > :is(.nm-bento, .nm-console, .nm-pair, .admin-panel) { margin-block: 0; }
+.admin-system-page .nm-pair { align-items: stretch; }
 
 .admin-layout .admin-panel.nm-app-panel {
   display: grid;
@@ -982,7 +985,6 @@
 .admin-layout .admin-task-body > .device-icons-create-form,
 .admin-layout .admin-task-body > .cloud-provider-create { grid-template-columns: minmax(0, 1fr); }
 .admin-layout .admin-sso-grid { align-items: stretch; }
-.admin-layout .admin-settings-card { margin-bottom: var(--nm-space-4); }
 .admin-task-col { display: grid; align-content: start; gap: var(--nm-space-4); min-width: 0; }
 .admin-backup-step { display: grid; gap: 6px; min-width: 0; }
 .admin-backup-step-title { margin: 0; color: var(--nm-modal-label); font-size: 14px; font-weight: 750; }

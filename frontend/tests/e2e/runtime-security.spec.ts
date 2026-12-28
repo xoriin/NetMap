@@ -116,7 +116,7 @@ for (const theme of ["light", "dark"]) {
           return {
             xAligned: Math.abs(b.x - a.x) <= 1,
             widthAligned: Math.abs(b.width - a.width) <= 1,
-            gapSettled: Math.abs((b.y - a.y - a.height) - 16) <= 1,
+            gapSettled: Math.abs((b.y - a.y - a.height) - (innerWidth > 760 ? 16 : 12)) <= 1,
           };
         }), { message: path }).toEqual({ xAligned: true, widthAligned: true, gapSettled: true });
         const a = (await alert.boundingBox())!;

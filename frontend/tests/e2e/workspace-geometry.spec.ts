@@ -285,7 +285,7 @@ test("full-bleed workspaces keep their documented MOTD anchors at desktop and na
       const frame = document.querySelector<HTMLElement>(".topology-workspace-frame")!.getBoundingClientRect();
       return frame.top - banner.bottom;
     });
-    expect(topologyGap).toBeCloseTo(8, 0);
+    expect(topologyGap).toBeCloseTo(width > 980 ? 12 : 8, 0);
   }
 });
 

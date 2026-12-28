@@ -407,7 +407,7 @@ body.route-inventory .workspace:has(.workspace-security-alert) .inventory-layout
 
 body.route-topology .workspace > .workspace-security-alert {
   width: auto;
-  margin: 20px var(--nm-topology-canvas-gutter, 12px) var(--nm-workspace-section-gap);
+  margin: var(--nm-topology-canvas-gutter, 12px) var(--nm-topology-canvas-gutter, 12px) var(--nm-workspace-section-gap);
 }
 
 body.route-topology .workspace:has(.workspace-security-alert) #topology.topology-layout {
@@ -426,7 +426,7 @@ body.route-inventory .workspace > .dash-alert--announcement {
 
 body.route-topology .workspace > .dash-alert--announcement {
   width: auto;
-  margin: 20px var(--nm-topology-canvas-gutter, 12px) 8px;
+  margin: var(--nm-topology-canvas-gutter, 12px);
 }
 
 body.route-inventory .workspace:has(.dash-alert--announcement) .inventory-layout > .inventory-bento {
@@ -1455,13 +1455,13 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
 
 @media (max-width: 760px) {
   body .workspace {
-    padding: 12px 12px 16px;
+    padding: var(--nm-workspace-gutter-y) var(--nm-workspace-gutter-x) 16px;
   }
 
   body .workspace .dash-stats {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-    gap: 8px;
+    gap: var(--nm-workspace-section-gap);
     padding: 0;
     overflow: visible;
   }

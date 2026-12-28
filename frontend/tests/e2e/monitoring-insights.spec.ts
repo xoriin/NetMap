@@ -91,7 +91,7 @@ for (const theme of ["light", "slate", "zinc"]) {
       const table = (await page.locator(".mon-view-window--devices").boundingBox())!;
       expect(a.y + a.height).toBeLessThanOrEqual(table.y);
       expect(b.y + b.height).toBeLessThanOrEqual(table.y);
-      expect(table.y - Math.max(a.y + a.height, b.y + b.height)).toBeGreaterThanOrEqual(15);
+      expect(table.y - Math.max(a.y + a.height, b.y + b.height)).toBeCloseTo(width > 760 ? 16 : 12, 0);
       if (width > 760) expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
       else expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

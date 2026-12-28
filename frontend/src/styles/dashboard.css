@@ -59,7 +59,7 @@ body:not(.theme-dark) .admin-panel {
 .dash-stats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--nm-workspace-section-gap);
   margin-bottom: var(--nm-workspace-section-gap);
 }
 

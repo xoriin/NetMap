@@ -173,7 +173,7 @@
 
   .inventory-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 14px 12px 0;
+    margin: var(--nm-workspace-gutter-y) var(--nm-workspace-gutter-x) 0;
   }
 
   body.route-inventory .topology-content {
@@ -658,7 +658,7 @@ body.route-locations .dash-layout {
 @media (max-width: 560px) {
   body.route-vlans .workspace,
   body.route-locations .workspace {
-    padding: 16px 12px 72px;
+    padding: var(--nm-workspace-gutter-y) var(--nm-workspace-gutter-x) 72px;
   }
 }
 

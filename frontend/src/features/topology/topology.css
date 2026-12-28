@@ -8,7 +8,7 @@ body.route-topology {
 
 #topology.topology-layout {
   box-sizing: border-box;
-  padding: 20px var(--nm-topology-canvas-gutter) 24px;
+  padding: var(--nm-topology-canvas-gutter);
 }
 
 body.route-topology .workspace:has(.dash-alert--announcement) #topology.topology-layout {

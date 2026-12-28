@@ -8,7 +8,7 @@ body.route-security .security-layout {
 .security-bento {
   display: grid;
   flex: 0 0 auto;
-  gap: 12px;
+  gap: var(--nm-workspace-section-gap);
   grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr);
 }
 
@@ -105,7 +105,7 @@ body.route-security .security-layout > .form-error {
 body.route-security .security-content {
   display: flex;
   min-width: 0;
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
   margin-top: 0;
 }
 

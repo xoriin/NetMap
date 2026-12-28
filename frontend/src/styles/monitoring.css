@@ -3479,8 +3479,8 @@ body.route-monitoring .workspace > .mon-layout--overview { flex: 0 0 auto; }
 .mon-layout--overview .nm-table-wrap.mon-embedded-table:not(.status-source-table-wrap) { overflow-y: hidden; }
 .mon-layout--overview .mon-view-window--endpoints .mon-table-body { overflow: visible; }
 .mon-layout--overview > .nm-console,
-.mon-layout--overview > .nm-pair { margin-top: var(--nm-space-4); }
-.mon-layout--overview > .mon-device-insights { margin-top: 0; margin-bottom: var(--nm-space-4); }
+.mon-layout--overview > .nm-pair { margin-top: var(--nm-workspace-section-gap); }
+.mon-layout--overview > .mon-device-insights { margin-top: 0; margin-bottom: var(--nm-workspace-section-gap); }
 
 /* Devices and Endpoints share the same compact tag line and toolbar filter. */
 .mon-row-tags {

@@ -22,7 +22,7 @@
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
   align-items: start;
 }
 
@@ -33,7 +33,7 @@
 .exports-stack {
   display: grid;
   min-width: 0;
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
 
@@ -204,7 +204,7 @@ body.theme-dark .exports-panel .nm-select:focus {
 .exports-workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
   align-items: start;
   min-width: 0;
 }
@@ -212,7 +212,7 @@ body.theme-dark .exports-panel .nm-select:focus {
 .exports-context {
   display: grid;
   min-width: 0;
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
 }
 
 

@@ -655,7 +655,7 @@ body.theme-dark .ipam-workspace .ipam-panel > .dash-panel-body {
 .ipam-bento {
   display: grid;
   margin-bottom: var(--nm-workspace-section-gap);
-  gap: 12px;
+  gap: var(--nm-workspace-section-gap);
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 }
 

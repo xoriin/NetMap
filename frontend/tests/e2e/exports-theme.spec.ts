@@ -87,7 +87,7 @@ for (const theme of ["light", "slate", "zinc"] as const) {
       const activity = (await informationPanels.first().boundingBox())!;
       const guide = (await informationPanels.last().boundingBox())!;
       if (width > 760 && width < 1201) expect(guide.x - activity.x - activity.width).toBeCloseTo(16, 0);
-      else expect(guide.y - activity.y - activity.height).toBeCloseTo(16, 0);
+      else expect(guide.y - activity.y - activity.height).toBeCloseTo(width > 760 ? 16 : 12, 0);
       if (width >= 1440) {
         expect(context.x).toBeGreaterThan(tasks.x + tasks.width);
         expect(tasks.width).toBeLessThanOrEqual(1104);

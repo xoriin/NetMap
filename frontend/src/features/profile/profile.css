@@ -270,14 +270,14 @@ body.route-profile .profile-settings-grid {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.8fr);
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
   align-items: start;
 }
 
 body.route-profile .profile-settings-column {
   display: grid;
   min-width: 0;
-  gap: 16px;
+  gap: var(--nm-workspace-section-gap);
 }
 
 body.route-profile .profile-panel-header.nm-app-panel-header {

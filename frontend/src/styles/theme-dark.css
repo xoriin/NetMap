@@ -1237,7 +1237,7 @@ body.theme-dark .topology-toolbar p {
   }
 
   .workspace {
-    padding: 16px 12px;
+    padding: var(--nm-workspace-gutter-y) var(--nm-workspace-gutter-x);
     min-height: 100dvh;
     box-sizing: border-box;
   }
@@ -1260,7 +1260,7 @@ body.theme-dark .topology-toolbar p {
 
   body.route-security .workspace {
     height: calc(100dvh - var(--nm-topbar-height));
-    padding: 16px 12px;
+    padding: var(--nm-workspace-gutter-y) var(--nm-workspace-gutter-x);
   }
 
   #topology.topology-layout {
