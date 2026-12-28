@@ -35,7 +35,7 @@ async function setup(page: Page, options: { theme?: string; width?: number; snoo
 
 const openPopup = async (page: Page) => {
   await page.goto("/monitoring#devices");
-  await page.locator(".mon-device-name", { hasText: "Backup server" }).click();
+  await page.locator(".mon-row-title", { hasText: "Backup server" }).click();
   await expect(page.locator(".mon-hero")).toBeVisible();
 };
 const button = (page: Page) => page.locator(".mon-hero").getByRole("button", { name: /Snooze/ });
@@ -52,7 +52,7 @@ test("snoozes a device for an hour from its popup, marks the list, and can end i
   expect(state.sent).toEqual([{ method: "PUT", path: "/api/v1/monitoring/devices/1/snooze", body: { until: new Date(2026, 11, 27, 13, 30).toISOString() } }]);
   await page.locator(".mon-hero-close").click();
   await expect(page.locator(".nm-snooze-mark")).toHaveAttribute("title", "Alerts snoozed until 1:30 PM by rhys");
-  await page.locator(".mon-device-name").click();
+  await page.locator(".mon-row-title").click();
   await button(page).click();
   await page.getByRole("menuitem", { name: "End snooze now" }).click();
   await expect(button(page)).toHaveText("Snooze alerts");

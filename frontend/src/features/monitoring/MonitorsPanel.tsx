@@ -1,4 +1,5 @@
-import { matchesTags, MonitoringTags, TagFilter } from "./MonitoringTags";
+import { matchesTags, TagFilter } from "./MonitoringTags";
+import { MonitorPercent, MonitorRowName, MonitorStatePill } from "./MonitorRow";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Globe, Plus, Search, Star } from "lucide-react";
@@ -11,13 +12,14 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { SnoozeAlerts, SnoozeMark } from "../../components/SnoozeAlerts";
 import { useToast } from "../../components/Toast";
 import { TableSkeleton } from "../../components/Skeleton";
+import { shortDateTime } from "../../utils/history";
 import { MonitorDetails } from "./MonitorDetails";
 import { MonitorFormFields, type MonitorFormState } from "./MonitorFormFields";
 import {
   MONITORS_PAGE_SIZE_KEY,
   PAGE_SIZE_OPTIONS,
   fmtMonitorRtt,
-  fmtMonitorUptime,
+  endpointMonitorState,
   fmtMonitorWhen,
   loadPageSize,
 } from "../../utils/monitoring";
@@ -99,6 +101,11 @@ function emptyForm(): MonitorFormState {
 }
 
 export type MonitorStats = { total: number; online: number; offline: number; avgRtt: number | null; monitors: Monitor[] };
+
+const ENDPOINT_COLUMNS: [label: string, width: number][] = [
+  ["", 44], ["Name", 165], ["URL", 160], ["Status", 108], ["Heartbeat", 208], ["24 h", 62], ["7 d", 62],
+  ["Latency", 74], ["Certificate", 98], ["Checked", 130], ["", 200],
+];
 
 export function MonitorsPanel({
   accessToken,
@@ -418,32 +425,10 @@ export function MonitorsPanel({
           <div className="nm-table-wrap mon-embedded-table monitors-table-wrap nm-phone-cards">
             <table className="nm-table monitors-table">
               <colgroup>
-                <col className="monitors-col-fav" />
-                <col className="monitors-col-status" />
-                <col className="monitors-col-name" />
-                <col className="monitors-col-heartbeat" />
-                <col className="monitors-col-url" />
-                <col className="monitors-col-uptime" />
-                <col className="monitors-col-uptime" />
-                <col className="monitors-col-rtt" />
-                <col className="monitors-col-cert" />
-                <col className="monitors-col-checked" />
-                <col className="monitors-col-actions" />
+                {ENDPOINT_COLUMNS.map(([label, width], index) => <col key={label || index} style={{ width }} />)}
               </colgroup>
               <thead>
-                <tr>
-                  <th></th>
-                  <th></th>
-                  <th>Name</th>
-                  <th>Heartbeat</th>
-                  <th>URL</th>
-                  <th className="nm-table-num">Uptime 24h</th>
-                  <th className="nm-table-num">Uptime 7d</th>
-                  <th className="nm-table-num">Avg RTT</th>
-                  <th className="nm-table-num">Certificate</th>
-                  <th>Last checked</th>
-                  <th></th>
-                </tr>
+                <tr>{ENDPOINT_COLUMNS.map(([label], index) => <th key={label || index}>{label}</th>)}</tr>
               </thead>
               <tbody>
                 {paginatedMonitors.map((monitor) => {
@@ -451,7 +436,7 @@ export function MonitorsPanel({
                   return (
                   <tr
                     key={monitor.id}
-                    className={selectedId === monitor.id ? "is-active" : ""}
+                    className={`mon-row${selectedId === monitor.id ? " is-active" : ""}`}
                     onClick={() => setSelectedId(monitor.id)}
                     style={{ cursor: "pointer", opacity: monitor.enabled ? 1 : 0.55 }}
                   >
@@ -467,28 +452,34 @@ export function MonitorsPanel({
                         <Star size={13} fill={monitor.is_favourite ? "currentColor" : "none"} />
                       </button>
                     </td>
-                    <td className="monitors-dot-cell"><span className={`mon-dot mon-dot-${monitor.last_status ?? "unknown"}`} /></td>
-                    <td className="monitors-text-cell" title={monitor.name}>{monitor.name}<SnoozeMark snooze={monitor.alert_snooze} /><MonitoringTags tags={monitor.tags} /></td>
-                    <td className="monitors-heartbeat-cell">
+                    <td className="mon-cell-name">
+                      <MonitorRowName name={monitor.name} state={endpointMonitorState(monitor)} tags={monitor.tags}>
+                        <SnoozeMark snooze={monitor.alert_snooze} />
+                      </MonitorRowName>
+                    </td>
+                    <td className="mon-cell-address"><span className="nm-ip mon-row-address" title={monitor.url}>{monitor.url}</span></td>
+                    <td className="mon-cell-status"><MonitorStatePill state={endpointMonitorState(monitor)} /></td>
+                    <td className="mon-cell-heartbeat">
                       {monitor.heartbeat.length > 0 ? (
                         <HeartbeatBar beats={monitor.heartbeat} size="sm" />
                       ) : (
                         <span className="monitors-heartbeat-empty">Awaiting checks</span>
                       )}
                     </td>
-                    <td className="nm-table-mono monitors-text-cell" title={monitor.url}>{monitor.url}</td>
-                    <td className="nm-table-num">{fmtMonitorUptime(monitor.uptime_24h)}</td>
-                    <td className="nm-table-num">{fmtMonitorUptime(monitor.uptime_7d)}</td>
-                    <td className="nm-table-num">{fmtMonitorRtt(monitor.avg_response_time_24h)}</td>
-                    <td className="nm-table-num monitors-cert-cell">
+                    <td className="mon-cell-day"><MonitorPercent percent={monitor.uptime_24h} digits={1} /></td>
+                    <td className="mon-cell-week"><MonitorPercent percent={monitor.uptime_7d} digits={1} /></td>
+                    <td className="mon-cell-latency">{fmtMonitorRtt(monitor.avg_response_time_24h)}</td>
+                    <td className="monitors-cert-cell">
                       {cert.tone ? (
                         <span className={`nm-status nm-status--${cert.tone}`} title={cert.title}>{cert.text}</span>
                       ) : (
                         <span className="monitors-cert-empty" title="No TLS certificate seen yet">—</span>
                       )}
                     </td>
-                    <td className="monitors-text-cell">{fmtMonitorWhen(monitor.last_checked_at)}</td>
-                    <td onClick={(e) => e.stopPropagation()}>
+                    <td className="mon-cell-checked" title={fmtMonitorWhen(monitor.last_checked_at)}>
+                      {monitor.last_checked_at ? shortDateTime(monitor.last_checked_at) : "Never"}
+                    </td>
+                    <td className="mon-cell-actions" onClick={(e) => e.stopPropagation()}>
                       {canWrite && (
                         <div className="nm-table-actions">
                           <button type="button" className="nm-btn nm-btn--sm nm-btn--secondary" onClick={() => toggleEnabled(monitor)}>

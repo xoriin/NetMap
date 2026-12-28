@@ -105,51 +105,24 @@ test.describe("Monitoring workspace", () => {
     await expect(page.getByRole("button", { name: "Check now", exact: true })).toBeEnabled();
   });
 
-  test("allocates most row width to heartbeat and RTT displays", async ({ page }) => {
+  test("gives the heartbeat the widest column and shows every beat", async ({ page }) => {
     const row = page.locator(".mon-row").first();
-    await expect(row).toBeVisible();
-
-    // The inline RTT sparkline moved to the detail panel; rows now show
-    // name/IP plus the heartbeat strip, which must dominate the row width.
-    const deviceCell = row.locator("td").nth(2);
-    const heartbeat = deviceCell.locator(".heartbeat-bar--sm");
-
-    await expect(heartbeat).toBeVisible();
-
-    const widths = await page.evaluate(() => {
-      const rowEl = document.querySelector(".mon-row");
-      if (!rowEl) return null;
-      const cells = Array.from(rowEl.querySelectorAll("td"));
+    await expect(row.locator(".mon-cell-heartbeat .heartbeat-bar--sm")).toBeVisible();
+    const layout = await row.evaluate((element) => {
+      const bar = element.querySelector(".heartbeat-bar--sm")!.getBoundingClientRect();
       return {
-        device: cells[2]?.getBoundingClientRect().width ?? 0,
-        uptime: cells[4]?.getBoundingClientRect().width ?? 0,
-        services: cells[7]?.getBoundingClientRect().width ?? 0,
-        heartbeat: document.querySelector(".heartbeat-bar--sm")?.getBoundingClientRect().width ?? 0,
+        widths: [...element.children].map((cell) => ({ name: cell.className, width: cell.getBoundingClientRect().width })),
+        beatsFit: [...element.querySelectorAll(".heartbeat-beat")].every((beat) => { const box = beat.getBoundingClientRect(); return box.width >= 5 && box.left >= bar.left - 1 && box.right <= bar.right + 1; }),
       };
     });
-
-    expect(widths).not.toBeNull();
-    // Device cell (name + heartbeat strip) must dominate the metadata columns.
-    expect(widths!.device).toBeGreaterThan(widths!.uptime * 1.5);
-    expect(widths!.device).toBeGreaterThan(widths!.services * 1.5);
-    // Heartbeat strip width scales with beat count; require it to fill
-    // most of the device cell rather than an absolute pixel width.
-    expect(widths!.heartbeat).toBeGreaterThan(widths!.device * 0.4);
-    expect(widths!.services).toBeLessThanOrEqual(240);
+    expect(layout.widths.sort((a, b) => b.width - a.width)[0].name).toBe("mon-cell-heartbeat");
+    expect(layout.beatsFit).toBe(true);
   });
 
-  test("shows the full device name above the heartbeat strip", async ({ page }) => {
-    const cell = page.locator(".mon-row", { hasText: "Core Router With A Longer Name" }).locator(".mon-device-cell");
-    const name = cell.locator(".mon-device-name");
-    const heartbeat = cell.locator(".heartbeat-bar--sm");
+  test("shows the full device name", async ({ page }) => {
+    const name = page.locator(".mon-row", { hasText: "Core Router With A Longer Name" }).locator(".mon-row-title");
     await expect(name).toHaveText("Core Router With A Longer Name");
-    const layout = await cell.evaluate((element) => {
-      const nameRect = element.querySelector(".mon-device-name")!.getBoundingClientRect();
-      const heartbeatRect = element.querySelector(".heartbeat-bar--sm")!.getBoundingClientRect();
-      return { nameBottom: nameRect.bottom, heartbeatTop: heartbeatRect.top, clipped: element.querySelector(".mon-device-name")!.scrollWidth > element.querySelector(".mon-device-name")!.clientWidth };
-    });
-    expect(layout.nameBottom).toBeLessThanOrEqual(layout.heartbeatTop);
-    expect(layout.clipped).toBe(false);
+    await expect(name).toHaveAttribute("title", "Core Router With A Longer Name");
   });
 
   test("sorts service badges alphabetically for every device", async ({ page }) => {
@@ -375,8 +348,8 @@ test.describe("Monitoring workspace", () => {
     const row = page.locator(".mon-row").first();
     await expect(row.locator("td").first().locator(".fav-btn")).toBeVisible();
     const expectedOfflineRow = page.locator(".mon-row", { hasText: "Access Switch" });
-    await expect(expectedOfflineRow.locator("td").nth(1).locator(".mon-dot-healthy")).toBeVisible();
-    await expect(expectedOfflineRow.locator(".mon-expected-badge")).toContainText("expected offline");
+    await expect(expectedOfflineRow.locator("td").nth(1).locator(".status-dot.online")).toBeVisible();
+    await expect(expectedOfflineRow.locator(".status-pill.online")).toHaveText("expected offline");
   });
 
   test("changes upside-down monitoring from the device popup", async ({ page }) => {
@@ -448,8 +421,8 @@ test.describe("Monitoring workspace", () => {
     await page.getByLabel("Monitoring sections", { exact: true }).getByRole("link", { name: "Endpoints", exact: true }).click();
     const row = page.locator(".monitors-table tbody tr", { hasText: "Public API" });
     await expect(row).toBeVisible();
-    await expect(row.locator(".monitors-heartbeat-cell .heartbeat-bar--sm")).toBeVisible();
-    await expect(row.locator(".monitors-heartbeat-cell .heartbeat-beat")).toHaveCount(4);
+    await expect(row.locator(".mon-cell-heartbeat .heartbeat-bar--sm")).toBeVisible();
+    await expect(row.locator(".mon-cell-heartbeat .heartbeat-beat")).toHaveCount(4);
 
     for (const dark of [false, true]) {
       await page.evaluate((useDarkTheme) => document.body.classList.toggle("theme-dark", useDarkTheme), dark);
@@ -577,16 +550,16 @@ test.describe("Monitoring layout and column sizing", () => {
     test(`${label} a column leaves every other column's width untouched`, async ({ page }) => {
       const before = await headerWidths(page);
 
-      // Handle index 1 is the Type column, i.e. header cell 3 after Favourite and Status.
-      await dragDivider(page, 1, dx);
+      // Handle index 4 is the Heartbeat column, i.e. header cell 5 after Favourite.
+      await dragDivider(page, 4, dx);
 
       const after = await headerWidths(page);
       // The first resize introduces a flexible spacer after the resizable data columns.
       expect(after.length).toBe(before.length + 1);
       // The dragged column actually moved...
-      expect(Math.abs(after[3] - before[3])).toBeGreaterThan(60);
+      expect(Math.abs(after[5] - before[5])).toBeGreaterThan(60);
       // ...and nothing else did.
-      for (const i of [0, 1, 2, 4, 5, 6, 7, 8]) {
+      for (const i of [0, 1, 2, 3, 4, 6, 7, 8, 9, 10]) {
         expect(Math.abs(after[i] - before[i])).toBeLessThanOrEqual(1);
       }
     });
@@ -595,27 +568,27 @@ test.describe("Monitoring layout and column sizing", () => {
   test("double-clicking a divider restores the default column widths", async ({ page }) => {
     const before = await headerWidths(page);
 
-    const handle = page.locator(".mon-table--fleet .mon-col-resize-handle").nth(1);
+    const handle = page.locator(".mon-table--fleet .mon-col-resize-handle").nth(4);
     await handle.scrollIntoViewIfNeeded();
     const box = (await handle.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 10 });
     await page.mouse.up();
-    expect((await headerWidths(page))[3]).toBeGreaterThan(before[3] + 60);
+    expect((await headerWidths(page))[5]).toBeGreaterThan(before[5] + 60);
 
-    await page.locator(".mon-table--fleet .mon-col-resize-handle").nth(1).dblclick();
+    await page.locator(".mon-table--fleet .mon-col-resize-handle").nth(4).dblclick();
 
     const after = await headerWidths(page);
     for (let i = 0; i < before.length; i += 1) {
       expect(Math.abs(after[i] - before[i])).toBeLessThanOrEqual(1);
     }
-    expect(await page.evaluate(() => window.localStorage.getItem("netmap.mon_col_widths_v9"))).toBeNull();
+    expect(await page.evaluate(() => window.localStorage.getItem("netmap.mon_col_widths_v10"))).toBeNull();
   });
 
   test("fills narrow saved columns and keeps favourites at the left edge", async ({ page }) => {
     await page.evaluate(() => {
-      window.localStorage.setItem("netmap.mon_col_widths_v9", JSON.stringify([160, 90, 80, 80, 90, 110, 100]));
+      window.localStorage.setItem("netmap.mon_col_widths_v10", JSON.stringify([110, 90, 80, 80, 110, 60, 60, 70, 80, 70]));
     });
     await page.reload();
     await expect(page.locator(".mon-row").first()).toBeVisible();

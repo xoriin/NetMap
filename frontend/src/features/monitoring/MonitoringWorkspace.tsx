@@ -1,4 +1,5 @@
-import { matchesTags, MonitoringTags, TagFilter } from "./MonitoringTags";
+import { matchesTags, TagFilter } from "./MonitoringTags";
+import { MonitorPercent, MonitorRowName, MonitorStatePill } from "./MonitorRow";
 import { useToast } from "../../components/Toast";
 import { monitoredDeviceName, monitoredHostname } from "../../utils/monitorTarget";
 import { LookupWarning, MonitorAddress } from "./HostnameStatus";
@@ -19,7 +20,7 @@ import { type Incident } from "../../types";
 import {
   MON_COL_WIDTHS_KEY, MON_COL_COUNT, MON_DEFAULT_COL_WIDTHS, computeIncidents, loadMonColWidths,
   MON_DEVICES_PAGE_SIZE_KEY, PAGE_SIZE_OPTIONS, loadPageSize,
-  MON_STATUS_COL_WIDTH, MON_FAVOURITE_COL_WIDTH, MON_MIN_COL_WIDTH,
+  MON_FAVOURITE_COL_WIDTH, MON_MIN_COL_WIDTH, deviceMonitorState,
 } from "../../utils/monitoring";
 import { DashStat } from "../../components/DashStat";
 import { InsightPanel } from "../../components/InsightPanel";
@@ -93,6 +94,11 @@ function saveMonitoringSnapshot(snapshot: Omit<MonitoringSnapshot, "cachedAt">) 
   monitoringSnapshot = { ...snapshot, cachedAt: Date.now() };
 }
 
+const DEVICE_COLUMNS = [
+  ["Device", "name"], ["IP", "address"], ["Type", "type"], ["Status", "status"], ["Heartbeat"],
+  ["24 h", "uptime24"], ["7 d", "uptime7"], ["Latency", "rtt"], ["Services"], ["Checked", "checked"],
+] as const;
+
 export function MonitoringWorkspace({
   accessToken,
   canWrite,
@@ -155,11 +161,11 @@ export function MonitoringWorkspace({
     e.preventDefault();
     const startX = e.clientX;
 
-    // Snapshot the resizable widths, skipping the fixed Favourite and Status columns.
+    // Snapshot the resizable widths, skipping the fixed Favourite column.
     const table = tableRef.current;
     const initialWidths: number[] = table
       ? Array.from(table.querySelectorAll<HTMLElement>("thead tr th"))
-          .slice(2, 2 + MON_COL_COUNT)
+          .slice(1, 1 + MON_COL_COUNT)
           .map((th) => th.getBoundingClientRect().width)
       : (colWidths ?? MON_DEFAULT_COL_WIDTHS);
 
@@ -204,7 +210,7 @@ export function MonitoringWorkspace({
   // null while the columns are still flexible (no user-set widths yet) — the
   // stylesheet's width rule governs until the first drag freezes them.
   const fleetTableWidth = colWidths
-    ? MON_STATUS_COL_WIDTH + colWidths.reduce((sum, w) => sum + w, 0) + MON_FAVOURITE_COL_WIDTH
+    ? MON_FAVOURITE_COL_WIDTH + colWidths.reduce((sum, w) => sum + w, 0)
     : null;
 
   const cachedSnapshot = useMemo(getMonitoringSnapshot, []);
@@ -250,7 +256,7 @@ export function MonitoringWorkspace({
   const [expectationBusyId, setExpectationBusyId] = useState<number | null>(null);
   const [searchQ, setSearchQ] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const { sortKey, sortDir, toggleSort } = useSortableData<"status" | "name" | "type" | "uptime24" | "uptime7" | "rtt" | "checked">("name");
+  const { sortKey, sortDir, toggleSort } = useSortableData<"status" | "name" | "address" | "type" | "uptime24" | "uptime7" | "rtt" | "checked">("name");
   const [deviceAlertEvents, setDeviceAlertEvents] = useState<AlertEvent[]>([]);
   const [allAlertRules, setAllAlertRules] = useState<AlertRule[]>([]);
   const [analysis, setAnalysis] = useState<DeviceAnalysis | null>(null);
@@ -632,6 +638,8 @@ export function MonitoringWorkspace({
           const order: Record<string, number> = { healthy: 0, paused: 1, unknown: 2, unhealthy: 3 };
           return ((order[a.health_status] ?? 3) - (order[b.health_status] ?? 3)) * dir;
         }
+        case "address":
+          return (monitoredHostname(a) ?? a.ip_address).localeCompare(monitoredHostname(b) ?? b.ip_address, undefined, { numeric: true }) * dir;
         case "name": {
           const na = (monitoredDeviceName(a)).toLowerCase();
           const nb = (monitoredDeviceName(b)).toLowerCase();
@@ -1166,7 +1174,6 @@ export function MonitoringWorkspace({
                 </span>
               </div>
               <div className="mon-panel-controls">
-                {refreshing && <span className="mon-refresh-status">Updating...</span>}
                 <button
                   type="button"
                   className={`nm-btn nm-btn--secondary nm-phone-filters-btn${phoneFiltersOpen ? " nm-btn--active" : ""}`}
@@ -1223,11 +1230,7 @@ export function MonitoringWorkspace({
                   Favs
                 </button>
                 </div>
-                {canManagePorts && (
-                  <button type="button" className="nm-btn nm-btn--sm nm-btn--primary" onClick={() => setShowPortsModal(true)}>
-                    Ports
-                  </button>
-                )}
+                {refreshing && <span className="mon-refresh-status">Updating...</span>}
                 <div className="mon-search-wrap nm-search">
                   <Search size={14} className="nm-search-icon" aria-hidden="true" />
                   <input
@@ -1237,6 +1240,11 @@ export function MonitoringWorkspace({
                     onChange={(e) => setSearchQ(e.target.value)}
                   />
                 </div>
+                {canManagePorts && (
+                  <button type="button" className="nm-btn nm-btn--primary" onClick={() => setShowPortsModal(true)}>
+                    Ports
+                  </button>
+                )}
               </div>
           </div>}
           <div className={`dash-panel-body mon-table-body${viewTab === "devices" ? " mon-table-body--fleet" : ""}`}>
@@ -1272,104 +1280,27 @@ export function MonitoringWorkspace({
               >
                 <colgroup>
                   <col style={{ width: MON_FAVOURITE_COL_WIDTH }} />
-                  <col style={{ width: MON_STATUS_COL_WIDTH }} />
-                  {colWidths
-                    ? colWidths.map((w, i) => <col key={i} style={{ width: w }} />)
-                    : <>
-                        <col style={{ width: MON_DEFAULT_COL_WIDTHS[0] }} />{/* Device */}
-                        <col style={{ width: MON_DEFAULT_COL_WIDTHS[1] }} />{/* Type */}
-                        <col />{/* 24H: equal share */}
-                        <col />{/* 7D: equal share */}
-                        <col />{/* Avg RTT: equal share */}
-                        <col />{/* Services: equal share */}
-                        <col />{/* Checked: equal share */}
-                      </>
-                  }
+                  {(colWidths ?? MON_DEFAULT_COL_WIDTHS).map((width, index) => <col key={index} style={{ width }} />)}
                   {colWidths && <col className="mon-table-filler-col" />}
                 </colgroup>
                 <thead>
                   <tr>
                     <th title="Favourite" />
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "status" ? " active" : ""}`} onClick={() => toggleSort("status")} title="Sort by status">
-                        {sortKey === "status" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                    </th>
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "name" ? " active" : ""}`} onClick={() => toggleSort("name")}>
-                        Device{sortKey === "name" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(0, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "type" ? " active" : ""}`} onClick={() => toggleSort("type")}>
-                        Type{sortKey === "type" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(1, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "uptime24" ? " active" : ""}`} onClick={() => toggleSort("uptime24")}>
-                        24 h health{sortKey === "uptime24" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(2, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "uptime7" ? " active" : ""}`} onClick={() => toggleSort("uptime7")}>
-                        7 d health{sortKey === "uptime7" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(3, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "rtt" ? " active" : ""}`} onClick={() => toggleSort("rtt")}>
-                        Avg RTT{sortKey === "rtt" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(4, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
-                    <th>
-                      Services
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(5, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
-                    <th>
-                      <button type="button" className={`inventory-sort-btn${sortKey === "checked" ? " active" : ""}`} onClick={() => toggleSort("checked")}>
-                        Checked{sortKey === "checked" && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                      <div
-                        className="mon-col-resize-handle"
-                        onMouseDown={(e) => startColResize(6, e)}
-                        onDoubleClick={resetColWidths}
-                        title="Drag to resize · double-click to reset all columns"
-                      />
-                    </th>
+                    {DEVICE_COLUMNS.map(([label, key], index) => (
+                      <th key={label} aria-sort={key && sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                        {key ? (
+                          <button type="button" className={`inventory-sort-btn${sortKey === key ? " active" : ""}`} onClick={() => toggleSort(key)}>
+                            {label}{sortKey === key && (sortDir === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
+                          </button>
+                        ) : label}
+                        <div
+                          className="mon-col-resize-handle"
+                          onMouseDown={(e) => startColResize(index, e)}
+                          onDoubleClick={resetColWidths}
+                          title="Drag to resize · double-click to reset all columns"
+                        />
+                      </th>
+                    ))}
                     {colWidths && <th className="mon-table-filler" aria-hidden="true" />}
                   </tr>
                 </thead>
@@ -1390,28 +1321,22 @@ export function MonitoringWorkspace({
                           <Star size={13} fill={favouriteIds.has(d.device_id) ? "currentColor" : "none"} />
                         </button>
                       </td>
-                      <td><MonStatusDot status={d.health_status} /></td>
-                      <td>
-                        <div className="mon-device-cell">
-                          <div className="mon-device-meta">
-                            <span className="mon-device-name">
-                              {monitoredDeviceName(d)}
-                              {d.flapping && <span className="mon-flap-badge" title="Status changed 4+ times in the last hour">flapping</span>}
-                              {d.expected_status === "offline" && <span className="mon-expected-badge" title="This device is healthy while offline">expected offline</span>}
-                              <SnoozeMark snooze={d.alert_snooze} />
-                            </span>
-                            <span
-                              className="mon-device-ip"
-                              title={monitoredHostname(d) && !d.monitor_resolution_error && d.monitor_resolved_ip ? `Currently ${d.monitor_resolved_ip}` : undefined}
-                            >
-                              {monitoredHostname(d) ?? d.ip_address}{monitoredHostname(d) && d.monitor_resolution_error ? " · lookup failed" : ""}
-                            </span>
-                            <MonitoringTags tags={d.tags} />
-                          </div>
-                          {d.heartbeat.length > 0 && <HeartbeatBar beats={d.heartbeat.slice(-48)} health={d.heartbeat_health.slice(-48)} size="sm" />}
-                        </div>
+                      <td className="mon-cell-name">
+                        <MonitorRowName name={monitoredDeviceName(d)} state={deviceMonitorState(d)} tags={d.tags}>
+                          {d.flapping && <span className="mon-flap-badge" title="Status changed 4+ times in the last hour">flapping</span>}
+                          <SnoozeMark snooze={d.alert_snooze} />
+                        </MonitorRowName>
                       </td>
-                      <td>
+                      <td className="mon-cell-address">
+                        <span
+                          className="nm-ip mon-row-address"
+                          title={monitoredHostname(d) && !d.monitor_resolution_error && d.monitor_resolved_ip ? `${monitoredHostname(d)} · currently ${d.monitor_resolved_ip}` : monitoredHostname(d) ?? d.ip_address}
+                        >
+                          {monitoredHostname(d) ?? d.ip_address}
+                        </span>
+                        {monitoredHostname(d) && d.monitor_resolution_error && <span className="mon-lookup-failed">lookup failed</span>}
+                      </td>
+                      <td className="mon-cell-type">
                         {(() => {
                           const chip = deviceTypeChipFor(d.device_type, deviceTypeOptions);
                           return (
@@ -1424,10 +1349,16 @@ export function MonitoringWorkspace({
                           );
                         })()}
                       </td>
-                      <td><UptimeBadge value={d.compliance_24h} /></td>
-                      <td><UptimeBadge value={d.compliance_7d} /></td>
-                      <td className="mon-cell-mono">{fmtRtt(d.avg_rtt_24h)}</td>
-                      <td>
+                      <td className="mon-cell-status"><MonitorStatePill state={deviceMonitorState(d)} /></td>
+                      <td className="mon-cell-heartbeat">
+                        {d.heartbeat.length > 0
+                          ? <HeartbeatBar beats={d.heartbeat.slice(-48)} health={d.heartbeat_health.slice(-48)} size="sm" />
+                          : <span className="monitors-heartbeat-empty">Awaiting checks</span>}
+                      </td>
+                      <td className="mon-cell-day"><MonitorPercent percent={d.compliance_24h === null ? null : d.compliance_24h * 100} /></td>
+                      <td className="mon-cell-week"><MonitorPercent percent={d.compliance_7d === null ? null : d.compliance_7d * 100} /></td>
+                      <td className="mon-cell-latency">{fmtRtt(d.avg_rtt_24h)}</td>
+                      <td className="mon-cell-services">
                         {d.latest_port_results.length === 0 ? (
                           <span className="dash-panel-meta">—</span>
                         ) : (
@@ -1450,7 +1381,7 @@ export function MonitoringWorkspace({
                           </span>
                         )}
                       </td>
-                      <td className="mon-cell-mono">{fmtTime(d.last_checked)}</td>
+                      <td className="mon-cell-checked">{fmtTime(d.last_checked)}</td>
                       {colWidths && <td className="mon-table-filler" aria-hidden="true" />}
                     </tr>
                   ))}

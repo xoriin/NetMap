@@ -753,49 +753,6 @@ body.route-monitoring .dash-alert {
   padding-left: 8px;
   padding-right: 8px;
 }
-.mon-table--fleet th:nth-child(-n+2),
-.mon-table--fleet .mon-row td:nth-child(-n+2) {
-  text-align: center;
-}
-
-.mon-table--fleet .mon-table-filler {
-  padding: 0;
-  text-align: left;
-}
-
-/* Favourite matches Inventory: fixed at the far left while data columns scroll.
-   A sticky cell needs an opaque background of its own, so each takes the surface of
-   the band it belongs to — the header cell the header's, the body cell the row's. */
-.mon-table--fleet th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 3;
-  background: var(--nm-table-header-bg);
-}
-
-.mon-table--fleet .mon-row td:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  background: var(--nm-table-row-bg);
-}
-
-.mon-table--fleet .mon-row > td {
-  background: var(--nm-table-row-bg);
-}
-
-.mon-table--fleet .mon-row:hover > td {
-  background: var(--nm-row-hover);
-}
-
-.mon-table--fleet .mon-row--active > td {
-  background: var(--nm-row-selected);
-}
-
-.mon-table--fleet .mon-row--active:hover > td {
-  background: var(--nm-row-selected);
-}
-
 .mon-table th:nth-child(n+4),
 .mon-row td:nth-child(n+4) {
   padding-left: 8px;
@@ -806,19 +763,6 @@ body.route-monitoring .dash-alert {
 .mon-row:hover { background: var(--nm-row-hover); }
 .mon-row--active,
 .mon-row--active:hover { background: var(--nm-row-selected); }
-
-.mon-device-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
-  min-width: 0;
-}
-.mon-device-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
 
 .mon-device-name {
   font-weight: 500;
@@ -837,8 +781,6 @@ body.route-monitoring .dash-alert {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mon-device-meta .mon-device-name,
-.mon-device-meta .mon-device-ip,
 span.mon-device-name,
 span.mon-device-ip { display: block; }
 
@@ -849,6 +791,62 @@ span.mon-device-ip { display: block; }
   white-space: nowrap;
   text-align: right;
 }
+
+/* Devices and Endpoints rows match Inventory's: same row and header height, text, and left edges. */
+.nm-table:is(.mon-table--fleet, .monitors-table) th {
+  height: 47px;
+  padding: 0 8px;
+  text-align: left;
+}
+.nm-table:is(.mon-table--fleet, .monitors-table) { width: 100%; }
+.nm-table .mon-row { height: 51px; }
+.nm-table .mon-row > td {
+  padding: 4px 8px;
+  overflow: hidden;
+  border-top: 0;
+  border-bottom: 1px solid var(--nm-table-divider);
+  color: var(--nm-text);
+  background: var(--nm-table-row-bg);
+  font-size: 13.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nm-table .mon-row:hover > td { background: var(--nm-row-hover); }
+.nm-table .mon-row--active > td,
+.nm-table .mon-row--active:hover > td { background: var(--nm-row-selected); }
+.nm-table:is(.mon-table--fleet, .monitors-table) tr > :is(th, td):first-child {
+  padding-right: 4px;
+  padding-left: 12px;
+}
+
+/* Favourite stays at the far left while the data columns scroll. */
+.mon-table--fleet :is(th, td):first-child { position: sticky; left: 0; z-index: 2; }
+.mon-table--fleet th:first-child { z-index: 3; }
+.nm-table .mon-row > td.mon-table-filler { padding: 0; }
+
+.mon-row-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.mon-row-name-text { min-width: 0; }
+.mon-row-name-line { display: flex; align-items: center; min-width: 0; }
+.mon-row-name-line > :not(.mon-row-title) { flex-shrink: 0; }
+.mon-row-title,
+.mon-row-address {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mon-row-address { font-size: var(--nm-text-sm); }
+.mon-lookup-failed { display: block; color: var(--nm-text-muted); font-size: var(--nm-text-xs); }
+.nm-table .mon-row .status-pill { max-width: 100%; min-width: 0; }
+.mon-cell-heartbeat .heartbeat-bar--sm { width: 100%; justify-content: flex-start; }
+.mon-cell-heartbeat .heartbeat-bar--sm .heartbeat-beat { flex: 0 1 7px; min-width: 2px; }
+.nm-table .mon-row > :is(.mon-cell-day, .mon-cell-week, .mon-cell-latency, .mon-cell-checked) {
+  font-size: var(--nm-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.mon-percent--low { color: #7a5000; }
+body.theme-dark .mon-percent--low { color: #e0b060; }
 
 .mon-col-resize-handle {
   position: absolute;
@@ -2838,21 +2836,6 @@ body.theme-dark .fav-btn--active { color: #e8b840; }
   background: color-mix(in srgb, var(--nm-warning) 16%, transparent);
   vertical-align: middle;
 }
-.mon-expected-badge {
-  display: inline-flex;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border: 1px solid color-mix(in srgb, var(--nm-accent) 32%, transparent);
-  border-radius: 999px;
-  background: var(--nm-accent-soft);
-  color: var(--nm-accent-strong);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.4;
-  text-transform: uppercase;
-  vertical-align: middle;
-}
 button.dash-stat {
   font: inherit;
   text-align: left;
@@ -2946,19 +2929,18 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
   justify-content: flex-start;
   gap: 8px;
 }
-.mon-device-window-header .mon-panel-controls { margin-left: auto; }
 .mon-table-toolbar-meta { flex-shrink: 0; white-space: nowrap; }
 
 /* Filters, buttons and search move as one group: beside the title when they fit, on their own row when they don't. */
 @media (min-width: 761px) {
-  .mon-device-window-header .mon-panel-controls { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
-  .mon-device-window-header .mon-search-wrap { flex: 1 1 0; width: auto; min-width: 130px; max-width: 280px; }
+  .mon-device-window-header .mon-panel-controls { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-start; min-width: 0; }
+  .mon-device-window-header .mon-search-wrap { flex: 1 1 0; width: auto; min-width: 130px; max-width: 280px; margin-left: auto; }
   .mon-device-window-header .mon-filter-picker { flex: 0 1 auto; min-width: 84px; }
   .mon-device-window-header .mon-filter-picker .nm-swatch-trigger { width: 100%; min-width: 0; }
   @container (max-width: 960px) {
     .mon-device-window-header .mon-panel-controls { flex-wrap: wrap; justify-content: flex-start; }
     .mon-device-window-header .nm-phone-filters-btn { order: -2; }
-    .mon-device-window-header .mon-search-wrap { order: -1; flex-basis: 200px; }
+    .mon-device-window-header .mon-search-wrap { order: -1; flex-basis: 200px; margin-left: 0; }
   }
 }
 .mon-table-toolbar-meta {
@@ -3044,7 +3026,8 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
 }
 .monitors-status-select { width: auto; max-width: 140px; }
 @media (min-width: 761px) {
-  .monitors-table-toolbar .mon-panel-controls { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
+  .monitors-table-toolbar .mon-panel-controls { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-start; min-width: 0; }
+  .monitors-table-toolbar .monitors-search-wrap { margin-left: auto; }
 }
 .monitors-table-wrap {
   width: 100%;
@@ -3058,73 +3041,23 @@ body.route-monitoring .mon-view-window .nm-app-panel-header {
   min-height: 0;
 }
 .nm-table.monitors-table {
-  width: max(100%, 1680px);
+  width: 100%;
   table-layout: fixed;
 }
-/* Favourite + status lead the row in the same widths as the Devices table
-   (MON_FAVOURITE_COL_WIDTH / MON_STATUS_COL_WIDTH), so the two tables line up
-   when the Monitoring page switches between its Devices and Monitors tabs. */
-.monitors-table .monitors-col-fav { width: 90px; }
-.monitors-table .monitors-col-status { width: 50px; }
-/* Like Inventory's flexible grid, spread data across the available canvas.
-   Only utility columns are fixed; no single text column absorbs spare width. */
-.monitors-table .monitors-col-name,
-.monitors-table .monitors-col-heartbeat,
-.monitors-table .monitors-col-url,
-.monitors-table .monitors-col-uptime,
-.monitors-table .monitors-col-rtt,
-.monitors-table .monitors-col-cert,
-.monitors-table .monitors-col-checked { width: auto; }
-.monitors-table .monitors-col-actions { width: 220px; }
-/* Text columns stay left aligned and clipped independently of column order. */
-.monitors-table .monitors-text-cell {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.monitors-table-wrap tr.is-active > td {
+.monitors-table-wrap .nm-table tr.is-active > td {
   background: var(--nm-accent-soft);
 }
 /* Keep the selected row's accent tint on top of the generic hover tint instead
    of hover washing it out — selection should win, not the transient hover. */
-.monitors-table-wrap tr.is-active:hover > td {
+.monitors-table-wrap .nm-table tr.is-active:hover > td {
   background: var(--nm-accent-soft);
 }
-/* Higher specificity than components.css's later-loaded `.nm-table .nm-table-num`
-   (equal 2-class specificity would otherwise lose the cascade tie to import order):
-   the extra `table` type selector guarantees these win regardless of file order. */
-/* Favourite + status lead the row exactly as they do in the Devices fleet
-   table, so the two tabs read as one table. The dot is centered here rather
-   than inset: the old 40px left-inset existed only because the dot used to be
-   the first column and its pulsing glow clipped against the table edge — the
-   favourite column now provides that clearance. */
-.monitors-table-wrap table.nm-table th:nth-child(-n + 2),
-.monitors-table-wrap table.nm-table td:nth-child(-n + 2) {
-  text-align: center;
-  padding-left: 8px;
-  padding-right: 8px;
-}
-.monitors-table-wrap table.nm-table .nm-table-num {
-  text-align: center;
-}
-/* Numeric headers and values share nm-table-num; never infer them from column order. */
-.monitors-heartbeat-cell .heartbeat-bar--sm {
-  width: 100%;
-  justify-content: flex-start;
-}
-.monitors-heartbeat-cell .heartbeat-beat {
-  flex-shrink: 1;
-  min-width: 5px;
-}
 .monitors-heartbeat-empty {
-  color: var(--nm-text-faint);
-  font-size: 11px;
+  color: var(--nm-text-muted);
+  font-size: 12px;
 }
 .monitors-cert-empty {
-  color: var(--nm-text-faint);
-}
-.monitors-cert-cell .nm-status {
-  justify-content: center;
+  color: var(--nm-text-muted);
 }
 .monitor-http-hero {
   width: min(1120px, calc(100vw - 48px));
@@ -3497,48 +3430,27 @@ body.theme-dark .monitor-form-section {
 
   .mon-table-body--fleet .mon-table--fleet tr.mon-row > td {
     display: block;
+    position: static;
     width: auto;
+    max-width: 100%;
     height: auto;
-    overflow: visible;
     padding: 0;
     border: 0;
     background: transparent;
+    box-shadow: none;
   }
 
-  .mon-table-body--fleet .mon-table--fleet tr.mon-row::after {
-    content: "";
-    order: 3;
-    flex-basis: 100%;
-    height: 0;
-  }
-
-  .mon-table-body--fleet tr.mon-row > td:nth-child(1) { order: 0; }
-  .mon-table-body--fleet tr.mon-row > td:nth-child(2) { order: 0; }
-  .mon-table-body--fleet tr.mon-row > td:nth-child(3) { order: 1; flex: 1 1 0; min-width: 0; }
-  .mon-table-body--fleet tr.mon-row > td:nth-child(4),
-  .mon-table-body--fleet tr.mon-row > td:nth-child(5),
-  .mon-table-body--fleet tr.mon-row > td:nth-child(7) { order: 4; font-size: 12px; }
-  .mon-table-body--fleet tr.mon-row > td:nth-child(6),
-  .mon-table-body--fleet tr.mon-row > td:nth-child(8),
-  .mon-table-body--fleet tr.mon-row > td:nth-child(9),
-  .mon-table-body--fleet tr.mon-row > td.mon-table-filler { display: none; }
-
-  .mon-table-body--fleet .mon-device-cell {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .mon-table-body--fleet .mon-device-cell .heartbeat-bar--sm {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .mon-table-body--fleet .mon-device-cell .heartbeat-beat {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-  }
+  /* One card layout for Devices and Endpoints: name and state, heartbeat, then the readings. */
+  body .nm-table tr.mon-row > td { white-space: normal; }
+  body .nm-table tr.mon-row > td.mon-cell-name { order: 1; flex: 1 1 0; min-width: 0; font-weight: 600; }
+  body .nm-table tr.mon-row > td.mon-cell-status { order: 2; max-width: 50%; }
+  body .nm-table tr.mon-row > td.mon-cell-heartbeat { order: 3; flex: 1 1 100%; }
+  body .nm-table tr.mon-row > td.mon-cell-address { order: 4; min-width: 0; }
+  body .nm-table tr.mon-row > td:is(.mon-cell-type, .mon-cell-day, .mon-cell-latency, .monitors-cert-cell) { order: 5; }
+  body .nm-table tr.mon-row > td:is(.mon-cell-day, .mon-cell-latency) { color: var(--nm-text-muted); font-size: 12px; }
+  body .nm-table tr.mon-row > td:is(.mon-cell-week, .mon-cell-services, .mon-cell-checked, .mon-table-filler) { display: none; }
+  body .nm-table tr.mon-row > td.mon-cell-actions { order: 6; flex-basis: 100%; }
+  body .nm-table tr.mon-row .heartbeat-bar--sm .heartbeat-beat { flex-grow: 1; }
 }
 
 @media (max-width: 760px) {
@@ -3554,16 +3466,6 @@ body.theme-dark .monitor-form-section {
     min-width: 0;
     width: auto;
   }
-
-  .monitors-table-wrap .monitors-table tr > td:nth-child(3) { flex: 1 1 0; min-width: 0; font-weight: 650; }
-  .monitors-table-wrap .monitors-table tr > td:nth-child(4) { order: 1; flex-basis: 100%; }
-  .monitors-table-wrap .monitors-table tr > td:nth-child(5) { order: 2; flex-basis: 100%; color: var(--nm-text-muted); font-size: 12px; }
-  .monitors-table-wrap .monitors-table tr > td:nth-child(6),
-  .monitors-table-wrap .monitors-table tr > td:nth-child(8),
-  .monitors-table-wrap .monitors-table tr > td:nth-child(9),
-  .monitors-table-wrap .monitors-table tr > td:nth-child(10) { order: 3; color: var(--nm-text-muted); font-size: 12px; }
-  .monitors-table-wrap .monitors-table tr > td:nth-child(7) { display: none; }
-  .monitors-table-wrap .monitors-table tr > td:nth-child(11) { order: 4; flex-basis: 100%; }
 }
 
 

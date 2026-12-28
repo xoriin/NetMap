@@ -53,8 +53,14 @@ for(const theme of ['light','dark'] as const) {
   await page.goto('/inventory#cloud-assets'); await expect(page.locator('[data-cloud-record]')).toHaveCount(2);
   for(const chip of await page.locator('[data-cloud-record] .nm-chip:not(.nm-chip--empty)').all()) expect((await colours(chip)).alpha).toBeCloseTo(theme==='light'?.12:.06,2);
   await page.screenshot({path:info.outputPath(`cloud-${theme}-${width}.png`),fullPage:true});
-  await page.goto('/monitoring#devices'); await expect(page.locator('.mon-uptime-good').first()).toBeVisible();
-  if(theme==='light') for(const tone of ['good','warn','bad']) {const c=await colours(page.locator(`.mon-uptime-${tone}`).first());expect(c.depth).toBeGreaterThan(30);expect(c.contrast).toBeGreaterThanOrEqual(4.5);}
+  await page.goto('/monitoring#devices'); await expect(page.locator('.mon-row')).toHaveCount(3);
+  await page.mouse.move(0,0);
+  for(const low of await page.locator('.mon-percent--low').all()) expect((await colours(low)).contrast).toBeGreaterThanOrEqual(4.5);
+  if(theme==='light') for(const tone of ['good','warn','bad']) {
+   await page.locator('.mon-row',{hasText:{good:'100%',warn:'95%',bad:'80%'}[tone]}).first().locator('.mon-row-title').click();
+   const c=await colours(page.locator(`.mon-hero .mon-uptime-${tone}`).first());expect(c.depth).toBeGreaterThan(30);expect(c.contrast).toBeGreaterThanOrEqual(4.5);
+   await page.locator('.mon-hero-close').click();
+  }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
  });
  test(`entity colour opt-out stays neutral in ${theme}`,async({page})=>{

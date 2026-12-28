@@ -1,4 +1,4 @@
-import type { MonitorHistoryPoint } from "../api/client";
+import type { DeviceMonitorSummary, Monitor, MonitorHistoryPoint } from "../api/client";
 import type { Incident } from "../types";
 
 export const BEAT_COLOR: Record<string, string> = {
@@ -11,16 +11,11 @@ export const BEAT_COLOR: Record<string, string> = {
 
 export const HB_MAX_BEATS = 60;
 
-export const MON_COL_WIDTHS_KEY = "netmap.mon_col_widths_v9";
-// 7 resizable cols: Device | Type | 24h | 7d | Avg RTT | Services | Checked
-// (Favourite + Status stay fixed at the left edge.)
-export const MON_COL_COUNT = 7;
-export const MON_DEFAULT_COL_WIDTHS = [380, 140, 100, 100, 100, 100, 100];
-// The two unresizable columns preceding them. Kept here so the <col> widths and
-// the table's total width are always computed from the same numbers — under
-// table-layout: fixed any mismatch is redistributed across every column.
-export const MON_STATUS_COL_WIDTH = 50;
-export const MON_FAVOURITE_COL_WIDTH = 90;
+export const MON_COL_WIDTHS_KEY = "netmap.mon_col_widths_v10";
+// Device | IP | Type | Status | Heartbeat | 24 h | 7 d | Latency | Services | Checked
+export const MON_DEFAULT_COL_WIDTHS = [180, 126, 130, 172, 208, 68, 68, 82, 116, 88];
+export const MON_COL_COUNT = MON_DEFAULT_COL_WIDTHS.length;
+export const MON_FAVOURITE_COL_WIDTH = 44;
 export const MON_MIN_COL_WIDTH = 50;
 
 export const MON_DEVICES_PAGE_SIZE_KEY = "netmap.mon_devices_page_size";
@@ -89,4 +84,19 @@ export function fmtMonitorUptime(pct: number | null): string {
 export function fmtMonitorWhen(iso: string | null): string {
   if (!iso) return "Never";
   return new Date(iso).toLocaleString();
+}
+
+export type MonitorState = { tone: "online" | "offline" | "paused" | "unknown"; label: string };
+
+/** Status pill wording, matching Inventory's (utils/deviceHealth.ts). */
+export function deviceMonitorState(device: Pick<DeviceMonitorSummary, "health_status" | "expected_status" | "status">): MonitorState {
+  if (device.health_status === "healthy") return { tone: "online", label: device.expected_status === "offline" ? "expected offline" : "online" };
+  if (device.health_status === "unhealthy") return { tone: "offline", label: device.status };
+  return { tone: device.health_status, label: device.health_status };
+}
+
+export function endpointMonitorState(monitor: Pick<Monitor, "enabled" | "last_status">): MonitorState {
+  if (!monitor.enabled) return { tone: "paused", label: "paused" };
+  const tone = monitor.last_status === "online" || monitor.last_status === "offline" ? monitor.last_status : "unknown";
+  return { tone, label: tone };
 }

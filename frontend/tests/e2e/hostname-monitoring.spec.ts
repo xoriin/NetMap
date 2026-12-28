@@ -129,9 +129,9 @@ for (const theme of ["light", "dark"] as const) {
     ]);
     await page.goto("/monitoring#devices");
     const row = (name: string) => page.locator("tr.mon-row", { hasText: name });
-    await expect(row("Lab NAS").locator(".mon-device-ip")).toHaveText("nas.home.lan");
-    await expect(row("Broken").locator(".mon-device-ip")).toHaveText("nas.home.lan · lookup failed");
-    await expect(row("Plain").locator(".mon-device-ip")).toHaveText("192.168.1.1");
+    await expect(row("Lab NAS").locator(".mon-cell-address")).toHaveText("nas.home.lan");
+    await expect(row("Broken").locator(".mon-cell-address")).toHaveText("nas.home.lanlookup failed");
+    await expect(row("Plain").locator(".mon-cell-address")).toHaveText("192.168.1.1");
 
     await row("Lab NAS").click();
     await expect(page.locator(".mon-hero-sub")).toHaveText("nas.home.lan · 192.168.1.57 · observed online · expected online");

@@ -19,16 +19,12 @@ for (const theme of ["light", "dark"] as const) {
       const table = page.locator(".monitors-table");
       await expect(table.locator("tbody tr")).toHaveCount(2);
       const headers = table.locator("thead th");
-      // Every data column shares the remaining width; long URLs must not absorb
-      // the spare desktop space and bunch the metrics up at the right edge.
+      // Spare width is shared by every column in proportion, so a long URL cannot absorb it.
       const widths = await headers.evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().width));
-      const dataWidths = widths.slice(2, 10);
-      expect(Math.max(...dataWidths) - Math.min(...dataWidths)).toBeLessThanOrEqual(1);
-      expect(widths[0]).toBeCloseTo(90, 0);
-      expect(widths[1]).toBeCloseTo(50, 0);
-      expect(widths[10]).toBeCloseTo(220, 0);
-      await expect(headers.nth(4)).toHaveCSS("text-align", "left");
-      for (const index of [5, 6, 7, 8]) await expect(headers.nth(index)).toHaveCSS("text-align", "center");
+      const base = await table.locator("col").evaluateAll(cols => cols.map(col => parseFloat((col as HTMLElement).style.width)));
+      const scales = widths.map((value, index) => value / base[index]);
+      expect(Math.max(...scales) - Math.min(...scales)).toBeLessThanOrEqual(.02);
+      for (const header of await headers.all()) await expect(header).toHaveCSS("text-align", "left");
       const geometry = await table.evaluate(node => {
         const head = [...node.querySelectorAll("thead th")];
         const cells = [...node.querySelectorAll("tbody tr:first-child td")];
@@ -36,12 +32,11 @@ for (const theme of ["light", "dark"] as const) {
         return head.map((h,i) => {
           const hb = h.getBoundingClientRect(), cb = cells[i].getBoundingClientRect();
           const ht = text(h), ct = text(cells[i]);
-          return { cellEdgeDelta: Math.abs(hb.x-cb.x), widthDelta: Math.abs(hb.width-cb.width), textEdgeDelta: Math.abs(ht.x-ct.x), headerCentreDelta: Math.abs(ht.x+ht.width/2-hb.x-hb.width/2), valueCentreDelta: Math.abs(ct.x+ct.width/2-cb.x-cb.width/2) };
+          return { cellEdgeDelta: Math.abs(hb.x-cb.x), widthDelta: Math.abs(hb.width-cb.width), textEdgeDelta: Math.abs(ht.x-ct.x) };
         });
       });
       for (const column of geometry) { expect(column.cellEdgeDelta).toBeLessThanOrEqual(1); expect(column.widthDelta).toBeLessThanOrEqual(1); }
-      for (const index of [2, 4, 9]) expect(geometry[index].textEdgeDelta).toBeLessThanOrEqual(1);
-      for (const index of [5, 6, 7, 8]) { expect(geometry[index].headerCentreDelta).toBeLessThanOrEqual(1); expect(geometry[index].valueCentreDelta).toBeLessThanOrEqual(1); }
+      for (let index = 1; index <= 9; index += 1) expect(geometry[index].textEdgeDelta).toBeLessThanOrEqual(1.5);
       const heartbeat = table.locator(".heartbeat-bar--sm").first();
       await expect(heartbeat.locator(".heartbeat-beat")).toHaveCount(24);
       const beatFits = await heartbeat.evaluate(bar => {
@@ -53,9 +48,9 @@ for (const theme of ["light", "dark"] as const) {
       });
       expect(beatFits).toBe(true);
       const longRow = table.locator("tbody tr").nth(1);
-      await expect(longRow.locator("td").nth(2)).toHaveCSS("text-overflow", "ellipsis");
-      await expect(longRow.locator("td").nth(4)).toHaveCSS("text-overflow", "ellipsis");
-      await expect(longRow.locator("td").nth(4)).toHaveAttribute("title", longUrl);
+      await expect(longRow.locator(".mon-row-title")).toHaveCSS("text-overflow", "ellipsis");
+      await expect(longRow.locator(".mon-row-address")).toHaveCSS("text-overflow", "ellipsis");
+      await expect(longRow.locator(".mon-row-address")).toHaveAttribute("title", longUrl);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await page.screenshot({ path: test.info().outputPath(`endpoint-columns-${width}-${theme}.png`), fullPage: true });
       // Shared Monitoring styles must leave the sibling Devices table usable.
