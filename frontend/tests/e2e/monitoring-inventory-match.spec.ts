@@ -218,3 +218,20 @@ for (const theme of ["light", "slate", "zinc"]) {
     expect(await colours("/monitoring#devices", ".mon-device-window-header .nm-swatch-trigger")).toEqual(inventory);
   });
 }
+
+for (const theme of ["light", "slate", "zinc"]) for (const kind of ["Devices", "Endpoints"] as const) {
+  test(`the ${kind} Tags menu reads like the other filter menus and is never cut off in ${theme}`, async ({ page }) => {
+    await boot(page, theme);
+    await page.goto(tables[kind].path);
+    const filter = page.locator(".mon-tag-filter");
+    await filter.getByRole("button").first().click();
+    const menu = filter.locator(".nm-menu-panel");
+    await menu.getByLabel("production").check();
+    await expect(page.locator(tables[kind].row)).toHaveCount(1);
+    for (const text of [menu.locator("strong"), menu.locator("label span").first()]) await expect(text).toHaveCSS("font-size", "12px");
+    const clear = menu.getByRole("button", { name: "Clear tags" });
+    expect(await clear.evaluate((node) => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 3)); })).toBe(true);
+    await clear.click();
+    await expect(page.locator(tables[kind].row)).toHaveCount(3);
+  });
+}

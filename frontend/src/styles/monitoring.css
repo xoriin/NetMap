@@ -3498,8 +3498,15 @@ body.route-monitoring .workspace > .mon-layout--overview { flex: 0 0 auto; }
   max-width: calc(100vw - 32px);
   max-height: var(--nm-menu-space);
   overflow: auto;
+  font-size: var(--nm-text-sm);
   white-space: normal;
 }
+.mon-tag-filter .nm-menu-panel strong { font-weight: 600; }
+/* An open menu may be taller than a short table. */
+body.route-monitoring .mon-view-window:has(.nm-menu-panel, .nm-swatch-list) { overflow: visible; }
+body.route-monitoring .mon-view-window > .nm-app-panel-header,
+.mon-view-window .monitors-table-toolbar { border-radius: var(--nm-radius-lg) var(--nm-radius-lg) 0 0; }
+.mon-view-window .inv-pagination { border-radius: 0 0 var(--nm-radius-lg) var(--nm-radius-lg); }
 .mon-tag-options { display: grid; gap: var(--nm-space-1); }
 .mon-tag-options label {
   display: flex;
@@ -3508,7 +3515,7 @@ body.route-monitoring .workspace > .mon-layout--overview { flex: 0 0 auto; }
   min-height: var(--nm-control-sm);
   overflow-wrap: anywhere;
 }
-.mon-tag-options input { flex-shrink: 0; }
+.mon-tag-options input { flex-shrink: 0; width: 15px; min-height: 15px; height: 15px; margin: 0; }
 @media (max-width: 760px) {
   .mon-row-tags { white-space: normal; overflow-wrap: anywhere; }
 }
