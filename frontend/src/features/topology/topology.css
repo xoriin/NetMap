@@ -986,11 +986,16 @@ body.theme-dark .topo-bulkbar {
   box-shadow: var(--nm-shadow-md);
 }
 
-.topo-linkbar-hint { color: var(--nm-text-muted); }
+.topo-linkbar-hint { flex: none; color: var(--nm-text-muted); white-space: nowrap; }
 .topo-unlink-scope { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .topo-unlink-scope .tool-form-inline-check { font-size: var(--nm-text-md, 13px); color: var(--nm-text); }
 .topo-unlink-scope b { color: var(--nm-text-muted); font-weight: 600; }
-.topo-linkbar-hint strong { color: var(--nm-accent-strong); font-weight: 600; }
+.topo-linkbar { width: max-content; max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; }
+.topo-linkbar-new { display: flex; max-width: 100%; align-items: center; gap: var(--nm-space-2); }
+.topo-linkbar-new .nm-select,
+.topo-linkbar-new .nm-input { height: var(--nm-control-sm); min-height: var(--nm-control-sm); padding: 0 var(--nm-space-2); border-color: var(--nm-border-strong); font-size: var(--nm-text-sm); }
+.topo-linkbar-new .nm-select { flex: 0 0 124px; }
+.topo-linkbar-new .nm-input { flex: 0 1 100px; min-width: 0; }
 .graph-surface.is-link-mode .graph-canvas { cursor: crosshair; }
 
 .topo-linkquick { width: 320px; min-width: 0; gap: 6px; }

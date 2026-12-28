@@ -9,7 +9,7 @@ const devices = [
   mockDevice({ id: 3, hostname: "server-01", ip_address: "10.0.0.3", topology_group: "Servers" }),
 ];
 
-async function openLinkMap(page: Page, relationships: Rel[] = [], createStatus = 201, patchStatus = 200) {
+async function openLinkMap(page: Page, relationships: Rel[] = [], createStatus = 201, patchStatus = 200, path = "/topology") {
   const graph = { relationships: [...relationships] };
   const posts: Record<string, unknown>[] = [];
   const patches: { id: number; body: Record<string, unknown> }[] = [];
@@ -40,7 +40,7 @@ async function openLinkMap(page: Page, relationships: Rel[] = [], createStatus =
     Object.assign(current, body);
     return route.fulfill({ json: current });
   });
-  await page.goto("/topology");
+  await page.goto(path);
   await expect(page.locator(".topology-overlay-node[title='router-01']")).toBeVisible({ timeout: 8000 });
   return { posts, graph, patches, deletes };
 }
@@ -58,7 +58,83 @@ async function tapGroup(page: Page, name: string) {
 const linkModeButton = (page: Page) => page.getByRole("button", { name: "Link mode" });
 const linkBar = (page: Page) => page.locator(".topo-pathbar");
 
+const newSpeed = (page: Page) => linkBar(page).getByLabel("Speed for new links");
+const newType = (page: Page) => linkBar(page).getByLabel("Type for new links");
+
 test.describe("Topology Link mode", () => {
+  test("speed and type chosen before the first link apply to every new link", async ({ page }) => {
+    const { posts, patches } = await openLinkMap(page);
+    await linkModeButton(page).click();
+    await newSpeed(page).selectOption({ label: "10 Gbps" });
+    await newType(page).fill("fibre");
+    await tapDevice(page, "router-01");
+    await tapDevice(page, "switch-01");
+    await expect.poll(() => posts.length).toBe(1);
+    await expect(page.locator(".topo-linkquick").getByRole("button", { name: "10G", exact: true })).toHaveClass(/nm-btn--active/);
+    await tapDevice(page, "router-01");
+    await tapDevice(page, "server-01");
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts.map((p) => [p.link_speed_mbps, p.relationship_type])).toEqual([[10_000, "fibre"], [10_000, "fibre"]]);
+    expect(patches).toEqual([]);
+  });
+
+  test("speed and type survive leaving link mode and a reload", async ({ page }) => {
+    const { posts } = await openLinkMap(page);
+    await linkModeButton(page).click();
+    await newSpeed(page).selectOption({ label: "2.5 Gbps" });
+    await newType(page).fill("vm");
+    await linkBar(page).getByRole("button", { name: "Exit" }).click();
+    await linkModeButton(page).click();
+    await expect(newSpeed(page)).toHaveValue("2500");
+    await page.reload();
+    await expect(page.locator(".topology-overlay-node[title='router-01']")).toBeVisible({ timeout: 8000 });
+    await linkModeButton(page).click();
+    await expect(newSpeed(page)).toHaveValue("2500");
+    await expect(newType(page)).toHaveValue("vm");
+    await tapDevice(page, "router-01");
+    await tapDevice(page, "switch-01");
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toMatchObject({ link_speed_mbps: 2500, relationship_type: "vm" });
+  });
+
+  test("an empty type falls back to link and a damaged saved choice is ignored", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("netmap.link-defaults.1", '{"speed":"fast","type":7}'));
+    const { posts } = await openLinkMap(page);
+    await linkModeButton(page).click();
+    await expect(newSpeed(page)).toHaveValue("");
+    await expect(newType(page)).toHaveValue("link");
+    await newType(page).fill(" ");
+    await tapDevice(page, "router-01");
+    await tapDevice(page, "switch-01");
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toMatchObject({ link_speed_mbps: null, relationship_type: "link" });
+  });
+
+  test("a speed above 25G is offered and shown in the popup", async ({ page }) => {
+    const { posts } = await openLinkMap(page);
+    await linkModeButton(page).click();
+    await newSpeed(page).selectOption({ label: "100 Gbps" });
+    await tapDevice(page, "router-01");
+    await tapDevice(page, "switch-01");
+    await expect.poll(() => posts.length).toBe(1);
+    await expect(page.locator(".topo-linkquick").getByRole("button", { name: "100G", exact: true })).toHaveClass(/nm-btn--active/);
+  });
+
+  for (const width of [1920, 1280, 1000, 390]) {
+    test(`the link bar stays on the map with its controls whole at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openLinkMap(page, [], 201, 200, width === 390 ? "/topology#full" : "/topology");
+      await linkModeButton(page).click();
+      const problems = await linkBar(page).evaluate((bar) => {
+        const surface = bar.closest(".graph-surface")!.getBoundingClientRect(), box = bar.getBoundingClientRect();
+        const cut = [...bar.querySelectorAll<HTMLElement>("select, input, button, span")].filter((node) => { const r = node.getBoundingClientRect(); return r.left < box.left || r.right > box.right + 1 || node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== "inline"; }).map((node) => node.tagName);
+        const wrapped = [...bar.querySelectorAll(".topo-linkbar-hint")].filter((node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects().length > 1; }).map((node) => node.textContent);
+        return { inside: box.left >= surface.left && box.right <= surface.right, cut, wrapped };
+      });
+      expect(problems).toEqual({ inside: true, cut: [], wrapped: [] });
+    });
+  }
+
   test("link mode creates a link from two taps and stays on", async ({ page }) => {
     const { posts } = await openLinkMap(page);
     await linkModeButton(page).click();
@@ -200,7 +276,7 @@ test.describe("Topology Link mode", () => {
       await expect.poll(() => patches.length).toBe(1);
       expect(patches[0]).toEqual({ id: 50, body: { link_speed_mbps: 1000 } });
       await expect(popup(page).getByRole("button", { name: "1G", exact: true })).toHaveClass(/nm-btn--active/);
-      await expect(linkBar(page)).toContainText("New links: 1 Gbps");
+      await expect(newSpeed(page)).toHaveValue("1000");
       await tapDevice(page, "router-01");
       await tapDevice(page, "server-01");
       await expect.poll(() => posts.length).toBe(2);
@@ -245,6 +321,7 @@ test.describe("Topology Link mode", () => {
       await type.fill("uplink");
       await type.press("Enter");
       await expect.poll(() => patches.map((p) => p.body)).toEqual([{ relationship_type: "uplink" }]);
+      await expect(newType(page)).toHaveValue("uplink");
       await type.fill("  ");
       await type.press("Tab");
       await expect.poll(() => patches.map((p) => p.body)).toEqual([{ relationship_type: "uplink" }, { relationship_type: "link" }]);

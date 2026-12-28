@@ -6,7 +6,7 @@ import { deviceLabel, blankToNull } from "../../utils/format";
 import { compareGroupLabels } from "../../utils/sort";
 import { parseRelationshipVisualEndpoints, stripRelationshipMetadata, composeRelationshipNotes } from "../../utils/relationship";
 import { Modal, ModalFooterActions } from "../../components/Modal";
-import { resolveLinkEndpoint } from "./linkMode";
+import { LINK_SPEED_OPTIONS, resolveLinkEndpoint } from "./linkMode";
 
 // ── EndpointPicker ────────────────────────────────────────────────────────────
 
@@ -283,21 +283,11 @@ function EndpointPicker({
   );
 }
 
-export const LINK_SPEED_OPTIONS: { label: string; value: number | null }[] = [
-  { label: "Unspecified", value: null },
-  { label: "10 Mbps", value: 10 },
-  { label: "100 Mbps", value: 100 },
-  { label: "1 Gbps", value: 1000 },
-  { label: "2.5 Gbps", value: 2500 },
-  { label: "10 Gbps", value: 10_000 },
-  { label: "25 Gbps", value: 25_000 },
-  { label: "40 Gbps", value: 40_000 },
-  { label: "100 Gbps", value: 100_000 },
-];
-
-function LinkSpeedSelect({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
+export function LinkSpeedSelect({ value, onChange, className, label }: { value: number | null; onChange: (value: number | null) => void; className?: string; label?: string }) {
   return (
     <select
+      className={className}
+      aria-label={label}
       value={value === null ? "" : String(value)}
       onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
     >

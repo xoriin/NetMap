@@ -32,7 +32,7 @@ import { CELL_X, CELL_Y, layoutGroupDevices } from "../../utils/groupTree";
 import { relationshipVisualSourceNodeId, relationshipVisualTargetNodeId } from "../../utils/relationship";
 import { DeviceForm } from "../devices/DeviceForm";
 import { createDeviceWithReservationConfirmation } from "../devices/createDevice";
-import { RelationshipEditForm, RelationshipForm } from "./RelationshipForm";
+import { LinkSpeedSelect, RelationshipEditForm, RelationshipForm } from "./RelationshipForm";
 import { DiscoveryModal } from "./DiscoveryModal";
 import { LayoutsModal } from "./LayoutsModal";
 import { MiniMap, type MiniMapExtent, type MiniMapNode } from "./MiniMap";
@@ -54,7 +54,7 @@ import { DetailsPanel } from "./DetailsPanel";
 import { LinkQuickEdit } from "./LinkQuickEdit";
 import { BulkUnlinkDialog } from "./BulkUnlinkDialog";
 import { linksForSelection, restorePayload, type UnlinkScope } from "./bulkUnlink";
-import { findExistingLink, quickLinkPayload, resolveLinkEndpoint, type LinkEndpoint } from "./linkMode";
+import { findExistingLink, quickLinkPayload, readLinkDefaults, resolveLinkEndpoint, saveLinkDefaults, type LinkDefaults, type LinkEndpoint } from "./linkMode";
 import { useDeviceTypes } from "../../hooks/useDeviceTypes";
 import { useTheme } from "../../providers/ThemeProvider";
 import { topologyPalette } from "../../utils/topologyPalette";
@@ -191,7 +191,7 @@ export function TopologyWorkspace({
   const pathElementIdsRef = useRef<string[]>([]);
   const [linkMode, setLinkMode] = useState(false);
   const [linkSource, setLinkSource] = useState<LinkEndpoint | null>(null);
-  const [linkSpeed, setLinkSpeed] = useState<number | null>(null);
+  const [linkDefaults, setLinkDefaults] = useState<LinkDefaults>(() => readLinkDefaults(userId));
   const [linkMessage, setLinkMessage] = useState<string | null>(null);
   const [quickLink, setQuickLink] = useState<QuickLinkState | null>(null);
   const linkPendingRef = useRef<Promise<void>>(Promise.resolve());
@@ -338,8 +338,16 @@ export function TopologyWorkspace({
     setQuickLink(null);
   }
 
+  function changeLinkDefaults(change: Partial<LinkDefaults>) {
+    const next = { ...linkDefaults, ...change };
+    setLinkDefaults(next);
+    saveLinkDefaults(userId, next);
+  }
+
   async function updateQuickLink(payload: Partial<RelationshipPayload>) {
     if (!accessToken || !quickLink) return;
+    if ("link_speed_mbps" in payload) changeLinkDefaults({ speed: payload.link_speed_mbps ?? null });
+    if (payload.relationship_type) changeLinkDefaults({ type: payload.relationship_type });
     setTopologyError(null);
     try {
       const updated = await api.updateRelationship(accessToken, quickLink.relationshipId, payload);
@@ -347,7 +355,6 @@ export function TopologyWorkspace({
         ...current,
         relationships: current.relationships.map((relationship) => (relationship.id === updated.id ? updated : relationship)),
       }));
-      if ("link_speed_mbps" in payload) setLinkSpeed(payload.link_speed_mbps ?? null);
       void onGraphChange();
     } catch (err) {
       setTopologyError(err instanceof Error ? err.message : "Unable to save relationship");
@@ -406,7 +413,7 @@ export function TopologyWorkspace({
     setLinkSource(null);
     if (source.deviceId === target.deviceId) return;
     const token = accessToken;
-    const speed = linkSpeed;
+    const defaults = linkDefaults;
     const run = linkPendingRef.current.then(async () => {
       const existing = findExistingLink(relationshipsRef.current, source.deviceId, target.deviceId);
       if (existing) {
@@ -416,7 +423,7 @@ export function TopologyWorkspace({
       }
       setTopologyError(null);
       try {
-        const created = await api.createRelationship(token, quickLinkPayload(source, target, speed));
+        const created = await api.createRelationship(token, quickLinkPayload(source, target, defaults));
         relationshipsRef.current = [...relationshipsRef.current, created];
         setLiveGraph((current) => ({ ...current, relationships: [...current.relationships, created] }));
         const at = point ?? nodeScreenPoint(target.deviceId);
@@ -2442,9 +2449,22 @@ export function TopologyWorkspace({
             </div>
           )}
           {linkMode && (
-            <div className="topo-pathbar">
+            <div className="topo-pathbar topo-linkbar">
               <span>{linkMessage ?? (linkSource ? `Now click the device to link to ${linkSource.label}` : "Link mode: click the first device")}</span>
-              <span className="topo-linkbar-hint">New links: <strong>{linkSpeed === null ? "no speed" : formatLinkSpeed(linkSpeed)}</strong></span>
+              <div className="topo-linkbar-new" role="group" aria-label="New links">
+                <span className="topo-linkbar-hint">New links</span>
+                <LinkSpeedSelect className="nm-select" label="Speed for new links" value={linkDefaults.speed} onChange={(speed) => changeLinkDefaults({ speed })} />
+                <span className="topo-linkbar-hint">Type</span>
+                <input
+                  className="nm-input"
+                  aria-label="Type for new links"
+                  maxLength={80}
+                  value={linkDefaults.type}
+                  onChange={(event) => changeLinkDefaults({ type: event.target.value })}
+                  onBlur={() => { if (!linkDefaults.type.trim()) changeLinkDefaults({ type: "link" }); }}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur(); }}
+                />
+              </div>
               <button type="button" className="nm-btn nm-btn--sm" onClick={() => toggleLinkMode(false)}>Exit</button>
             </div>
           )}
