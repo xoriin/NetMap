@@ -1434,7 +1434,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
 }
 
 /* ── Phone content patterns shared by every workspace ─────────────────────── */
-.nm-phone-filters-btn {
+.nm-btn.nm-phone-filters-btn {
   display: none;
 }
 
@@ -1494,7 +1494,7 @@ body.theme-dark .modal .totp-enrolment .auth-reset-info {
     white-space: nowrap;
   }
 
-  .nm-phone-filters-btn {
+  .nm-btn.nm-phone-filters-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;

@@ -152,6 +152,15 @@ for (const kind of ["Devices", "Endpoints"] as const) {
   });
 }
 
+test("the Filters button only shows where the filters are folded away", async ({ page }) => {
+  await boot(page);
+  await page.goto("/monitoring#devices");
+  await expect(page.locator(".mon-row")).toHaveCount(3);
+  await expect(page.locator(".mon-device-window-header .nm-phone-filters-btn")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.locator(".mon-device-window-header .nm-phone-filters-btn")).toBeVisible();
+});
+
 test("dragging a Devices divider changes only that column", async ({ page }) => {
   await boot(page);
   await page.goto("/monitoring#devices");
