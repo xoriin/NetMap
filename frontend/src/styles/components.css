@@ -614,6 +614,13 @@ body.theme-dark .nm-swatch-trigger {
   color: var(--nm-text-muted);
 }
 
+/* Toolbar filters sit on the same surface as the search box beside them. */
+body .nm-app-panel-header .nm-swatch-trigger {
+  border-color: var(--nm-border-strong);
+  background: var(--nm-modal-input);
+  color: var(--nm-text-muted);
+}
+
 body .nm-swatch-trigger:hover,
 body .nm-swatch-trigger[aria-expanded="true"] {
   border-color: var(--nm-dropdown-hover-border);

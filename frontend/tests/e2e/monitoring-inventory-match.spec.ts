@@ -204,3 +204,17 @@ for (const kind of ["Devices", "Endpoints"] as const) for (const width of [1600,
     expect(new Set(beats)).toEqual(new Set([7]));
   });
 }
+
+for (const theme of ["light", "slate", "zinc"]) {
+  test(`Monitoring's filter boxes use Inventory's colours in ${theme}`, async ({ page }) => {
+    await boot(page, theme);
+    const colours = async (path: string, box: string) => {
+      await page.goto(path);
+      await expect(page.locator(box).first()).toBeVisible();
+      await page.mouse.move(0, 0);
+      return page.locator(box).first().evaluate((node) => { const { backgroundColor, borderTopColor, color } = getComputedStyle(node); return { backgroundColor, borderTopColor, color }; });
+    };
+    const inventory = await colours("/inventory", ".inv-toolbar-controls .nm-swatch-trigger");
+    expect(await colours("/monitoring#devices", ".mon-device-window-header .nm-swatch-trigger")).toEqual(inventory);
+  });
+}
