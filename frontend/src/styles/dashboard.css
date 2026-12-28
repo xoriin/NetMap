@@ -271,7 +271,7 @@ body.theme-dark .inv-stat-chip--muted { color: var(--nm-text-muted); border-colo
   height: 24px;
   border-radius: 6px;
   background: none;
-  border: none;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   cursor: pointer;
   color: #9a3030;
   padding: 0;

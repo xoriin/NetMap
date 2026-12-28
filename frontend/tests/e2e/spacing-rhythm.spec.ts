@@ -96,6 +96,17 @@ for (const path of pages) {
 
 const edge = (page: Page, selector: string, side: "left" | "right" = "left") => page.locator(selector).first().evaluate((node, which) => node.getBoundingClientRect()[which], side);
 
+test("dismiss buttons on alert bars have a visible border", async ({ page }) => {
+  await open(page, "/overview#charts", 1440);
+  const offline = devices.map((device) => ({ ...device, status: "offline" })) as typeof devices;
+  await setupTopologyMocks(page, offline, []);
+  await setupMonitoringMocks(page, offline.map((device) => mockMonitoringDevice({ device_id: device.id, display_name: device.display_name, status: "offline" } as never)));
+  await page.reload();
+  const dismiss = page.locator(".dash-alert-dismiss").first();
+  await expect(dismiss).toHaveCSS("border-top-style", "solid");
+  await expect(dismiss).toHaveCSS("border-top-width", "1px");
+});
+
 for (const width of [1920, 1440]) {
   test(`Overview's top row and the pair below split at the same line at ${width}px`, async ({ page }) => {
     await open(page, "/overview#charts", width);
