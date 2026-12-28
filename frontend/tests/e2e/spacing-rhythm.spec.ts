@@ -107,7 +107,7 @@ test("dismiss buttons on alert bars have a visible border", async ({ page }) => 
   await expect(dismiss).toHaveCSS("border-top-width", "1px");
 });
 
-for (const width of [1920, 1440]) {
+for (const width of [1920, 1440, 1280]) {
   test(`Overview's top row and the pair below split at the same line at ${width}px`, async ({ page }) => {
     await open(page, "/overview#charts", width);
     expect(Math.abs(await edge(page, ".nm-bento > :first-child", "right") - await edge(page, ".nm-pair > :first-child", "right"))).toBeLessThanOrEqual(1);
@@ -115,6 +115,24 @@ for (const width of [1920, 1440]) {
   test(`Security's first card lines up with the filters below at ${width}px`, async ({ page }) => {
     await open(page, "/security", width);
     expect(Math.abs(await edge(page, ".security-bento > :nth-child(2)") - await edge(page, ".security-results-panel, .security-content > :nth-child(2)"))).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const width of [1920, 1440, 1280, 390]) {
+  test(`Security keeps its legend labels and quick filters on one line at ${width}px`, async ({ page }) => {
+    await open(page, "/security", width);
+    const events = Array.from({ length: 100 }, (_, id) => ({ id, received_at: iso(1), event_time: null, action: id < 28 ? "block" : "pass", src_ip: "10.0.0.1", dst_ip: "1.1.1.1", protocol: "tcp", interface: "wan", raw_log: "" }));
+    await page.route("**/api/v1/syslog/events*", (route) => route.fulfill({ json: { retention_days: 7, total: 100, offset: 0, limit: 100, events } }));
+    await page.reload();
+    const labels = page.locator(".security-mix-panel .nm-chart-legend-label");
+    await expect(labels).toHaveText(["Blocked", "Passed", "Other"]);
+    // Room for a desktop scrollbar, which this browser hides.
+    if (width > 760) await page.locator(".security-filters").evaluate((node: HTMLElement) => { node.style.paddingRight = "31px"; });
+    expect(await labels.evaluateAll((nodes) => nodes.map((node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects().length; }))).toEqual([1, 1, 1]);
+    expect(await page.locator(".quick-filters button").evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size)).toBe(1);
+    if (width === 390) return;
+    expect(await page.locator(".security-source-bar").first().evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(50);
+    expect(await page.locator(".security-row .security-host").first().evaluate((node) => [...node.querySelectorAll("*")].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => el.textContent))).toEqual([]);
   });
 }
 
@@ -127,7 +145,7 @@ for (const path of ["/locations", "/admin#users", "/admin#security", "/admin#aut
 
 test("every page uses the same side column width", async ({ page }) => {
   const widths: Record<string, number> = {};
-  for (const [path, side] of [["/locations", ".nm-console-side"], ["/ipam#internal", ".ipam-context"], ["/tools", ".tools-support-rail"], ["/exports", ".exports-context"]] as const) {
+  for (const [path, side] of [["/locations", ".nm-console-side"], ["/ipam#internal", ".ipam-context"], ["/tools", ".tools-support-rail"], ["/exports", ".exports-context"], ["/security", ".security-filters"]] as const) {
     await open(page, path, 1920);
     widths[path] = Math.round(await page.locator(side).first().evaluate((node) => node.getBoundingClientRect().width));
   }

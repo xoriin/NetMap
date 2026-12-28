@@ -9,7 +9,7 @@ body.route-security .security-layout {
   display: grid;
   flex: 0 0 auto;
   gap: var(--nm-workspace-section-gap);
-  grid-template-columns: 300px minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-columns: var(--nm-side-column) minmax(0, 4fr) minmax(0, 5fr);
 }
 
 .security-bento > .nm-summary-band {
@@ -86,9 +86,13 @@ body.route-security .security-layout {
   font-weight: 600;
 }
 
-@media (max-width: 1279px) {
-  .security-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1399px) {
+  .security-bento { grid-template-columns: var(--nm-side-column) minmax(0, 1fr); }
   .security-bento > .nm-summary-band { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+  .security-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
@@ -126,7 +130,7 @@ body.theme-dark.route-security .security-results.nm-app-panel {
 }
 
 body.route-security .security-filters {
-  flex: 0 0 300px;
+  flex: 0 0 var(--nm-side-column);
   gap: 11px;
   padding: 16px;
   border-radius: var(--nm-radius-lg);
@@ -224,7 +228,7 @@ body.route-security .security-saved-searches select:focus {
 }
 
 body.route-security .quick-filters {
-  gap: 6px;
+  gap: var(--nm-space-1);
 }
 
 body.route-security .quick-filters .nm-btn {
@@ -708,7 +712,7 @@ body.route-security .security-row-group--open > .security-row { background: var(
 
 .security-details-actions .nm-btn { max-width: 100%; white-space: normal; }
 
-@container security-events (min-width: 620.02px) and (max-width: 780px) {
+@container security-events (min-width: 600.02px) and (max-width: 780px) {
   body.route-security .security-table:not(.security-table--fixed) .security-table-header,
   body.route-security .security-table:not(.security-table--fixed) .security-row {
     gap: 8px;
@@ -719,7 +723,15 @@ body.route-security .security-row-group--open > .security-row { background: var(
   .security-row .security-host-icon { width: 22px; height: 22px; flex-basis: 22px; }
 }
 
-@container security-events (max-width: 620px) {
+@container security-events (min-width: 600.02px) and (max-width: 640px) {
+  body.route-security .security-table:not(.security-table--fixed) .security-table-header,
+  body.route-security .security-table:not(.security-table--fixed) .security-row {
+    grid-template-columns: 104px 88px minmax(0, 1fr) minmax(0, 1fr) 58px 78px;
+  }
+  .security-table:not(.security-table--fixed) :is(.security-rule, .security-table-heading:last-child) { display: none; }
+}
+
+@container security-events (max-width: 600px) {
   .security-timeline-bars { gap: 1px; }
   .security-timeline-key { order: 1; flex-basis: 100%; }
   body.route-security .security-results .security-table .security-table-header { display: none; }
