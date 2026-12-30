@@ -1,11 +1,12 @@
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from app.models.monitor import MonitorCheckHistory
 from app.models.monitor_history import DeviceMonitorHistory
 from app.models.status_page import StatusPage, StatusPageItem
 from app.schemas.datetimes import utc_isoformat
-from app.services.status_pages.projection import build_page_payload, next_deadline, summarize
+from app.services.status_pages.projection import build_page_payload, next_deadline, slot_end, summarize
 from app.services.status_pages.sources import SourceRef, freshness_deadline, load_current_states
 from tests.status_page_helpers import make_session, seed_device, seed_monitor, seed_page, seed_service_check
 
@@ -230,28 +231,21 @@ def test_valid_until_is_at_most_30_seconds_and_respects_freshness():
     device.last_monitored_at = NOW + timedelta(seconds=10) - window
     db.commit()
     states = list(load_current_states(db, [ref], NOW).values())
-    assert next_deadline(page, NOW, states) == NOW + timedelta(seconds=10)
-    assert next_deadline(page, NOW, []) == NOW + timedelta(seconds=30)
-    assert next_deadline(page, NOW, [], notice_expiries=[NOW + timedelta(seconds=5)]) == NOW + timedelta(seconds=5)
-    assert next_deadline(page, NOW, [], maintenance_edges=[NOW + timedelta(seconds=7)]) == NOW + timedelta(seconds=7)
-    assert next_deadline(page, NOW, [], notice_expiries=[NOW - timedelta(seconds=5)]) == NOW + timedelta(seconds=30)
+    assert next_deadline(NOW, states) == NOW + timedelta(seconds=10)
+    assert next_deadline(NOW, []) == NOW + timedelta(seconds=30)
+    assert next_deadline(NOW, [], notice_expiries=[NOW + timedelta(seconds=5)]) == NOW + timedelta(seconds=5)
+    assert next_deadline(NOW, [], maintenance_edges=[NOW + timedelta(seconds=7)]) == NOW + timedelta(seconds=7)
+    assert next_deadline(NOW, [], notice_expiries=[NOW - timedelta(seconds=5)]) == NOW + timedelta(seconds=30)
     payload = build_page_payload(db, page, "public", NOW)
     assert payload["valid_until"] == utc_isoformat(NOW + timedelta(seconds=10))
     assert payload["generated_at"] == utc_isoformat(NOW)
 
 
-def test_next_slot_boundary_bounds_deadline():
-    db = make_session()
-    page = seed_page(db, "p", "public")
-    page.heartbeat_window = "24h"
-    odd = NOW + timedelta(seconds=7)
-    assert next_deadline(page, odd, []) <= odd + timedelta(seconds=30)
-    assert next_deadline(page, odd, []) > odd
-    quiet = NOW + timedelta(seconds=10)
-    assert next_deadline(page, quiet, []) == quiet + timedelta(seconds=30)
-    page.heartbeat_window = "1h"
-    cross = NOW + timedelta(seconds=45)
-    assert next_deadline(page, cross, []) == NOW + timedelta(seconds=60)
+def test_slot_boundary_does_not_expire_a_page():
+    page = SimpleNamespace(heartbeat_window="1h")
+    odd = NOW.replace(second=45)
+    assert slot_end(page, odd) == odd + timedelta(seconds=15)
+    assert next_deadline(odd, []) == odd + timedelta(seconds=30)
 
 
 def test_slots_are_stable_within_a_slot_and_shift_across_a_boundary():

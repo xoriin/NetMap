@@ -5,6 +5,7 @@ import logging
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -404,21 +405,48 @@ def test_timer_rebuilds_when_probes_stop(cache, factory):
     assert cache.timer_delay(due) <= cache_module.TIMER_SECONDS
 
 
+def test_page_stays_available_while_the_next_heartbeat_slot_is_built(cache, factory):
+    page_id = _seed(factory)
+    cache.load_registry()
+    late, slot = T0 + timedelta(seconds=40), T0 + timedelta(seconds=60)
+    cache.build_now(page_id, now=late)
+    held = cache.get(page_id, "public", late)
+    assert cache.run_timer_once(slot - timedelta(milliseconds=1)) == []
+    assert cache.timer_delay(slot - timedelta(seconds=1)) == pytest.approx(1.0)
+    assert cache.run_timer_once(slot) == [page_id]
+    assert cache.get(page_id, "public", slot + timedelta(seconds=9)) is held
+    cache.drain(now=slot)
+    rebuilt = cache.get(page_id, "public", slot)
+    assert rebuilt is not held
+    assert cache.run_timer_once(slot + timedelta(seconds=1)) == []
+
+
 def test_timer_rebuilds_exactly_at_a_deadline_it_cannot_refresh_early(cache, factory):
     page_id = _seed(factory)
     cache.load_registry()
-    late = T0 + timedelta(seconds=40)
-    cache.build_now(page_id, now=late)
-    snap = cache.get(page_id, "public", late)
-    assert snap.valid_until == T0 + timedelta(seconds=60)
-    inside = snap.valid_until - timedelta(seconds=1)
-    assert cache.run_timer_once(inside) == [page_id]
-    cache.drain(now=inside)
-    rebuilt = cache.get(page_id, "public", inside)
-    assert rebuilt.valid_until == snap.valid_until
+    cache.build_now(page_id, now=T0)
+    snap = cache.get(page_id, "public", T0)
+    inside = T0 + timedelta(seconds=1)
+    cache._snapshots[(page_id, "public")] = replace(
+        snap, generated_at=inside, valid_until=inside + timedelta(seconds=1),
+    )
     assert cache.run_timer_once(inside + timedelta(milliseconds=500)) == []
     assert cache.timer_delay(inside) == pytest.approx(1.0)
-    assert cache.run_timer_once(snap.valid_until) == [page_id]
+    assert cache.run_timer_once(inside + timedelta(seconds=1)) == [page_id]
+
+
+def test_slow_builds_start_earlier(cache, factory, monkeypatch):
+    page_id = _seed(factory)
+    cache.load_registry()
+    ticks = iter([100.0, 104.0])
+    monkeypatch.setattr(cache_module.time, "monotonic", lambda: next(ticks))
+    cache._run_batch([page_id], T0)
+    monkeypatch.undo()
+    snap = cache._snapshots[(page_id, "public")]
+    assert snap.valid_until == T0 + timedelta(seconds=30)
+    assert cache._due_at(snap) == T0 + timedelta(seconds=22)
+    cache._batch_seconds = 60.0
+    assert cache._due_at(snap) == T0 + timedelta(seconds=15)
 
 
 def test_timer_retries_missing_snapshots_but_not_in_a_tight_loop(cache, factory, monkeypatch):

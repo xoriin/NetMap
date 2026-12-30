@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import threading
+import time
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -16,13 +17,14 @@ from app.db.session import SessionLocal
 from app.models.status_page import StatusPage, StatusPageItem
 from app.services.status_pages import aggregates, evaluator, retention, worker_lock
 from app.services.status_pages.aggregates import BuildCycle, SourceHistory
-from app.services.status_pages.projection import load_page, project_page
+from app.services.status_pages.projection import MAX_VALIDITY, load_page, project_page, slot_end
 from app.services.status_pages.sources import SourceRef
 
 logger = logging.getLogger(__name__)
 
 TIMER_SECONDS = 15
 REFRESH_LEAD = timedelta(seconds=2)
+MAX_REFRESH_LEAD = MAX_VALIDITY / 2
 MIN_TIMER_WAIT = 0.05
 JOIN_TIMEOUT = 10
 PRUNE_INTERVAL = timedelta(hours=24)
@@ -49,6 +51,7 @@ class Snapshot:
     generated_at: datetime
     valid_until: datetime
     generation: int
+    slot_end: datetime | None = None
 
 
 def _now() -> datetime:
@@ -84,6 +87,7 @@ class StatusSnapshotCache:
         self._wake = threading.Event()
         self._locked = False
         self._last_prune: datetime | None = None
+        self._batch_seconds = 0.0
         self.history = SourceHistory(on_change=self._long_changed)
         self.ready = False
 
@@ -302,10 +306,11 @@ class StatusSnapshotCache:
         seconds = min(((t - now).total_seconds() for t in times), default=TIMER_SECONDS)
         return min(TIMER_SECONDS, max(MIN_TIMER_WAIT, seconds))
 
-    @staticmethod
-    def _due_at(snap: Snapshot) -> datetime:
-        early = snap.valid_until - REFRESH_LEAD
-        return early if snap.generated_at < early else snap.valid_until
+    def _due_at(self, snap: Snapshot) -> datetime:
+        lead = min(MAX_REFRESH_LEAD, max(REFRESH_LEAD, timedelta(seconds=2 * self._batch_seconds)))
+        early = snap.valid_until - lead
+        due = early if snap.generated_at < early else snap.valid_until
+        return due if snap.slot_end is None else min(due, snap.slot_end)
 
     def _register(self, entry: RegistryEntry) -> None:
         self._by_id[entry.page_id] = entry
@@ -367,6 +372,7 @@ class StatusSnapshotCache:
 
     def _run_batch(self, batch: list[int], now: datetime | None = None) -> None:
         """One build cycle: every page in the batch shares the cycle's source states and history."""
+        started = time.monotonic()
         at = now or _now()
         self._evaluate_checked(at, set(batch))
         cycle, deferred = self.history.cycle(SessionLocal, capped=True), False
@@ -377,6 +383,7 @@ class StatusSnapshotCache:
                     at, cycle = _now(), self.history.cycle(SessionLocal, capped=True, budget=cycle.budget)
                 self._build(page_id, at, cycle)
         finally:
+            self._batch_seconds = time.monotonic() - started
             if deferred or cycle.deferred:
                 self.history.wake.set()
 
@@ -408,6 +415,7 @@ class StatusSnapshotCache:
                 generated_at=datetime.fromisoformat(payload["generated_at"]),
                 valid_until=datetime.fromisoformat(payload["valid_until"]),
                 generation=entry.generation,
+                slot_end=slot_end(inputs.page, now),
             )
         except Exception:
             logger.exception("Status page %d snapshot build failed", page_id)

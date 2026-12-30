@@ -9,7 +9,7 @@ from app.services.status_pages.cache import RegistryEntry, status_cache
 
 router = APIRouter(prefix="/public/status-pages", tags=["status-pages-public"])
 
-RETRY_AFTER_BUILD = "5"
+RETRY_AFTER_BUILD = "2"
 BASE_HEADERS = {"Cache-Control": "no-cache, private, must-revalidate", "Vary": "Cookie, Authorization"}
 
 

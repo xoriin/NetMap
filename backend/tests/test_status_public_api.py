@@ -106,7 +106,7 @@ def test_not_ready_returns_503_with_retry_after(env):
     for slug in ("media", "nope"):
         response = env.get(f"/api/v1/public/status-pages/{slug}")
         assert response.status_code == 503
-        assert response.headers["Retry-After"] == "5"
+        assert response.headers["Retry-After"] == "2"
         assert_headers(response)
     env.ready()
     env.cache.stop()
@@ -121,7 +121,7 @@ def test_missing_and_expired_snapshots_return_503_and_request_a_build(env):
     env.cache.drain()
     response = env.get("/api/v1/public/status-pages/media")
     assert response.status_code == 503
-    assert response.headers["Retry-After"] == "5"
+    assert response.headers["Retry-After"] == "2"
     assert env.cache.pending() == [page_id]
 
 
@@ -211,7 +211,7 @@ def test_view_without_snapshot_is_503_and_never_falls_back(env):
     env.cache.load_registry()
     response = env.get("/api/v1/status-pages/ops/view")
     assert response.status_code == 503
-    assert response.headers["Retry-After"] == "5"
+    assert response.headers["Retry-After"] == "2"
     assert_headers(response)
     assert env.cache.pending() == [private_id]
 
@@ -306,7 +306,7 @@ def test_stopped_cache_answers_every_slug_identically(env):
     responses = [env.get(path) for path in paths]
     for response in responses:
         assert response.status_code == 503
-        assert response.headers["Retry-After"] == "5"
+        assert response.headers["Retry-After"] == "2"
         assert_headers(response)
     assert len({r.content for r in responses}) == 1
     assert len({tuple(sorted((k, v) for k, v in r.headers.items() if k != "date")) for r in responses}) == 1

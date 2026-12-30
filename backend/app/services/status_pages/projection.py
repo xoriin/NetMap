@@ -98,14 +98,13 @@ def slot_end(page: StatusPage, now: datetime) -> datetime:
 
 
 def next_deadline(
-    page: StatusPage,
     now: datetime,
     states: Iterable[CurrentState],
     notice_expiries: Iterable[datetime] = (),
     maintenance_edges: Iterable[datetime] = (),
 ) -> datetime:
     now = _utc(now)
-    candidates = [now + MAX_VALIDITY, slot_end(page, now)]
+    candidates = [now + MAX_VALIDITY]
     candidates += [deadline for s in states if (deadline := s.observation_deadline) is not None]
     candidates += [_utc(d) for d in (*notice_expiries, *maintenance_edges)]
     return min(c for c in candidates if c > now)
@@ -334,7 +333,7 @@ def project_page(inputs: PageInputs, audience: Audience, cycle: BuildCycle) -> P
         "custom_css": (validate_css(page.custom_css).css or None) if page.custom_css else None,
         "generated_at": iso(now),
         "valid_until": iso(next_deadline(
-            page, now, states.values(), [*(n.expires_at for n in notices if n.expires_at), *age_outs], edges,
+            now, states.values(), [*(n.expires_at for n in notices if n.expires_at), *age_outs], edges,
         )),
         "summary": {"state": state, "label": label, "counts": counts},
         "notices": [
