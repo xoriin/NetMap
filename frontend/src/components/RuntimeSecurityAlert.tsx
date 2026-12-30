@@ -17,14 +17,24 @@ export function RuntimeSecurityAlert({ accessToken }: { accessToken: string }) {
     };
   }, [reload]);
   const warnings = query.data?.warnings ?? [];
-  if (warnings.length === 0 && !query.error) return null;
+  const monitoring = query.data?.monitoring ?? [];
   return (
-    <div className="nm-alert nm-alert--warning workspace-security-alert" role="alert" aria-label="Deployment security">
-      <AlertTriangle size={17} aria-hidden="true" />
-      <span>
-        {warnings.length > 0 && <><strong>Deployment security needs attention. </strong>{warnings.join(" ")}</>}
-        {query.error && <> Unable to refresh deployment security status. Retrying automatically.</>}
-      </span>
-    </div>
+    <>
+      {monitoring.length > 0 && (
+        <div className="nm-alert nm-alert--warning workspace-security-alert" role="alert" aria-label="Monitoring">
+          <AlertTriangle size={17} aria-hidden="true" />
+          <span><strong>Monitoring needs attention. </strong>{monitoring.join(" ")}</span>
+        </div>
+      )}
+      {(warnings.length > 0 || query.error) && (
+        <div className="nm-alert nm-alert--warning workspace-security-alert" role="alert" aria-label="Deployment security">
+          <AlertTriangle size={17} aria-hidden="true" />
+          <span>
+            {warnings.length > 0 && <><strong>Deployment security needs attention. </strong>{warnings.join(" ")}</>}
+            {query.error && <> Unable to refresh deployment security status. Retrying automatically.</>}
+          </span>
+        </div>
+      )}
+    </>
   );
 }

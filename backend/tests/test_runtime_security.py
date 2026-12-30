@@ -63,7 +63,7 @@ def test_runtime_security_status_requires_superadmin(monkeypatch, role, expected
             assert "SECURE_HSTS_ENABLED=true" in warnings[1]
             monkeypatch.setattr(settings, "auth_cookie_secure", True)
             monkeypatch.setattr(settings, "secure_hsts_enabled", True)
-            assert client.get("/api/v1/admin/runtime-security").json() == {"warnings": []}
+            assert client.get("/api/v1/admin/runtime-security").json() == {"warnings": [], "monitoring": []}
 
 
 @pytest.mark.parametrize("https,env,cookies,hsts,headers,count", [

@@ -16,6 +16,7 @@ from app.services.alerting import snooze as alert_snooze
 from app.services.alerting.cooldown import cooldown_ok
 from app.models.monitor import Monitor, MonitorCheckHistory
 from app.models.notification_delivery import NotificationDelivery
+from app.services.monitoring import loop_health
 from app.services.monitoring.port_checker import CheckResult, check_url, http_check_limit
 from app.services.monitoring.probe_runner import Probe, ProbeRunner
 from app.core.secrets import decrypt_secret
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 TICK_SECONDS = 5
 HISTORY_RETAIN_DAYS = 30
 MAX_CHECK_WORKERS = 8
+ROUND_SECONDS = 300
 
 
 def endpoint_check_limit(monitor: Monitor) -> float:
@@ -44,11 +46,13 @@ class StandaloneMonitorService:
         self._stop = threading.Event()
         self._last_pruned_at: datetime | None = None
         self._runner = ProbeRunner("endpoint")
+        self.health = loop_health.LoopHealth("Endpoint checks")
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
+        loop_health.register(self.health)
         self._thread = threading.Thread(target=self._run, name="standalone-monitors", daemon=True)
         self._thread.start()
         logger.info("Standalone monitor service started")
@@ -57,15 +61,19 @@ class StandaloneMonitorService:
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=10)
+        self.health.stopped()
 
     def _run(self) -> None:
+        self.health.finished(next_within=ROUND_SECONDS)
         if self._stop.wait(5):
             return
         while True:
             try:
                 self._tick()
+                self.health.finished(next_within=ROUND_SECONDS)
             except Exception:
                 logger.exception("Standalone monitor tick failed")
+            loop_health.log_stalled()
             if self._stop.wait(TICK_SECONDS):
                 break
 

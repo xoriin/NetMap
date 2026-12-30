@@ -24,6 +24,7 @@ from app.models.notification_delivery import NotificationDelivery
 from app.models.port_target import DevicePortTarget
 from app.models.system_setting import SystemSetting
 from app.schemas.tools import PingRequest
+from app.services.monitoring import loop_health
 from app.services.monitoring.port_checker import CheckResult, check_port, http_check_limit
 from app.services.monitoring.probe_runner import Probe, ProbeRunner
 from app.services.monitoring.health import observed_health, observed_is_healthy
@@ -81,11 +82,13 @@ class AlertMonitorService:
         self._last_pruned_at: datetime | None = None
         self._device_runner = ProbeRunner("device")
         self._port_runner = ProbeRunner("port")
+        self.health = loop_health.LoopHealth("Device checks", active=self._live_ping_enabled)
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
+        loop_health.register(self.health)
         self._thread = threading.Thread(target=self._run, name="alert-monitor", daemon=True)
         self._thread.start()
         logger.info("Alert monitor started")
@@ -94,6 +97,7 @@ class AlertMonitorService:
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=10)
+        self.health.stopped()
 
     def _get_interval(self) -> int:
         try:
@@ -116,16 +120,20 @@ class AlertMonitorService:
         return True
 
     def _run(self) -> None:
+        self.health.finished(next_within=2 * self._get_interval())
         if self._stop.wait(5):
             return
         while True:
             started = time.monotonic()
+            finished = False
             try:
-                if self._live_ping_enabled():
-                    self._check()
+                finished = self._check() if self._live_ping_enabled() else True
             except Exception:
                 logger.exception("Alert monitor check failed")
             interval = self._get_interval()
+            if finished:
+                self.health.finished(next_within=2 * interval)
+            loop_health.log_stalled()
             # The interval is a start-to-start cadence, not an extra delay after probes.
             remaining = max(0.0, interval - (time.monotonic() - started))
             if self._stop.wait(remaining):

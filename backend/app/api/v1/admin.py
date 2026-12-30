@@ -393,9 +393,12 @@ def get_runtime_security(
     _current_user: Annotated[User, Depends(require_super_admin)],
     db: Annotated[Session, Depends(get_db)],
 ) -> RuntimeSecurityStatusRead:
+    from app.services.monitoring import loop_health
     from app.services.oidc.config import oidc_security_warnings
 
-    return RuntimeSecurityStatusRead(warnings=https_security_warnings() + oidc_security_warnings(db))
+    return RuntimeSecurityStatusRead(
+        warnings=https_security_warnings() + oidc_security_warnings(db), monitoring=loop_health.warnings(),
+    )
 
 
 @router.get("/settings/public", response_model=PublicSettingsRead)

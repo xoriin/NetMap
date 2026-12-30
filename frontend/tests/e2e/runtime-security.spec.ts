@@ -44,6 +44,37 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+for (const theme of ["light", "dark"]) {
+  test(`stopped monitoring is shown beside the security warning in ${theme}`, async ({ page }) => {
+    await setup(page);
+    await page.addInitScript(theme => localStorage.setItem("netmap.theme", theme), theme);
+    const stopped = "Device checks have not finished for 12 minutes, so statuses may be out of date and alerts may not be sent. Check Admin → Logs, then restart NetMap.";
+    let monitoring = [stopped];
+    await page.route("**/api/v1/admin/runtime-security", route => route.fulfill({ json: { warnings: [warning], monitoring } }));
+    const alert = page.getByRole("alert", { name: "Monitoring" });
+    const security = page.getByRole("alert", { name: "Deployment security" });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ["/overview", "/inventory", "/topology", "/monitoring"]) {
+        await page.goto(path);
+        await expect(alert).toContainText(stopped);
+        await expect(alert.getByRole("button")).toHaveCount(0);
+        await expect.poll(async () => {
+          const a = (await alert.boundingBox())!, b = (await security.boundingBox())!;
+          return a.x >= 0 && a.x + a.width <= width + 1 && Math.abs(a.x - b.x) <= 1 && Math.abs(a.width - b.width) <= 1 && b.y >= a.y + a.height;
+        }, { message: `${path} at ${width}` }).toBe(true);
+      }
+      await page.goto("/overview");
+      await expect(alert).toBeVisible();
+      await page.screenshot({ path: `/tmp/netmap-monitoring-warning-${theme}-${width}.png` });
+    }
+    monitoring = [];
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(alert).toHaveCount(0);
+    await expect(security).toBeVisible();
+  });
+}
+
 test("security warning stays on refresh errors and clears when compliant", async ({ page }) => {
   await setup(page);
   let state = "warning";

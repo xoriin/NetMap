@@ -894,7 +894,7 @@ export type SystemSettings = {
   notice_feed_enabled?: boolean;
 };
 
-export type RuntimeSecurityStatus = { warnings: string[] };
+export type RuntimeSecurityStatus = { warnings: string[]; monitoring?: string[] };
 
 export type ReleaseNotice = {
   id: string;
