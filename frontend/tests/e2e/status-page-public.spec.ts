@@ -312,6 +312,49 @@ test("status page marks itself unavailable when the server stops answering", asy
   await expect(page.locator("iframe.status-page-frame")).toBeVisible();
 });
 
+test("a page rebuilt late at expiry never shows unavailable", async ({ page }) => {
+  await page.clock.install();
+  await blockEverythingElse(page);
+  let calls = 0;
+  await page.route(PUBLIC_URL, (route) => {
+    calls += 1;
+    if (calls === 1 || calls > 3) return fulfillPayload(route, payload(), `"v${calls}"`);
+    return route.fulfill({ status: 503, json: { detail: "Status page is being prepared" }, headers: { "Retry-After": "2" } });
+  });
+  await page.goto(`/status/${SLUG}`);
+  await expect(statusFrame(page).locator(".sp-summary")).toContainText("All systems operational");
+  await page.evaluate(() => {
+    const seen = window as unknown as { sawUnavailable?: boolean };
+    new MutationObserver(() => { if (document.body.innerText.includes("temporarily unavailable")) seen.sawUnavailable = true; })
+      .observe(document.body, { childList: true, subtree: true });
+  });
+  for (const [step, expected] of [[30_600, 2], [2_000, 3], [2_000, 4]] as const) {
+    await page.clock.runFor(step);
+    await expect.poll(() => calls).toBe(expected);
+  }
+  await page.clock.runFor(5_000);
+  expect(await page.evaluate(() => (window as unknown as { sawUnavailable?: boolean }).sawUnavailable ?? false)).toBe(false);
+});
+
+test("one failed poll keeps a page that is still current", async ({ page }) => {
+  await page.clock.install();
+  await blockEverythingElse(page);
+  let calls = 0;
+  await page.route(PUBLIC_URL, (route) => {
+    calls += 1;
+    return calls === 2 ? route.abort("connectionrefused") : fulfillPayload(route, payload(), `"v${calls}"`);
+  });
+  await page.goto(`/status/${SLUG}`);
+  await expect(statusFrame(page).locator(".sp-summary")).toContainText("All systems operational");
+  await page.clock.runFor(30_600);
+  await expect.poll(() => calls).toBe(2);
+  await expect(page.locator("iframe.status-page-frame")).toBeVisible();
+  await expect(unavailableAlert(page)).toBeHidden();
+  await page.clock.runFor(2_000);
+  await expect.poll(() => calls).toBe(3);
+  await expect(unavailableAlert(page)).toBeHidden();
+});
+
 test("a single 503 is retried after Retry-After before showing unavailable", async ({ page }) => {
   await page.clock.install();
   await blockEverythingElse(page);
@@ -332,6 +375,7 @@ test("a single 503 is retried after Retry-After before showing unavailable", asy
   await expect(overlay).toBeHidden();
 
   await page.clock.fastForward(30_500);
+  await page.clock.fastForward(3_500);
   await page.clock.fastForward(3_500);
   await expect(overlay).toBeVisible();
 });
@@ -546,6 +590,8 @@ test("an expired 304 does not clear an earlier unavailable state", async ({ page
   await expect(statusFrame(page).locator(".sp-summary")).toContainText("All systems operational");
 
   await page.clock.fastForward(31_000);
+  await expect.poll(() => calls).toBe(2);
+  await page.clock.fastForward(5_000);
   await expect(unavailableAlert(page)).toBeVisible();
   await page.clock.fastForward(31_000);
   await expect.poll(() => calls).toBeGreaterThanOrEqual(3);

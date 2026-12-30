@@ -13,6 +13,8 @@ const MIN_POLL_MS = 1_000;
 const POLL_AFTER_EXPIRY_MS = 500;
 const EXPIRY_GRACE_MS = 5_000;
 const MAX_RETRY_AFTER_S = 10;
+const RETRY_MS = 2_000;
+const FAST_RETRIES = 5;
 
 type Phase = "loading" | "ready" | "not-found";
 
@@ -29,7 +31,7 @@ export function StatusPageRoute({ slug }: { slug: string }) {
     let etag: string | null = null;
     let signedIn = false;
     let refreshTried = false;
-    let retriedUnavailable = false;
+    let failures = 0;
     let heldValidUntil: number | null = null;
     let deadline: number | null = null;
     let expiresAt: number | null = null;
@@ -39,13 +41,14 @@ export function StatusPageRoute({ slug }: { slug: string }) {
       pollTimer = window.setTimeout(() => void poll(), ms);
     };
 
-    const fail = () => {
-      setUnavailable(true);
-      schedule(POLL_MS);
+    const fail = (retryMs: number, quiet = false) => {
+      if (!quiet && (expiresAt === null || Date.now() >= expiresAt)) setUnavailable(true);
+      failures += 1;
+      schedule(failures <= FAST_RETRIES ? retryMs : POLL_MS);
     };
 
     const accept = (remainingMs: number) => {
-      retriedUnavailable = false;
+      failures = 0;
       refreshTried = false;
       const now = Date.now();
       const expired = remainingMs <= 0;
@@ -66,7 +69,7 @@ export function StatusPageRoute({ slug }: { slug: string }) {
         result = null;
       }
       if (cancelled) return;
-      if (!result) return fail();
+      if (!result) return fail(RETRY_MS);
 
       if (result.kind === "ok") {
         const validUntil = Date.parse(result.payload.valid_until);
@@ -82,9 +85,7 @@ export function StatusPageRoute({ slug }: { slug: string }) {
         return accept(deadline !== null ? deadline - Date.now() : 0);
       }
       if (result.kind === "unavailable") {
-        if (retriedUnavailable) return fail();
-        retriedUnavailable = true;
-        return schedule(Math.min(result.retryAfterSeconds ?? MAX_RETRY_AFTER_S, MAX_RETRY_AFTER_S) * 1000);
+        return fail(Math.min(result.retryAfterSeconds ?? MAX_RETRY_AFTER_S, MAX_RETRY_AFTER_S) * 1000, failures === 0);
       }
       if (result.status === 404 && !signedIn) {
         signedIn = true;
@@ -114,7 +115,7 @@ export function StatusPageRoute({ slug }: { slug: string }) {
         setPhase("not-found");
         return;
       }
-      fail();
+      fail(POLL_MS);
     }
 
     const onVisible = () => {
