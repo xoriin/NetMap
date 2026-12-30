@@ -90,6 +90,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      id-token: write # signs the image as this workflow, so there is no key to keep
 
     steps:
       - name: Checkout
@@ -120,6 +121,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -129,6 +131,7 @@ jobs:
           no-cache-filters: runtime
           platforms: linux/amd64,linux/arm64
           push: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/test' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
+          sbom: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/test' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
@@ -139,6 +142,20 @@ jobs:
             type=gha,scope=smoke-arm64
             type=gha
           cache-to: type=gha,mode=max
+
+      - name: Install cosign
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/test' || (github.event_name == 'workflow_dispatch' && inputs.push)
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Sign image
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/test' || (github.event_name == 'workflow_dispatch' && inputs.push)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "$IMAGE_NAME@$DIGEST"
+          cosign verify "$IMAGE_NAME@$DIGEST" \
+            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

@@ -23,6 +23,24 @@ Preferred handling:
 Security fixes are expected to target the current `main` branch and current
 Docker image line. Older unpublished local builds are not supported.
 
+## Checking an Image
+
+Images published after 1.8.4 are signed and include a list of the software inside them.
+To check that an image was built by this repository, use
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/):
+
+```bash
+cosign verify xoriin/netmap:latest \
+  --certificate-identity-regexp '^https://github.com/xoriin/NetMap/.github/workflows/docker-aio.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+To see what is inside it:
+
+```bash
+docker buildx imagetools inspect xoriin/netmap:latest --format '{{ json .SBOM }}'
+```
+
 ## Deployment Baseline
 
 For safer deployments:
