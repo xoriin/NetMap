@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
+from functools import partial
 
 from sqlalchemy import select
 
@@ -16,7 +16,8 @@ from app.services.alerting import snooze as alert_snooze
 from app.services.alerting.cooldown import cooldown_ok
 from app.models.monitor import Monitor, MonitorCheckHistory
 from app.models.notification_delivery import NotificationDelivery
-from app.services.monitoring.port_checker import check_url
+from app.services.monitoring.port_checker import CheckResult, check_url, http_check_limit
+from app.services.monitoring.probe_runner import Probe, ProbeRunner
 from app.core.secrets import decrypt_secret
 from app.services.status_pages import events as status_page_events
 from app.services.notifications import (
@@ -32,11 +33,17 @@ HISTORY_RETAIN_DAYS = 30
 MAX_CHECK_WORKERS = 8
 
 
+def endpoint_check_limit(monitor: Monitor) -> float:
+    # Signing in with OAuth is a second request with its own timeout.
+    return http_check_limit(monitor.timeout_seconds) + (monitor.timeout_seconds if monitor.auth_type == "oauth2" else 0)
+
+
 class StandaloneMonitorService:
     def __init__(self) -> None:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._last_pruned_at: datetime | None = None
+        self._runner = ProbeRunner("endpoint")
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -122,10 +129,9 @@ class StandaloneMonitorService:
         # Phase 2 — probe and notify with no session open. `due` and `rules` are
         # detached but still fully loaded, so reading their attributes is safe.
         results: dict[int, object] = {}
-        workers = max(1, min(MAX_CHECK_WORKERS, len(due)))
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            future_map = {
-                executor.submit(
+        outcomes = self._runner.run({
+            (m.id, m.url): Probe(
+                partial(
                     check_url, m.url, m.timeout_seconds,
                     method=m.http_method, expected_status_min=m.expected_status_min,
                     expected_status_max=m.expected_status_max, verify_tls=m.verify_tls,
@@ -148,15 +154,20 @@ class StandaloneMonitorService:
                     json_path=m.json_path, json_operator=m.json_operator,
                     expected_value=m.expected_value, cache_bust=m.cache_bust,
                     upside_down=m.upside_down,
-                ): m.id
-                for m in due
-            }
-            for future in as_completed(future_map):
-                monitor_id = future_map[future]
-                try:
-                    results[monitor_id] = future.result()
-                except Exception:
-                    logger.exception("Standalone monitor check raised for monitor %d", monitor_id)
+                ),
+                endpoint_check_limit(m), f"The check of endpoint {m.name}",
+            )
+            for m in due
+        }, MAX_CHECK_WORKERS)
+        upside_down = {m.id for m in due if m.upside_down}
+        for (monitor_id, _), outcome in outcomes.items():
+            if outcome.timed_out:
+                inverted = monitor_id in upside_down
+                results[monitor_id] = CheckResult(open=inverted, error=None if inverted else "Check did not finish in time")
+            elif outcome.error is not None:
+                logger.error("Standalone monitor check raised for monitor %d", monitor_id, exc_info=outcome.error)
+            else:
+                results[monitor_id] = outcome.value
 
         history_rows = []
         # monitor id -> (consecutive_failures, last_status) to persist in phase 3

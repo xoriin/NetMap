@@ -22,6 +22,15 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MIN_RESPONSE_SECONDS = 20.0
 
 
+def response_limit(timeout: float) -> float:
+    return max(timeout, MIN_RESPONSE_SECONDS)
+
+
+def http_check_limit(timeout: float) -> float:
+    """When to give up on a whole check, a little after the response limit so its clearer error wins."""
+    return response_limit(timeout) + 10
+
+
 def _network_error_message(exc: OSError) -> str:
     if isinstance(exc, TimeoutError):
         return "Timed Out"
@@ -177,7 +186,7 @@ def check_url(
                 # read the TLS stream is released and its certificate is no longer available.
                 cert_expires_at, cert_issuer = _certificate_info(response)
                 payload = bytearray()
-                limit = max(timeout, MIN_RESPONSE_SECONDS)
+                limit = response_limit(timeout)
                 for chunk in response.iter_bytes():
                     if time.monotonic() - started > limit:
                         raise httpx.ReadTimeout(f"Response did not finish within {limit:g} seconds")

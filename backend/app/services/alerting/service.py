@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import logging
 import socket
@@ -9,6 +8,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import partial
 
 from sqlalchemy import case, func, select
 
@@ -24,7 +24,8 @@ from app.models.notification_delivery import NotificationDelivery
 from app.models.port_target import DevicePortTarget
 from app.models.system_setting import SystemSetting
 from app.schemas.tools import PingRequest
-from app.services.monitoring.port_checker import check_port
+from app.services.monitoring.port_checker import CheckResult, check_port, http_check_limit
+from app.services.monitoring.probe_runner import Probe, ProbeRunner
 from app.services.monitoring.health import observed_health, observed_is_healthy
 from app.services.monitoring.resolver import resolve_hostname
 from app.services.status_pages import events as status_page_events
@@ -48,6 +49,8 @@ FLAP_WINDOW_SECONDS = 3600
 FLAP_MIN_TRANSITIONS = 4
 DEFAULT_LOSS_WINDOW_MINUTES = 60
 MIN_LOSS_SAMPLE_SIZE = 3
+DEVICE_PROBE_LIMIT_SECONDS = 60.0
+port_check_limit = http_check_limit
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,8 @@ class AlertMonitorService:
         self._initialized = False
         self._check_lock = threading.Lock()
         self._last_pruned_at: datetime | None = None
+        self._device_runner = ProbeRunner("device")
+        self._port_runner = ProbeRunner("port")
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -184,67 +189,65 @@ class AlertMonitorService:
         probes: dict[int, ProbeResult] = {}
         port_map: dict[int, list[dict]] = {}
 
-        workers = max(1, min(MONITOR_STATUS_WORKERS, len(devices)))
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            future_map = {executor.submit(self._probe_device, device): device.id for device in devices}
-            for future in as_completed(future_map):
-                device_id = future_map[future]
-                try:
-                    probe = future.result()
-                except Exception:
-                    logger.exception("Probe thread raised for device %d", device_id)
-                    probe = ProbeResult("unknown")
-                probes[device_id] = probe
-                current[device_id] = probe.status
-                rtt_map[device_id] = probe.rtt_ms
+        outcomes = self._device_runner.run({
+            (device.id, device.monitored_hostname or device.ip_address): Probe(
+                partial(self._probe_device, device), DEVICE_PROBE_LIMIT_SECONDS, f"The check of {_device_label(device)}",
+            )
+            for device in devices
+        }, MONITOR_STATUS_WORKERS)
+        for (device_id, _), outcome in outcomes.items():
+            if outcome.error is not None:
+                logger.error("Probe thread raised for device %d", device_id, exc_info=outcome.error)
+            probe = outcome.value or ProbeResult("unknown")
+            probes[device_id] = probe
+            current[device_id] = probe.status
+            rtt_map[device_id] = probe.rtt_ms
 
         lookup_failed = {device_id for device_id, probe in probes.items() if probe.lookup_error}
 
         current_ports: dict[tuple[int, int], dict] = {}  # (device_id, target_id) -> latest result
 
-        port_tasks: list[tuple[str, int, object]] = [
-            (address, device.id, target)
-            for device in devices
-            if (address := probes[device.id].address)
-            for target in (global_ports + device_extra_ports.get(device.id, []))
-        ]
-        if port_tasks:
-            port_workers = max(1, min(MONITOR_STATUS_WORKERS, len(port_tasks)))
-            port_future_map: dict = {}
-            with ThreadPoolExecutor(max_workers=port_workers) as port_ex:
-                for ip, device_id, target in port_tasks:
-                    is_http = target.check_type in ("http", "https")
-                    timeout = target.timeout_seconds if (is_http and target.timeout_seconds) else (HTTP_CHECK_TIMEOUT_SECONDS if is_http else 3.0 if target.check_type == "dhcp" else 2.0)
-                    f = port_ex.submit(
-                        check_port, ip, target.port, timeout,
+        port_probes: dict[tuple, Probe] = {}
+        port_targets_by_key: dict[tuple, tuple[int, DevicePortTarget]] = {}
+        for device in devices:
+            address = probes[device.id].address
+            if not address:
+                continue
+            for target in global_ports + device_extra_ports.get(device.id, []):
+                is_http = target.check_type in ("http", "https")
+                timeout = target.timeout_seconds if (is_http and target.timeout_seconds) else (HTTP_CHECK_TIMEOUT_SECONDS if is_http else 3.0 if target.check_type == "dhcp" else 2.0)
+                key = (device.id, target.id, address, target.port, target.check_type, target.http_path)
+                port_targets_by_key[key] = (device.id, target)
+                port_probes[key] = Probe(
+                    partial(
+                        check_port, address, target.port, timeout,
                         protocol=target.check_type, http_path=target.http_path,
                         http_method=target.http_method,
                         expected_status_min=target.expected_status_min,
                         expected_status_max=target.expected_status_max,
                         verify_tls=target.verify_tls,
                         follow_redirects=target.follow_redirects,
-                    )
-                    port_future_map[f] = (device_id, target)
-                for future in as_completed(port_future_map):
-                    device_id, target = port_future_map[future]
-                    try:
-                        result = future.result()
-                        open_, response_ms, status_code, check_error = result.open, result.response_time_ms, result.status_code, result.error
-                    except Exception:
-                        open_, response_ms, status_code, check_error = False, None, None, "Probe failed"
-                    entry = {
-                        "target_id": target.id,
-                        "port": target.port,
-                        "label": target.label,
-                        "check_type": target.check_type,
-                        "open": open_,
-                        "status": "open" if open_ else "closed",
-                        "response_time_ms": round(response_ms, 2) if response_ms is not None else None,
-                        "status_code": status_code,
-                        "error": check_error,
-                    }
-                    port_map.setdefault(device_id, []).append(entry)
-                    current_ports[(device_id, target.id)] = entry
+                    ),
+                    port_check_limit(timeout), f"The {target.label} check on {_device_label(device)}",
+                )
+        for key, outcome in self._port_runner.run(port_probes, MONITOR_STATUS_WORKERS).items():
+            device_id, target = port_targets_by_key[key]
+            result = outcome.value or CheckResult(
+                open=False, error="Check did not finish in time" if outcome.timed_out else "Probe failed",
+            )
+            entry = {
+                "target_id": target.id,
+                "port": target.port,
+                "label": target.label,
+                "check_type": target.check_type,
+                "open": result.open,
+                "status": "open" if result.open else "closed",
+                "response_time_ms": round(result.response_time_ms, 2) if result.response_time_ms is not None else None,
+                "status_code": result.status_code,
+                "error": result.error,
+            }
+            port_map.setdefault(device_id, []).append(entry)
+            current_ports[(device_id, target.id)] = entry
 
         target_order = {target.id: target.sort_order for target in port_targets}
         for results in port_map.values():
