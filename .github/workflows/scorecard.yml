@@ -1,0 +1,33 @@
+# Checks how safely the repository is set up. The score is public once this runs on main.
+name: OpenSSF Scorecard
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 7 * * 1"
+
+permissions: read-all
+
+jobs:
+  scorecard:
+    name: Scorecard
+    if: github.repository == 'xoriin/NetMap'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # proves to the Scorecard site that this repository sent the result
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@v2.6.0
+        with:
+          results_file: results.json
+          results_format: json
+          publish_results: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scorecard
+          path: results.json
+          retention-days: 14
