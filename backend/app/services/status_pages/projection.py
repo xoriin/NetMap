@@ -106,7 +106,7 @@ def next_deadline(
 ) -> datetime:
     now = _utc(now)
     candidates = [now + MAX_VALIDITY, slot_end(page, now)]
-    candidates += [s.fresh_until for s in states if s.fresh_until is not None]
+    candidates += [deadline for s in states if (deadline := s.observation_deadline) is not None]
     candidates += [_utc(d) for d in (*notice_expiries, *maintenance_edges)]
     return min(c for c in candidates if c > now)
 
@@ -256,6 +256,7 @@ def project_page(inputs: PageInputs, audience: Audience, cycle: BuildCycle) -> P
 
     by_group: dict[int, list[dict]] = defaultdict(list)
     item_states: dict[int, ItemState] = {}
+    monitoring_delayed = False
     for item in inputs.items:
         ref, extras, state = refs[item.id], item.extras or {}, states[refs[item.id]]
         own = cycle.samples(ref, start, now)
@@ -263,6 +264,7 @@ def project_page(inputs: PageInputs, audience: Audience, cycle: BuildCycle) -> P
         memo_key = (ref, start, now, state.interval_seconds, tuple(own_excluded))
         spans, found, heartbeats = cycle.memo(("window", *memo_key), lambda: _window(own, start, end, now, state, own_excluded))
         item_states[item.id] = item_state(state, ref in inputs.degraded, any(a <= now < b for a, b in own_excluded), now)
+        monitoring_delayed |= item_states[item.id] == "unknown" and state.is_stale(now)
         by_group[item.group_id].append({
             "id": item.id,
             "name": item.display_name,
@@ -318,6 +320,11 @@ def project_page(inputs: PageInputs, audience: Audience, cycle: BuildCycle) -> P
     for value in item_states.values():
         counts[value] += 1
     state, label = summarize(list(item_states.values()), critical)
+    if monitoring_delayed:
+        label = (
+            "Monitoring updates delayed" if state == "unknown"
+            else f"{label}. Monitoring updates delayed for some systems"
+        )
     return {
         "slug": page.slug,
         "title": page.title or page.name,

@@ -89,6 +89,7 @@ def create_app() -> FastAPI:
         from app.services.discovery.scheduled import scheduled_discovery
         from app.services.exports.backup_schedule import backup_schedule_service
         from app.services.ipam.reminders import ip_reservation_reminder_service
+        from app.services.monitoring.loop_health import watchdog
         from app.services.monitors.service import standalone_monitor_service
         from app.services.notices import notice_feed_service
         from app.services.rbac.permissions import load_from_db
@@ -113,6 +114,7 @@ def create_app() -> FastAPI:
         ip_reservation_reminder_service.start()
         backup_schedule_service.start()
         standalone_monitor_service.start()
+        watchdog.start()
         notice_feed_service.start()
         try:
             status_cache.start()
@@ -126,10 +128,12 @@ def create_app() -> FastAPI:
         from app.services.discovery.scheduled import scheduled_discovery
         from app.services.exports.backup_schedule import backup_schedule_service
         from app.services.ipam.reminders import ip_reservation_reminder_service
+        from app.services.monitoring.loop_health import watchdog
         from app.services.monitors.service import standalone_monitor_service
         from app.services.notices import notice_feed_service
         from app.services.status_pages.cache import status_cache
 
+        watchdog.stop()
         syslog_service.stop()
         alert_monitor.stop()
         scheduled_discovery.stop()

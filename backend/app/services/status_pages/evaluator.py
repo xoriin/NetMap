@@ -208,7 +208,7 @@ def _observations(
                 continue
             response = entry.get("response_time_ms")
             found.append(Observation(
-                at=_utc(row.checked_at), status="open" if entry.get("open") else "closed",
+                at=sources.port_observed_at(entry, row.checked_at), status="open" if entry.get("open") else "closed",
                 health="healthy" if entry.get("open") else "unhealthy",
                 response_ms=response if isinstance(response, (int, float)) else None,
             ))

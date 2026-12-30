@@ -330,3 +330,21 @@ def test_current_states_query_count_does_not_grow_with_sources():
         assert states[ref].response_ms == float(n)
     assert {states[r].response_ms for r in refs[1::3]} == {n + 1.0 for n in range(8)}
     assert {states[r].response_ms for r in refs[2::3]} == {3}
+
+def test_unobserved_active_device_has_startup_grace_but_paused_device_has_no_deadline():
+    db = make_session()
+    active = seed_device(db, created_at=NOW - timedelta(seconds=601))
+    paused = seed_device(db, created_at=NOW - timedelta(seconds=601), monitoring_paused=True)
+    assert _state(db, SourceRef("device", device_id=active.id)).is_stale(NOW)
+    assert not _state(db, SourceRef("device", device_id=paused.id)).is_stale(NOW)
+
+
+def test_service_freshness_uses_completion_time_instead_of_device_ping_time():
+    db = make_session()
+    device = _device(db, ago=700)
+    target = seed_service_check(db, device.id)
+    observed = NOW - timedelta(seconds=2)
+    _history(db, device, ago=700, ports=[{"target_id": target.id, "open": True, "observed_at": observed.isoformat()}])
+    state = _state(db, SourceRef("service_check", device_id=device.id, port_target_id=target.id))
+    assert state.observed_at == observed
+    assert item_state(state, False, False, NOW) == "operational"

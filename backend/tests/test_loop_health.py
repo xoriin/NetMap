@@ -63,3 +63,33 @@ def test_super_admin_status_includes_monitoring_warnings(monkeypatch):
     Base.metadata.create_all(engine)
     with sessionmaker(bind=engine)() as db:
         assert admin.get_runtime_security(None, db).monitoring == ["Device checks have stopped."]
+
+
+def test_independent_watchdog_delivers_once_and_rearms_after_recovery(monkeypatch, caplog):
+    watcher = loop_health.MonitoringWatchdog()
+    message = ["Monitoring updates are about to expire"]
+    delivered = []
+    monkeypatch.setattr(loop_health, "watchdog", watcher)
+    monkeypatch.setattr(loop_health, "_loops", [])
+    monkeypatch.setattr(loop_health, "_page_warning", lambda now: message[0])
+
+    def send(text):
+        delivered.append(text)
+        return True
+
+    monkeypatch.setattr(loop_health, "_email_operators", send)
+    watcher.check()
+    watcher._delivery.join(2)
+    watcher.check()
+    assert delivered == message
+    assert loop_health.warnings() == message
+    assert len([r for r in caplog.records if r.levelno == logging.ERROR]) == 1
+
+    message[0] = None
+    watcher.check()
+    assert loop_health.warnings() == []
+    message[0] = "Monitoring updates are delayed again"
+    watcher.check()
+    watcher._delivery.join(2)
+    assert delivered[-1] == message[0]
+    assert len(delivered) == 2

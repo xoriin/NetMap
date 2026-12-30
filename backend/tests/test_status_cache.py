@@ -479,11 +479,14 @@ def test_device_loop_calls_notify_after_commit(factory, monkeypatch):
     assert worker._check()
 
     notify = [entry for entry in log if entry[0] == "notify"]
-    assert notify == [("notify", 0, ["device:1", "device:2", "service:1:1", "service:1:2", "service:2:1"])]
-    assert log.index(notify[0]) > max(i for i, entry in enumerate(log) if entry[0] == "commit")
+    assert all(entry[1] == 0 for entry in notify)
+    assert sorted(key for _, _, keys in notify for key in keys) == [
+        "device:1", "device:2", "service:1:1", "service:1:2", "service:2:1",
+    ]
+    assert all(log[i - 1][0] == "commit" for i, entry in enumerate(log) if entry[0] == "notify")
 
 
-def test_monitor_loop_calls_notify_after_phase_three_commit(factory, monkeypatch):
+def test_monitor_loop_calls_notify_after_observation_commit(factory, monkeypatch):
     log = []
     with factory() as db:
         db.add(Monitor(
@@ -504,7 +507,7 @@ def test_monitor_loop_calls_notify_after_phase_three_commit(factory, monkeypatch
 
     notify = [entry for entry in log if entry[0] == "notify"]
     assert notify == [("notify", 0, ["monitor:7"])]
-    assert log.index(notify[0]) > max(i for i, entry in enumerate(log) if entry[0] == "commit")
+    assert log[log.index(notify[0]) - 1][0] == "commit"
 
 
 def test_build_in_flight_across_a_restore_cannot_publish(cache, factory, monkeypatch):

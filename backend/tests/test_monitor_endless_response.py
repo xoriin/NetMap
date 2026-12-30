@@ -17,13 +17,16 @@ def drip_server():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
             self.send_response(200)
-            self.end_headers()
+            if self.path == "/headers":
+                self.flush_headers()
+            else:
+                self.end_headers()
             chunks = 3 if self.path == "/slow" else 200
             try:
                 for _ in range(chunks):
                     if stop.wait(0.05):
                         return
-                    self.wfile.write(b".")
+                    self.wfile.write(b"X-Smoke: still running\r\n" if self.path == "/headers" else b".")
                     self.wfile.flush()
             except OSError:
                 pass
@@ -58,3 +61,12 @@ def test_slow_response_that_finishes_still_passes(drip_server):
     result = check_url(f"http://127.0.0.1:{drip_server}/slow", 0.1)
     assert result.open is True
     assert result.response_size_bytes == 3
+
+
+def test_whole_request_deadline_includes_response_headers(drip_server, monkeypatch):
+    monkeypatch.setattr(port_checker, "MIN_RESPONSE_SECONDS", 0.5)
+    started = time.monotonic()
+    result = check_url(f"http://127.0.0.1:{drip_server}/headers", 0.3)
+    assert time.monotonic() - started < 3
+    assert not result.open
+    assert "did not finish" in result.error

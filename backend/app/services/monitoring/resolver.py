@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import socket
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,7 +32,28 @@ class Lookup:
 _cache: dict[str, tuple[float, Lookup]] = {}
 _cache_lock = threading.Lock()
 # getaddrinfo cannot be cancelled, so a hung lookup is left behind in this pool.
-_pool = ThreadPoolExecutor(max_workers=24, thread_name_prefix="monitor-dns")
+_DNS_WORKERS = 24
+_pool = ThreadPoolExecutor(max_workers=_DNS_WORKERS, thread_name_prefix="monitor-dns")
+_dns_slots = threading.BoundedSemaphore(_DNS_WORKERS)
+
+
+def _start_lookup(*args, **kwargs) -> Future:
+    if not _dns_slots.acquire(blocking=False):
+        raise socket.gaierror(socket.EAI_AGAIN, UNAVAILABLE)
+    try:
+        future = _pool.submit(socket.getaddrinfo, *args, **kwargs)
+    except BaseException:
+        _dns_slots.release()
+        raise
+    future.add_done_callback(lambda _: _dns_slots.release())
+    return future
+
+
+class MonitoringEventLoop(asyncio.SelectorEventLoop):
+    """Keep uninterruptible system DNS calls inside the shared bounded pool."""
+
+    async def getaddrinfo(self, host, port, *, family=0, type=0, proto=0, flags=0):
+        return await asyncio.wrap_future(_start_lookup(host, port, family, type, proto, flags))
 
 
 def clear_cache() -> None:
@@ -60,7 +82,7 @@ def _lookup(hostname: str) -> Lookup:
         return Lookup((), error, datetime.now(timezone.utc))
 
     try:
-        infos = _pool.submit(socket.getaddrinfo, hostname, None, type=socket.SOCK_STREAM).result(LOOKUP_TIMEOUT_SECONDS)
+        infos = _start_lookup(hostname, None, type=socket.SOCK_STREAM).result(LOOKUP_TIMEOUT_SECONDS)
     except FutureTimeout:
         return failed(UNAVAILABLE)
     except socket.gaierror as exc:

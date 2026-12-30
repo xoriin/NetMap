@@ -18,7 +18,7 @@ from app.models.monitor import Monitor, MonitorCheckHistory
 from app.models.notification_delivery import NotificationDelivery
 from app.services.monitoring import loop_health
 from app.services.monitoring.port_checker import CheckResult, check_url, http_check_limit
-from app.services.monitoring.probe_runner import Probe, ProbeRunner
+from app.services.monitoring.probe_runner import Outcome, Probe, ProbeRunner
 from app.core.secrets import decrypt_secret
 from app.services.status_pages import events as status_page_events
 from app.services.notifications import (
@@ -73,7 +73,6 @@ class StandaloneMonitorService:
                 self.health.finished(next_within=ROUND_SECONDS)
             except Exception:
                 logger.exception("Standalone monitor tick failed")
-            loop_health.log_stalled()
             if self._stop.wait(TICK_SECONDS):
                 break
 
@@ -110,7 +109,7 @@ class StandaloneMonitorService:
             notif_settings = load_notification_settings(db)
             profiles = {
                 int(profile["id"]): profile
-                for profile in list_notification_profiles(db, redacted=False)
+                for profile in list_notification_profiles(db, redacted=False, migrate_legacy=False)
             }
             app_name = self._get_app_name(db)
         suppressed: set[str] = set()
@@ -134,10 +133,49 @@ class StandaloneMonitorService:
         evaluated = exits - existing
         exit_fired: set[int] = set()
 
-        # Phase 2 — probe and notify with no session open. `due` and `rules` are
-        # detached but still fully loaded, so reading their attributes is safe.
-        results: dict[int, object] = {}
-        outcomes = self._runner.run({
+        # Publish probe results before processing alerts, which may perform network I/O.
+        monitors_by_id = {monitor.id: monitor for monitor in due}
+        results: dict[int, CheckResult] = {}
+        monitor_states: dict[int, tuple[int, str | None]] = {}
+
+        def publish(batch: dict[tuple, Outcome]) -> None:
+            observed = {}
+            for (monitor_id, _), outcome in batch.items():
+                if outcome.error is not None:
+                    logger.error("Standalone monitor check raised for monitor %d", monitor_id, exc_info=outcome.error)
+                elif outcome.observed_at is not None:
+                    monitor = monitors_by_id[monitor_id]
+                    result = outcome.value or CheckResult(
+                        open=monitor.upside_down, error=None if monitor.upside_down else "Check did not finish in time",
+                    )
+                    observed[monitor_id] = (outcome.observed_at, result)
+            if not observed:
+                return
+            with SessionLocal() as db:
+                rows = db.scalars(select(Monitor).where(Monitor.id.in_(observed))).all()
+                for row in rows:
+                    at, result = observed[row.id]
+                    failures = 0 if result.open else row.consecutive_failures + 1
+                    new_status = "online" if result.open else "offline" if failures > row.max_retries else row.last_status
+                    monitor_states[row.id] = (failures, new_status)
+                    results[row.id] = result
+                    row.consecutive_failures, row.last_status, row.last_checked_at = failures, new_status, at
+                    if result.cert_expires_at is not None:
+                        row.last_cert_expires_at = result.cert_expires_at
+                        row.last_cert_issuer = result.cert_issuer
+                    db.add(MonitorCheckHistory(
+                        monitor_id=row.id, checked_at=at, status="online" if result.open else "offline",
+                        response_time_ms=round(result.response_time_ms, 2) if result.response_time_ms is not None else None,
+                        status_code=result.status_code, error=None if result.open else (result.error or "Check failed")[:255],
+                        assertion_detail=result.assertion_detail, response_size_bytes=result.response_size_bytes,
+                        cert_expires_at=result.cert_expires_at,
+                    ))
+                published_ids = [row.id for row in rows]
+                db.commit()
+            status_page_events.notify_sources_checked(SourceRef("monitor", monitor_id=monitor_id)
+                                                      for monitor_id in published_ids)
+
+        self._runner.run({
             (m.id, m.url): Probe(
                 partial(
                     check_url, m.url, m.timeout_seconds,
@@ -166,20 +204,8 @@ class StandaloneMonitorService:
                 endpoint_check_limit(m), f"The check of endpoint {m.name}",
             )
             for m in due
-        }, MAX_CHECK_WORKERS)
-        upside_down = {m.id for m in due if m.upside_down}
-        for (monitor_id, _), outcome in outcomes.items():
-            if outcome.timed_out:
-                inverted = monitor_id in upside_down
-                results[monitor_id] = CheckResult(open=inverted, error=None if inverted else "Check did not finish in time")
-            elif outcome.error is not None:
-                logger.error("Standalone monitor check raised for monitor %d", monitor_id, exc_info=outcome.error)
-            else:
-                results[monitor_id] = outcome.value
+        }, MAX_CHECK_WORKERS, publish)
 
-        history_rows = []
-        # monitor id -> (consecutive_failures, last_status) to persist in phase 3
-        monitor_states: dict[int, tuple[int, str | None]] = {}
         new_events: list[AlertEvent] = []
         new_deliveries: list[NotificationDelivery] = []
         rule_updates: list[tuple[int, datetime]] = []
@@ -218,17 +244,7 @@ class StandaloneMonitorService:
             if result is None:
                 continue
             was_status = monitor.last_status
-            raw_status = "online" if result.open else "offline"
-            failures = monitor.consecutive_failures
-            new_status = was_status
-            if result.open:
-                failures = 0
-                new_status = "online"
-            else:
-                failures += 1
-                if failures > monitor.max_retries:
-                    new_status = "offline"
-            monitor_states[monitor.id] = (failures, new_status)
+            failures, new_status = monitor_states[monitor.id]
             ref = SourceRef("monitor", monitor_id=monitor.id)
             snooze = snoozes.get(monitor.id)
             snooze_ended = snooze is not None and snooze.ended(now)
@@ -247,18 +263,6 @@ class StandaloneMonitorService:
                     logging.WARNING if new_status == "offline" else logging.INFO,
                     "Monitor %r is %s (was %s)", monitor.name, new_status, was_status or "unknown",
                 )
-
-            history_rows.append({
-                "monitor_id": monitor.id,
-                "checked_at": now,
-                "status": raw_status,
-                "response_time_ms": round(result.response_time_ms, 2) if result.response_time_ms is not None else None,
-                "status_code": result.status_code,
-                "error": None if result.open else (result.error or "Check failed")[:255],
-                "assertion_detail": result.assertion_detail,
-                "response_size_bytes": result.response_size_bytes,
-                "cert_expires_at": result.cert_expires_at,
-            })
 
             if was_status != "offline" and new_status == "offline":
                 for rule in rules:
@@ -329,24 +333,8 @@ class StandaloneMonitorService:
                 if snooze_ended and (not waiting or any(monitor_id == monitor.id for _, monitor_id in fired)):
                     settled[monitor.id] = snooze
 
-        # Phase 3 — one short write transaction for everything the tick produced.
+        # Persist alert bookkeeping separately from the already published observations.
         with SessionLocal() as db:
-            live_ids: set[int] = set()
-            for monitor_id, (failures, last_status) in monitor_states.items():
-                row = db.get(Monitor, monitor_id)
-                if row is None:  # deleted while the checks were running
-                    continue
-                live_ids.add(monitor_id)
-                row.consecutive_failures = failures
-                row.last_status = last_status
-                row.last_checked_at = now
-                result = results.get(monitor_id)
-                if result is not None and result.cert_expires_at is not None:
-                    row.last_cert_expires_at = result.cert_expires_at
-                    row.last_cert_issuer = result.cert_issuer
-            history_rows = [row for row in history_rows if row["monitor_id"] in live_ids]
-            if history_rows:
-                db.bulk_insert_mappings(MonitorCheckHistory, history_rows)
             for rule_id, triggered_at in rule_updates:
                 db_rule = db.get(AlertRule, rule_id)
                 if db_rule:
@@ -359,7 +347,6 @@ class StandaloneMonitorService:
             alert_snooze.settle(db, "monitor", settled)
             db.commit()
 
-        status_page_events.notify_sources_checked(SourceRef("monitor", monitor_id=m) for m in monitor_states)
         self._prune_history()
 
     def _prune_history(self) -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import errno
 import re
@@ -17,6 +18,8 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
+
+from app.services.monitoring.resolver import MonitoringEventLoop
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MIN_RESPONSE_SECONDS = 20.0
@@ -94,7 +97,11 @@ def check_port(
         return CheckResult(open=False, error=_network_error_message(exc))
 
 
-def check_url(
+def check_url(url: str, timeout: float = 10.0, **options: Any) -> CheckResult:
+    return asyncio.run(_check_url(url, timeout, **options), loop_factory=MonitoringEventLoop)
+
+
+async def _check_url(
     url: str,
     timeout: float = 10.0,
     *,
@@ -149,6 +156,7 @@ def check_url(
     if content_type and not any(name.lower() == "content-type" for name in request_headers):
         request_headers["Content-Type"] = content_type
 
+    limit = response_limit(timeout)
     temp_dir: tempfile.TemporaryDirectory[str] | None = None
     try:
         verify: bool | ssl.SSLContext = verify_tls
@@ -164,7 +172,7 @@ def check_url(
         if auth_type == "bearer" and bearer_token:
             request_headers["Authorization"] = f"Bearer {bearer_token}"
         if auth_type == "oauth2":
-            token, token_error = _oauth_token(
+            token, token_error = await _oauth_token(
                 oauth_token_url, oauth_client_id, oauth_client_secret, oauth_scopes,
                 oauth_audience, oauth_auth_method, timeout, verify, proxy_url,
             )
@@ -173,7 +181,7 @@ def check_url(
             request_headers["Authorization"] = f"Bearer {token}"
 
         started = time.monotonic()
-        with httpx.Client(
+        async with asyncio.timeout(limit), httpx.AsyncClient(
             verify=verify,
             cert=cert,
             proxy=proxy_url,
@@ -181,15 +189,12 @@ def check_url(
             max_redirects=max_redirects,
             timeout=httpx.Timeout(timeout),
         ) as client:
-            with client.stream(method, url, headers=request_headers, content=content, auth=auth) as response:
+            async with client.stream(method, url, headers=request_headers, content=content, auth=auth) as response:
                 # Read the certificate before the body: once a connection-close response is fully
                 # read the TLS stream is released and its certificate is no longer available.
                 cert_expires_at, cert_issuer = _certificate_info(response)
                 payload = bytearray()
-                limit = response_limit(timeout)
-                for chunk in response.iter_bytes():
-                    if time.monotonic() - started > limit:
-                        raise httpx.ReadTimeout(f"Response did not finish within {limit:g} seconds")
+                async for chunk in response.aiter_bytes():
                     if len(payload) + len(chunk) > MAX_RESPONSE_BYTES:
                         return CheckResult(
                             open=False,
@@ -227,6 +232,12 @@ def check_url(
                     cert_expires_at=cert_expires_at,
                     cert_issuer=cert_issuer,
                 )
+    except TimeoutError:
+        return CheckResult(
+            open=upside_down,
+            error=None if upside_down else f"Response did not finish within {limit:g} seconds",
+            assertion_detail="Inverted transport failure" if upside_down else None,
+        )
     except httpx.TooManyRedirects:
         return CheckResult(open=upside_down, error=None if upside_down else f"Exceeded {max_redirects} redirects")
     except (httpx.HTTPError, OSError, ValueError, ssl.SSLError) as exc:
@@ -258,7 +269,7 @@ def _build_ssl_context(
     return context
 
 
-def _oauth_token(
+async def _oauth_token(
     token_url: str | None,
     client_id: str | None,
     client_secret: str | None,
@@ -282,10 +293,19 @@ def _oauth_token(
     else:
         auth = (client_id, client_secret)
     try:
-        response = httpx.post(token_url, data=data, auth=auth, timeout=timeout, verify=verify, proxy=proxy_url)
-        response.raise_for_status()
-        token = response.json().get("access_token")
+        async with asyncio.timeout(timeout), httpx.AsyncClient(timeout=timeout, verify=verify, proxy=proxy_url) as client:
+            async with client.stream("POST", token_url, data=data, auth=auth) as response:
+                response.raise_for_status()
+                payload = bytearray()
+                async for chunk in response.aiter_bytes():
+                    if len(payload) + len(chunk) > MAX_RESPONSE_BYTES:
+                        return None, "OAuth2 token response exceeds the size limit"
+                    payload.extend(chunk)
+        decoded = json.loads(payload)
+        token = decoded.get("access_token") if isinstance(decoded, dict) else None
         return (str(token), None) if token else (None, "OAuth2 response did not contain an access token")
+    except TimeoutError:
+        return None, "OAuth2 token request timed out"
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         return None, f"OAuth2 token request failed: {exc}"[:255]
 

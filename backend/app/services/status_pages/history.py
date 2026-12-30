@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, aliased
 from app.models.device import Device
 from app.models.monitor import Monitor, MonitorCheckHistory
 from app.models.monitor_history import DeviceMonitorHistory
-from app.services.status_pages.sources import SERVICE_SCAN_ROWS, SourceRef, _utc, freshness_deadline
+from app.services.status_pages.sources import SERVICE_SCAN_ROWS, SourceRef, _utc, freshness_deadline, port_observed_at
 
 Health = Literal["healthy", "unhealthy", "unknown"]
 SpanHealth = Literal["healthy", "unhealthy", "unknown", "maintenance"]
@@ -84,6 +84,7 @@ def _port_map(row) -> dict[int, dict]:
 
 
 def _service_sample(at: datetime, entry: dict) -> Sample:
+    at = port_observed_at(entry, at)
     healthy = bool(entry.get("open"))
     response = _valid_response(entry.get("response_time_ms")) if healthy else None
     return Sample(at, "healthy" if healthy else "unhealthy", response, healthy)
@@ -209,7 +210,7 @@ class SampleConverter:
                 self._parsed[ref.device_id] = [(_utc(row.checked_at), _port_map(row)) for row in raw.service.get(ref.device_id, ())]
             found = [_service_sample(at, entries[ref.port_target_id])
                      for at, entries in self._parsed[ref.device_id] if ref.port_target_id in entries]
-        return _last_preceding(found, raw.start)
+        return _last_preceding([sample for sample in found if sample.at <= raw.end], raw.start)
 
     def points(self, ref: SourceRef) -> list[tuple[datetime, Health]]:
         if ref.kind != "device":

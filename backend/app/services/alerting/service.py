@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import partial
 
-from sqlalchemy import case, func, select
+from sqlalchemy import bindparam, case, func, select, update
 
 from app.db.retention import delete_rows_before
 from app.db.session import SessionLocal
@@ -26,7 +26,7 @@ from app.models.system_setting import SystemSetting
 from app.schemas.tools import PingRequest
 from app.services.monitoring import loop_health
 from app.services.monitoring.port_checker import CheckResult, check_port, http_check_limit
-from app.services.monitoring.probe_runner import Probe, ProbeRunner
+from app.services.monitoring.probe_runner import Outcome, Probe, ProbeRunner
 from app.services.monitoring.health import observed_health, observed_is_healthy
 from app.services.monitoring.resolver import resolve_hostname
 from app.services.status_pages import events as status_page_events
@@ -80,8 +80,7 @@ class AlertMonitorService:
         self._initialized = False
         self._check_lock = threading.Lock()
         self._last_pruned_at: datetime | None = None
-        self._device_runner = ProbeRunner("device")
-        self._port_runner = ProbeRunner("port")
+        self._runner = ProbeRunner("device")
         self.health = loop_health.LoopHealth("Device checks", active=self._live_ping_enabled)
 
     def start(self) -> None:
@@ -133,7 +132,6 @@ class AlertMonitorService:
             interval = self._get_interval()
             if finished:
                 self.health.finished(next_within=2 * interval)
-            loop_health.log_stalled()
             # The interval is a start-to-start cadence, not an extra delay after probes.
             remaining = max(0.0, interval - (time.monotonic() - started))
             if self._stop.wait(remaining):
@@ -175,7 +173,7 @@ class AlertMonitorService:
             notif_settings = load_notification_settings(db)
             profiles = {
                 int(profile["id"]): profile
-                for profile in list_notification_profiles(db, redacted=False)
+                for profile in list_notification_profiles(db, redacted=False, migrate_legacy=False)
             }
             app_name = self._get_app_name(db)
 
@@ -191,115 +189,116 @@ class AlertMonitorService:
             if pt.device_id is not None:
                 device_extra_ports.setdefault(pt.device_id, []).append(pt)
 
-        checked_at = datetime.now(timezone.utc)
-        current: dict[int, str] = {}
-        rtt_map: dict[int, float | None] = {}
-        probes: dict[int, ProbeResult] = {}
-        port_map: dict[int, list[dict]] = {}
-
-        outcomes = self._device_runner.run({
-            (device.id, device.monitored_hostname or device.ip_address): Probe(
-                partial(self._probe_device, device), DEVICE_PROBE_LIMIT_SECONDS, f"The check of {_device_label(device)}",
-            )
-            for device in devices
-        }, MONITOR_STATUS_WORKERS)
-        for (device_id, _), outcome in outcomes.items():
-            if outcome.error is not None:
-                logger.error("Probe thread raised for device %d", device_id, exc_info=outcome.error)
-            probe = outcome.value or ProbeResult("unknown")
-            probes[device_id] = probe
-            current[device_id] = probe.status
-            rtt_map[device_id] = probe.rtt_ms
-
-        lookup_failed = {device_id for device_id, probe in probes.items() if probe.lookup_error}
-
-        current_ports: dict[tuple[int, int], dict] = {}  # (device_id, target_id) -> latest result
-
-        port_probes: dict[tuple, Probe] = {}
-        port_targets_by_key: dict[tuple, tuple[int, DevicePortTarget]] = {}
-        for device in devices:
-            address = probes[device.id].address
-            if not address:
-                continue
-            for target in global_ports + device_extra_ports.get(device.id, []):
-                is_http = target.check_type in ("http", "https")
-                timeout = target.timeout_seconds if (is_http and target.timeout_seconds) else (HTTP_CHECK_TIMEOUT_SECONDS if is_http else 3.0 if target.check_type == "dhcp" else 2.0)
-                key = (device.id, target.id, address, target.port, target.check_type, target.http_path)
-                port_targets_by_key[key] = (device.id, target)
-                port_probes[key] = Probe(
-                    partial(
-                        check_port, address, target.port, timeout,
-                        protocol=target.check_type, http_path=target.http_path,
-                        http_method=target.http_method,
-                        expected_status_min=target.expected_status_min,
-                        expected_status_max=target.expected_status_max,
-                        verify_tls=target.verify_tls,
-                        follow_redirects=target.follow_redirects,
-                    ),
-                    port_check_limit(timeout), f"The {target.label} check on {_device_label(device)}",
-                )
-        for key, outcome in self._port_runner.run(port_probes, MONITOR_STATUS_WORKERS).items():
-            device_id, target = port_targets_by_key[key]
-            result = outcome.value or CheckResult(
-                open=False, error="Check did not finish in time" if outcome.timed_out else "Probe failed",
-            )
-            entry = {
-                "target_id": target.id,
-                "port": target.port,
-                "label": target.label,
-                "check_type": target.check_type,
-                "open": result.open,
-                "status": "open" if result.open else "closed",
-                "response_time_ms": round(result.response_time_ms, 2) if result.response_time_ms is not None else None,
-                "status_code": result.status_code,
-                "error": result.error,
-            }
-            port_map.setdefault(device_id, []).append(entry)
-            current_ports[(device_id, target.id)] = entry
-
-        target_order = {target.id: target.sort_order for target in port_targets}
-        for results in port_map.values():
-            results.sort(key=lambda item: (target_order.get(item["target_id"], 0), item["label"].casefold(), item["port"], item["target_id"]))
-
         from app.services.status_pages import maintenance
         from app.services.status_pages.sources import SourceRef
 
-        # Persist history and update device monitor_status
-        with SessionLocal() as db:
-            history_rows = []
-            device_updates = []
-            for device in devices:
-                status = current.get(device.id, "unknown")
-                history_rows.append({
-                    "device_id": device.id,
-                    "checked_at": checked_at,
-                    "status": status,
-                    "expected_status": device.expected_status or "online",
-                    "is_healthy": observed_is_healthy(status, device.expected_status),
-                    "rtt_ms": rtt_map.get(device.id),
-                    "port_results": json.dumps(port_map.get(device.id, [])),
-                })
-                update = {
-                    "id": device.id,
-                    "monitor_status": status,
-                    "last_monitored_at": checked_at,
-                }
-                probe = probes[device.id]
-                if probe.lookup_error:
-                    update["monitor_resolution_error"] = probe.lookup_error
-                elif probe.looked_up_at:
-                    update |= {
-                        "monitor_resolved_ip": probe.address,
-                        "monitor_resolved_at": probe.looked_up_at,
-                        "monitor_resolution_error": None,
-                    }
-                device_updates.append(update)
-            if history_rows:
-                db.bulk_insert_mappings(DeviceMonitorHistory, history_rows)
-            if device_updates:
-                db.bulk_update_mappings(Device, device_updates)
-            db.commit()
+        current: dict[int, str] = {}
+        rtt_map: dict[int, float | None] = {}
+        probes: dict[int, ProbeResult] = {}
+        lookup_failed: set[int] = set()
+        current_ports: dict[tuple[int, int], dict] = {}
+        device_map = {device.id: device for device in devices}
+        history_ids: dict[int, int] = {}
+        ports_by_device: dict[int, list[dict]] = {}
+        targets_by_key: dict[tuple, DevicePortTarget] = {}
+        target_order = {target.id: target.sort_order for target in port_targets}
 
+        def publish(batch: dict[tuple, Outcome]) -> dict[tuple, Probe]:
+            next_probes: dict[tuple, Probe] = {}
+            pending_history: list[DeviceMonitorHistory] = []
+            updates: list[dict] = []
+            changed_ports: set[int] = set()
+            refs: list[SourceRef] = []
+            for key, outcome in batch.items():
+                kind, device_id, *_ = key
+                at = outcome.observed_at
+                if kind == "port":
+                    if at is None:
+                        continue
+                    target = targets_by_key[key]
+                    result = outcome.value or CheckResult(
+                        open=False, error="Check did not finish in time" if outcome.timed_out else "Probe failed",
+                    )
+                    entry = {
+                        "target_id": target.id,
+                        "port": target.port,
+                        "label": target.label,
+                        "check_type": target.check_type,
+                        "open": result.open,
+                        "status": "open" if result.open else "closed",
+                        "response_time_ms": round(result.response_time_ms, 2) if result.response_time_ms is not None else None,
+                        "status_code": result.status_code,
+                        "error": result.error,
+                        "observed_at": at.isoformat(),
+                    }
+                    current_ports[(device_id, target.id)] = entry
+                    ports_by_device.setdefault(device_id, []).append(entry)
+                    changed_ports.add(device_id)
+                    refs.append(SourceRef("service_check", device_id=device_id, port_target_id=target.id))
+                    continue
+
+                device = device_map[device_id]
+                if outcome.error is not None:
+                    logger.error("Probe thread raised for device %d", device_id, exc_info=outcome.error)
+                probe = outcome.value or ProbeResult("unknown")
+                probes[device_id] = probe
+                current[device_id], rtt_map[device_id] = probe.status, probe.rtt_ms
+                if at is None or probe.lookup_error:
+                    lookup_failed.add(device_id)
+                if at is None:
+                    continue
+                pending_history.append(DeviceMonitorHistory(
+                    device_id=device_id, checked_at=at, status=probe.status,
+                    expected_status=device.expected_status or "online",
+                    is_healthy=observed_is_healthy(probe.status, device.expected_status), rtt_ms=probe.rtt_ms,
+                ))
+                values = {"id": device_id, "monitor_status": probe.status, "last_monitored_at": at}
+                if probe.lookup_error:
+                    values["monitor_resolution_error"] = probe.lookup_error
+                elif probe.looked_up_at:
+                    values.update(monitor_resolved_ip=probe.address, monitor_resolved_at=probe.looked_up_at,
+                                  monitor_resolution_error=None)
+                updates.append(values)
+                refs.append(SourceRef("device", device_id=device_id))
+
+                if probe.address:
+                    for target in global_ports + device_extra_ports.get(device_id, []):
+                        port_key = ("port", device_id, target.id, probe.address, target.port, target.check_type, target.http_path)
+                        targets_by_key[port_key] = target
+                        next_probes[port_key] = self._port_probe(device, target, probe.address)
+
+            with SessionLocal() as db:
+                if updates:
+                    live_ids = set(db.scalars(select(Device.id).where(Device.id.in_([row["id"] for row in updates]))))
+                    db.bulk_update_mappings(Device, [row for row in updates if row["id"] in live_ids])
+                    saved = [row for row in pending_history if row.device_id in live_ids]
+                    db.add_all(saved)
+                    db.flush()
+                    history_ids.update((row.device_id, row.id) for row in saved)
+                port_updates = []
+                for device_id in changed_ports:
+                    if device_id not in history_ids:
+                        continue
+                    entries = ports_by_device[device_id]
+                    entries.sort(key=lambda item: (target_order[item["target_id"]], item["label"].casefold(), item["port"], item["target_id"]))
+                    port_updates.append({"history_id": history_ids[device_id], "results": json.dumps(entries)})
+                if port_updates:
+                    table = DeviceMonitorHistory.__table__
+                    db.execute(update(table).where(table.c.id == bindparam("history_id")).values(
+                        port_results=bindparam("results"),
+                    ), port_updates)
+                db.commit()
+            status_page_events.notify_sources_checked(refs)
+            return {key: probe for key, probe in next_probes.items() if key[1] in history_ids}
+
+        self._runner.run({
+            ("device", device.id, device.monitored_hostname or device.ip_address): Probe(
+                partial(self._probe_device, device), DEVICE_PROBE_LIMIT_SECONDS, f"The check of {_device_label(device)}",
+            )
+            for device in devices
+        }, MONITOR_STATUS_WORKERS, publish)
+
+        checked_at = datetime.now(timezone.utc)
         suppressed: set[str] = set()
         exits: set[str] = set()
         try:
@@ -317,10 +316,6 @@ class AlertMonitorService:
         except Exception:
             logger.exception("Could not read alert snoozes; snoozed devices can alert this cycle")
 
-        status_page_events.notify_sources_checked([
-            *(SourceRef("device", device_id=device.id) for device in devices),
-            *(SourceRef("service_check", device_id=d, port_target_id=t) for d, t in current_ports),
-        ])
         self._prune_history()
 
         known_ports_now = {key: entry["open"] for key, entry in current_ports.items()}
@@ -356,7 +351,6 @@ class AlertMonitorService:
             self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
             return
 
-        device_map = {d.id: d for d in devices}
         now = checked_at
 
         rule_updates: list[tuple[int, datetime]] = []
@@ -570,6 +564,24 @@ class AlertMonitorService:
                 db.commit()
 
         self._remember(current, current_health, known_ports_now, scoped_device_id, lookup_failed)
+
+    @staticmethod
+    def _port_probe(device: Device, target: DevicePortTarget, address: str) -> Probe:
+        if target.check_type in ("http", "https"):
+            timeout = target.timeout_seconds or HTTP_CHECK_TIMEOUT_SECONDS
+            limit = port_check_limit(timeout)
+        else:
+            timeout = 3.0 if target.check_type == "dhcp" else 2.0
+            limit = timeout + 5
+        return Probe(
+            partial(
+                check_port, address, target.port, timeout,
+                protocol=target.check_type, http_path=target.http_path, http_method=target.http_method,
+                expected_status_min=target.expected_status_min, expected_status_max=target.expected_status_max,
+                verify_tls=target.verify_tls, follow_redirects=target.follow_redirects,
+            ),
+            limit, f"The {target.label} check on {_device_label(device)}",
+        )
 
     def _probe_device(self, device: Device) -> ProbeResult:
         hostname = device.monitored_hostname

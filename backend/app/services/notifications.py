@@ -227,10 +227,13 @@ def save_notification_setting(db: Session, key: str, value: str) -> None:
         db.add(SystemSetting(key=key, value=stored_value, updated_at=now))
 
 
-def list_notification_profiles(db: Session, *, redacted: bool = True) -> list[dict[str, Any]]:
+def list_notification_profiles(
+    db: Session, *, redacted: bool = True, migrate_legacy: bool = True,
+) -> list[dict[str, Any]]:
     from app.models.notification_profile import NotificationProfile
 
-    _ensure_legacy_notification_profiles(db)
+    if migrate_legacy:
+        _ensure_legacy_notification_profiles(db)
     profiles = db.scalars(select(NotificationProfile).order_by(NotificationProfile.name)).all()
     return [_profile_to_dict(profile, redacted=redacted) for profile in profiles]
 

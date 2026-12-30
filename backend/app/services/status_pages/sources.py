@@ -77,6 +77,19 @@ class CurrentState:
     response_ms: float | None
     interval_seconds: int
     schedule_seconds: int | None = None
+    expected_since: datetime | None = None
+
+    @property
+    def observation_deadline(self) -> datetime | None:
+        if self.fresh_until is not None:
+            return self.fresh_until
+        if self.expected_since is not None:
+            return freshness_deadline(self.expected_since, self.interval_seconds)
+        return None
+
+    def is_stale(self, now: datetime) -> bool:
+        deadline = self.observation_deadline
+        return deadline is not None and _utc(now) > deadline
 
     @property
     def schedule_interval(self) -> int:
@@ -106,11 +119,11 @@ def _device_interval(db: Session) -> int:
 
 def _state(
     ref: SourceRef, health: Health, observed_at: datetime | None, response_ms: float | None, interval: int,
-    schedule: int | None = None,
+    schedule: int | None = None, *, expected_since: datetime | None = None,
 ) -> CurrentState:
     observed_at = _utc(observed_at)
     if observed_at is None:
-        return CurrentState(ref, "unknown", None, None, None, interval, schedule)
+        return CurrentState(ref, "unknown", None, None, None, interval, schedule, expected_since)
     return CurrentState(ref, health, observed_at, freshness_deadline(observed_at, interval), response_ms, interval, schedule)
 
 
@@ -194,7 +207,19 @@ def _port_entry(row, target_id: int) -> dict | None:
     return None
 
 
-def load_current_states(db: Session, refs: Iterable[SourceRef], now: datetime) -> dict[SourceRef, CurrentState]:
+def port_observed_at(entry: dict, legacy_timestamp: datetime) -> datetime:
+    timestamp = entry.get("observed_at")
+    if isinstance(timestamp, str):
+        try:
+            return _utc(datetime.fromisoformat(timestamp))
+        except ValueError:
+            pass
+    return _utc(legacy_timestamp)
+
+
+def load_current_states(
+    db: Session, refs: Iterable[SourceRef], now: datetime, *, include_response: bool = True,
+) -> dict[SourceRef, CurrentState]:
     refs = set(refs)
     interval = _device_interval(db)
     states: dict[SourceRef, CurrentState] = {}
@@ -203,7 +228,10 @@ def load_current_states(db: Session, refs: Iterable[SourceRef], now: datetime) -
     devices = {d.id: d for d in db.scalars(select(Device).where(Device.id.in_(device_ids)))} if device_ids else {}
 
     device_refs = [r for r in refs if r.kind == "device"]
-    rtts = _latest_device_rtt(db, {r.device_id for r in device_refs if _device_usable(devices.get(r.device_id))})
+    rtts = (
+        _latest_device_rtt(db, {r.device_id for r in device_refs if _device_usable(devices.get(r.device_id))})
+        if include_response else {}
+    )
     for ref in device_refs:
         device = devices.get(ref.device_id)
         if not _device_usable(device):
@@ -211,7 +239,7 @@ def load_current_states(db: Session, refs: Iterable[SourceRef], now: datetime) -
             continue
         rtt = rtts.get(device.id)
         health = observed_health(device.monitor_status, device.expected_status)
-        states[ref] = _state(ref, health, device.last_monitored_at, rtt, interval)
+        states[ref] = _state(ref, health, device.last_monitored_at, rtt, interval, expected_since=device.created_at)
 
     service_refs = [r for r in refs if r.kind == "service_check"]
     if service_refs:
@@ -229,12 +257,13 @@ def load_current_states(db: Session, refs: Iterable[SourceRef], now: datetime) -
             if ref not in valid:
                 states[ref] = _state(ref, "unknown", None, None, interval)
                 continue
-            states[ref] = _service_state(ref, history_by_device[ref.device_id], interval)
+            expected_since = max(_utc(devices[ref.device_id].created_at), _utc(targets[ref.port_target_id].created_at))
+            states[ref] = _service_state(ref, history_by_device[ref.device_id], interval, expected_since=expected_since)
 
     monitor_refs = [r for r in refs if r.kind == "monitor"]
     if monitor_refs:
         monitors = {m.id: m for m in db.scalars(select(Monitor).where(Monitor.id.in_({r.monitor_id for r in monitor_refs})))}
-        latest_rows = _latest_monitor_response(db, {m.id for m in monitors.values() if m.enabled})
+        latest_rows = (_latest_monitor_response(db, {m.id for m in monitors.values() if m.enabled}) if include_response else {})
         for ref in monitor_refs:
             monitor = monitors.get(ref.monitor_id)
             if monitor is None or not monitor.enabled:
@@ -246,20 +275,21 @@ def load_current_states(db: Session, refs: Iterable[SourceRef], now: datetime) -
             response_ms = response if status == "online" else None
             states[ref] = _state(
                 ref, health, monitor.last_checked_at, response_ms, monitor_interval, monitor.check_interval_seconds,
+                expected_since=monitor.created_at,
             )
 
     return states
 
 
-def _service_state(ref: SourceRef, rows: list, interval: int) -> CurrentState:
+def _service_state(ref: SourceRef, rows: list, interval: int, *, expected_since: datetime) -> CurrentState:
     for row in rows:
         entry = _port_entry(row, ref.port_target_id)
         if entry is None:
             continue
         health: Health = "healthy" if entry.get("open") else "unhealthy"
         response = entry.get("response_time_ms")
-        return _state(ref, health, row.checked_at, response if isinstance(response, (int, float)) else None, interval)
-    return _state(ref, "unknown", None, None, interval)
+        return _state(ref, health, port_observed_at(entry, row.checked_at), response if isinstance(response, (int, float)) else None, interval)
+    return _state(ref, "unknown", None, None, interval, expected_since=expected_since)
 
 
 def rtt_above(rule: AlertRule, rtt_ms: float | None) -> bool:
@@ -375,7 +405,7 @@ def pages_with_items(db: Session, *conditions) -> list[int]:
 def item_state(state: CurrentState, degraded: bool, in_maintenance: bool, now: datetime) -> ItemState:
     if in_maintenance:
         return "maintenance"
-    if state.health == "unknown" or state.fresh_until is None or _utc(now) > state.fresh_until:
+    if state.health == "unknown" or state.fresh_until is None or state.is_stale(now):
         return "unknown"
     if state.health == "unhealthy":
         return "down"
