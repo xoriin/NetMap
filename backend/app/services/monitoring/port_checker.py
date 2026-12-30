@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import httpx
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+MIN_RESPONSE_SECONDS = 20.0
 
 
 def _network_error_message(exc: OSError) -> str:
@@ -176,7 +177,10 @@ def check_url(
                 # read the TLS stream is released and its certificate is no longer available.
                 cert_expires_at, cert_issuer = _certificate_info(response)
                 payload = bytearray()
+                limit = max(timeout, MIN_RESPONSE_SECONDS)
                 for chunk in response.iter_bytes():
+                    if time.monotonic() - started > limit:
+                        raise httpx.ReadTimeout(f"Response did not finish within {limit:g} seconds")
                     if len(payload) + len(chunk) > MAX_RESPONSE_BYTES:
                         return CheckResult(
                             open=False,
