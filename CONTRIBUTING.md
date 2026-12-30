@@ -203,6 +203,8 @@ ready.
 
 ## Bugs and feature requests
 
+For questions and setup help, use [Discussions](https://github.com/xoriin/netmap/discussions).
+
 Open an [issue](https://github.com/xoriin/netmap/issues) with the version, steps to
 reproduce, expected behaviour and relevant logs. For feature requests, describe
 the use case and what you want to achieve.

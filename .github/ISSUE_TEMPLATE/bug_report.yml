@@ -1,0 +1,83 @@
+name: Bug report
+description: Something in NetMap is broken or not doing what it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. The version and logs help the most, so please don't skip those.
+
+        **Issues are public.** Remove passwords, keys, public IP addresses and anything else private first. For a security problem, [report it privately](https://github.com/xoriin/NetMap/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead? Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      placeholder: |
+        1. Go to Monitoring
+        2. Click ...
+        3. See the error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NetMap version
+      placeholder: "1.8.4"
+    validations:
+      required: true
+  - type: input
+    id: previous-version
+    attributes:
+      label: Did it work in an earlier version?
+      description: If it started after an update, which version did you update from?
+      placeholder: "Yes, it worked in 1.8.2"
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run NetMap?
+      options:
+        - Docker Compose
+        - Docker run
+        - Portainer
+        - Unraid
+        - Synology or another NAS
+        - Kubernetes
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: access
+    attributes:
+      label: How do you open it?
+      description: Directly by IP address, or through a reverse proxy? If you use a proxy, which one?
+      placeholder: "https, through Nginx Proxy Manager"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Copy anything from around the time it happened from **Admin → Logs**, or from `docker logs <container name>`. If there is nothing there, say so.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: monitoring
+    attributes:
+      label: For monitoring or status page problems
+      description: Skip this for anything else.
+      placeholder: |
+        Is live ping on in Admin?
+        Which port checks do the devices have (TCP, HTTP, HTTPS)?
+        What does "last checked" say on an affected device?
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      description: Only needed if something looks wrong on screen.
+      placeholder: "Firefox on Windows, or Safari on iPhone"

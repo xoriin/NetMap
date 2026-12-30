@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or setup help
+    url: https://github.com/xoriin/NetMap/discussions
+    about: Ask here if you need a hand or aren't sure it's a bug.
+  - name: Documentation
+    url: https://docs.netmap.dev
+    about: Installation, settings and how each feature works.
+  - name: Security problem
+    url: https://github.com/xoriin/NetMap/security/advisories/new
+    about: Report it privately, not in a public issue.
