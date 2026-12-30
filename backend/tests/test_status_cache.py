@@ -250,7 +250,7 @@ def test_concurrent_requests_trigger_one_build(cache, factory, monkeypatch, tmp_
     assert cache.get(page_id, "public", datetime.now(timezone.utc)) is not None
 
 
-def test_notification_during_build_rebuilds_once_after(cache, factory, monkeypatch):
+def test_notification_during_build_rebuilds_once_after_the_gap(cache, factory, monkeypatch):
     with factory() as db:
         device = seed_device(db)
     ref = SourceRef("device", device_id=device.id)
@@ -274,6 +274,10 @@ def test_notification_during_build_rebuilds_once_after(cache, factory, monkeypat
     cache.sources_checked([ref])
     release.set()
     worker.join(5)
+    assert calls == [page_id]
+    after_gap = cache_module._now() + cache._check_gap()
+    assert cache.run_timer_once(after_gap) == [page_id]
+    cache.drain(now=after_gap)
     assert calls == [page_id, page_id]
     assert cache.pending() == []
 
@@ -447,6 +451,68 @@ def test_slow_builds_start_earlier(cache, factory, monkeypatch):
     assert cache._due_at(snap) == T0 + timedelta(seconds=22)
     cache._batch_seconds = 60.0
     assert cache._due_at(snap) == T0 + timedelta(seconds=15)
+
+
+def _fixed_clock(monkeypatch):
+    clock = [T0]
+    monkeypatch.setattr(cache_module, "_now", lambda: clock[0])
+    return clock
+
+
+def test_check_results_rebuild_a_page_at_most_once_per_gap(cache, factory, monkeypatch):
+    clock = _fixed_clock(monkeypatch)
+    ref = SourceRef("device", device_id=1)
+    page_id = _seed(factory, items=[(ref, "Router")])
+    cache.load_registry()
+    cache.drain(now=T0)
+    for second in (1, 2, 4):
+        clock[0] = T0 + timedelta(seconds=second)
+        cache.sources_checked([ref])
+        assert cache.pending() == []
+    assert cache.timer_delay(clock[0]) == pytest.approx(1.0)
+    assert cache.run_timer_once(T0 + timedelta(seconds=4.9)) == []
+    due = T0 + timedelta(seconds=5)
+    assert cache.run_timer_once(due) == [page_id]
+    cache.drain(now=due)
+    assert cache.run_timer_once(due) == []
+    clock[0] = due + timedelta(seconds=6)
+    cache.sources_checked([ref])
+    assert cache.pending() == [page_id]
+
+
+def test_results_during_a_build_are_picked_up_after_the_gap(cache, factory, monkeypatch):
+    clock = _fixed_clock(monkeypatch)
+    ref = SourceRef("device", device_id=1)
+    page_id = _seed(factory, items=[(ref, "Router")])
+    cache.load_registry()
+    batch = cache._take(block=False)
+    cache.sources_checked([ref])
+    cache._finish(batch)
+    assert cache.pending() == []
+    clock[0] = T0 + timedelta(seconds=5)
+    assert cache.run_timer_once(clock[0]) == [page_id]
+
+
+def test_edits_rebuild_at_once_and_cover_waiting_results(cache, factory, monkeypatch):
+    clock = _fixed_clock(monkeypatch)
+    ref = SourceRef("device", device_id=1)
+    page_id = _seed(factory, items=[(ref, "Router")])
+    cache.load_registry()
+    cache.drain(now=T0)
+    clock[0] = T0 + timedelta(seconds=1)
+    cache.sources_checked([ref])
+    cache.invalidate_pages([page_id])
+    assert cache.pending() == [page_id]
+    cache.drain(now=clock[0])
+    assert cache.run_timer_once(T0 + timedelta(seconds=5)) == []
+
+
+def test_slow_pages_wait_longer_between_check_rebuilds(cache):
+    assert cache._check_gap() == timedelta(seconds=5)
+    cache._batch_seconds = 4.0
+    assert cache._check_gap() == timedelta(seconds=8)
+    cache._batch_seconds = 60.0
+    assert cache._check_gap() == timedelta(seconds=15)
 
 
 def test_timer_retries_missing_snapshots_but_not_in_a_tight_loop(cache, factory, monkeypatch):

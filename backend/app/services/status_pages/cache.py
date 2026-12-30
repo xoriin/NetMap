@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 TIMER_SECONDS = 15
 REFRESH_LEAD = timedelta(seconds=2)
 MAX_REFRESH_LEAD = MAX_VALIDITY / 2
+MIN_CHECK_GAP = timedelta(seconds=5)
+MAX_CHECK_GAP = timedelta(seconds=15)
 MIN_TIMER_WAIT = 0.05
 JOIN_TIMEOUT = 10
 PRUNE_INTERVAL = timedelta(hours=24)
@@ -82,6 +84,7 @@ class StatusSnapshotCache:
         self._building: set[int] = set()
         self._dirty: set[int] = set()
         self._retry_at: dict[int, datetime] = {}
+        self._check_due: dict[int, datetime] = {}
         self._threads: list[threading.Thread] = []
         self._stop = threading.Event()
         self._wake = threading.Event()
@@ -162,6 +165,7 @@ class StatusSnapshotCache:
             self._checked.clear()
             self._dirty.clear()
             self._retry_at.clear()
+            self._check_due.clear()
             self._sources, self._page_sources = defaultdict(set), {}
             self.ready = False
         self.history.clear()
@@ -221,7 +225,12 @@ class StatusSnapshotCache:
                 self._retry_at.pop(page_id, None)
                 self._enqueue(page_id, dirty=True)
 
+    def _check_gap(self) -> timedelta:
+        return min(MAX_CHECK_GAP, max(MIN_CHECK_GAP, timedelta(seconds=2 * self._batch_seconds)))
+
     def sources_checked(self, refs: Iterable[SourceRef]) -> None:
+        """Rebuild the pages showing these sources, but no page more often than the check gap."""
+        now = _now()
         with self._lock:
             if not self.ready:
                 return
@@ -231,7 +240,21 @@ class StatusSnapshotCache:
                     continue
                 self._checked[ref] = None
                 for page_id in pages:
-                    self._enqueue(page_id, dirty=True)
+                    if page_id in self._queue or page_id in self._check_due:
+                        continue
+                    due = self._next_check_build(page_id, now)
+                    if due <= now:
+                        self._enqueue(page_id, dirty=True)
+                    else:
+                        self._check_due[page_id] = due
+                        self._wake.set()
+
+    def _next_check_build(self, page_id: int, now: datetime) -> datetime:
+        if page_id in self._building:
+            return now + self._check_gap()
+        entry = self._by_id[page_id]
+        snap = self._snapshots.get((page_id, entry.visibility))
+        return now if snap is None else snap.generated_at + self._check_gap()
 
     def pending(self) -> list[int]:
         with self._lock:
@@ -244,6 +267,7 @@ class StatusSnapshotCache:
     def build_now(self, page_id: int, now: datetime | None = None) -> bool:
         with self._lock:
             self._queue.pop(page_id, None)
+            self._check_due.pop(page_id, None)
         cycle = self.history.cycle(SessionLocal, capped=True)
         try:
             return self._build(page_id, now or _now(), cycle)
@@ -273,6 +297,11 @@ class StatusSnapshotCache:
                     due.append(page_id)
             for page_id in due:
                 self._enqueue(page_id, dirty=False)
+            for page_id in [p for p, at in self._check_due.items() if at <= now]:
+                del self._check_due[page_id]
+                self._enqueue(page_id, dirty=True)
+                if page_id not in due:
+                    due.append(page_id)
             return due
 
     def refresh_long(self, now: datetime | None = None) -> bool:
@@ -294,7 +323,7 @@ class StatusSnapshotCache:
 
     def timer_delay(self, now: datetime) -> float:
         with self._lock:
-            times = []
+            times = list(self._check_due.values())
             for page_id, entry in self._by_id.items():
                 if page_id in self._queue or page_id in self._building:
                     continue
@@ -326,6 +355,7 @@ class StatusSnapshotCache:
         self._queue.pop(page_id, None)
         self._dirty.discard(page_id)
         self._retry_at.pop(page_id, None)
+        self._check_due.pop(page_id, None)
         return entry
 
     def _set_sources(self, page_id: int, keys: set[str]) -> None:
@@ -359,6 +389,8 @@ class StatusSnapshotCache:
                 return []
             batch, self._queue = list(self._queue), {}
             self._building = set(batch)
+            for page_id in batch:
+                self._check_due.pop(page_id, None)
             return batch
 
     def _finish(self, batch: list[int]) -> None:
