@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  # Keep the bot's summary in its own comment, out of the pull request description.
+  high_level_summary: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: ["^test$"]
+    ignore_usernames: ["dependabot[bot]"]
+  # Fixes are committed by hand, so the bot does not push any.
+  finishing_touches:
+    unit_tests: { enabled: false }
+    autofix: { enabled: false }
+    fix_ci: { enabled: false }
+    resolve_merge_conflict: { enabled: false }
+  path_filters:
+    - "!**/package-lock.json"
+    - "!backend/uv.lock"
+  path_instructions:
+    - path: "backend/**"
+      instructions: >-
+        Database changes must work on fresh installs and upgrades, and keep existing data.
+        Avoid SQL that only one database supports. Background checks need a time limit and
+        must not hold each other up. Never return or log secrets.
+    - path: "frontend/**"
+      instructions: >-
+        Use the shared nm-* classes, components and theme tokens instead of new styling.
+        Check light and dark themes, phone widths and keyboard use.
+    - path: ".github/workflows/**"
+      instructions: >-
+        Keep token permissions as small as possible and never expose secrets to pull requests from forks.
