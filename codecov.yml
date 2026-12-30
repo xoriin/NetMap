@@ -1,0 +1,14 @@
+# Coverage is information only; it never fails a build.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+comment:
+  require_changes: true
+# The report names files from inside backend/app.
+fixes:
+  - "::backend/app/"

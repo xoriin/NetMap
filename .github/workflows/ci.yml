@@ -2,6 +2,9 @@ name: Tests
 
 on:
   workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
   workflow_dispatch:
 
 permissions:
@@ -11,6 +14,8 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    env:
+      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     defaults:
       run:
         working-directory: backend
@@ -24,7 +29,17 @@ jobs:
       - name: Run Ruff
         run: uv run --locked --extra dev ruff check .
       - name: Run pytest
-        run: uv run --locked --extra dev pytest tests -q
+        env:
+          COVERAGE_CORE: sysmon
+        run: uv run --locked --extra dev --with pytest-cov==7.1.0 pytest tests -q --cov=app --cov-report=xml
+      - name: Send coverage to Codecov
+        if: env.HAS_CODECOV_TOKEN == 'true'
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: backend/coverage.xml
+          disable_search: true
+          fail_ci_if_error: false
 
   frontend:
     name: Frontend build and browser tests

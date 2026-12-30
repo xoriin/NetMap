@@ -33,6 +33,8 @@ env:
 jobs:
   tests:
     uses: ./.github/workflows/ci.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   release-guard:
     name: Release readiness
