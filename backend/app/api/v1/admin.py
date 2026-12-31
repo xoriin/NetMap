@@ -97,6 +97,7 @@ DEFAULTS: dict[str, str] = {
     "backup_date_format": "yyyy-MM-dd",
     "totp_required": "off",
     "new_device_alerts_enabled": "true",
+    "monitoring_delay_emails_enabled": "false",
     "notice_feed_enabled": "true",
 }
 
@@ -441,6 +442,15 @@ def update_settings(
                 detail=f"enabled={str(updates['new_device_alerts_enabled']).lower()}",
             )
         updates["new_device_alerts_enabled"] = str(updates["new_device_alerts_enabled"]).lower()
+    if updates.get("monitoring_delay_emails_enabled") is not None:
+        if updates["monitoring_delay_emails_enabled"] != (load_settings(db)["monitoring_delay_emails_enabled"] == "true"):
+            write_audit(
+                db,
+                action="admin.monitoring_delay_emails_changed",
+                actor_user_id=current_user.id,
+                detail=f"enabled={str(updates['monitoring_delay_emails_enabled']).lower()}",
+            )
+        updates["monitoring_delay_emails_enabled"] = str(updates["monitoring_delay_emails_enabled"]).lower()
     if updates.get("notice_feed_enabled") is not None:
         if updates["notice_feed_enabled"] != (load_settings(db)["notice_feed_enabled"] == "true"):
             write_audit(

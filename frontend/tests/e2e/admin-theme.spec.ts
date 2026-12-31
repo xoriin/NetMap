@@ -381,6 +381,34 @@ test("Security sends only the new sign-in email switch when it is toggled", asyn
   await expect(box).not.toBeChecked();
 });
 
+test("Notifications turns monitoring warning emails on, and back off when saving fails", async ({ page }) => {
+  await setupAdminMocks(page);
+  const puts: Array<Record<string, unknown>> = [];
+  let fail = false;
+  let settings: Record<string, unknown> = { totp_required: "off" };
+  await page.route("**/api/v1/admin/settings", (route) => {
+    if (route.request().method() === "PUT") {
+      if (fail) return route.fulfill({ status: 500, json: { detail: "Database is locked" } });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      puts.push(body);
+      settings = { ...settings, ...body };
+    }
+    return route.fulfill({ json: settings });
+  });
+  await page.goto("/admin#notifications");
+  const box = page.getByRole("region", { name: "Monitoring Warnings" }).getByLabel("Send an email when NetMap stops checking devices");
+  await expect(box).toBeEnabled();
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(page.getByText("Monitoring warning emails turned on.", { exact: true })).toBeVisible();
+  await expect(box).toBeChecked();
+  expect(puts).toEqual([{ monitoring_delay_emails_enabled: true }]);
+  fail = true;
+  await box.click();
+  await expect(page.getByText("Database is locked").first()).toBeVisible();
+  await expect(box).toBeChecked();
+});
+
 test("Admin System lists notices, checks now and switches the feed off", async ({ page }) => {
   await setupAdminMocks(page);
   let current = { ...settings, notice_feed_enabled: true };

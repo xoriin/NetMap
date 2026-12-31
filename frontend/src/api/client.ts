@@ -890,6 +890,8 @@ export type SystemSettings = {
   totp_required: "off" | "admins" | "all";
   /** Email users when their account signs in from a browser it has not seen before. */
   new_device_alerts_enabled?: boolean;
+  /** Email the active email methods when monitoring checks stop for over 10 minutes. */
+  monitoring_delay_emails_enabled?: boolean;
   /** Show release notices from the NetMap project's notice feed. */
   notice_feed_enabled?: boolean;
 };

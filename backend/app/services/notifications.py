@@ -6,6 +6,8 @@ import socket
 import ssl
 import urllib.error
 import urllib.request
+from datetime import datetime
+from functools import partial
 from typing import Any, Callable
 from urllib.parse import urlparse, urlunparse
 from sqlalchemy import select
@@ -668,6 +670,50 @@ def _send_signal(message: str, s: dict[str, str]) -> str:
     req = urllib.request.Request(endpoint, data=payload, headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=10) as resp:
         return "ok" if resp.status in (200, 201) else f"HTTP {resp.status}"
+
+
+def monitoring_delay_emails(
+    db: Session, *, stopped: list[str], items: list[tuple[str, str, datetime | None]],
+) -> list[tuple[str, Callable[[], str]]]:
+    """One ready-to-send warning per active email method, saying which checks stopped."""
+    s = load_notification_settings(db)
+    branding = branding_subset(s)
+    methods = [
+        (profile["name"], {**{k: "" if v is None else str(v) for k, v in profile["config"].items()}, **branding})
+        for profile in list_notification_profiles(db, redacted=False, migrate_legacy=False)
+        if profile["provider"] == "smtp" and profile["enabled"] and profile["config"].get("smtp_to")
+    ]
+    if not methods and s.get("smtp_host") and s.get("smtp_to"):
+        methods = [("Email", s)]
+    app_name = " ".join(s.get("app_name", "").split()) or "NetMap"
+    names = [" ".join(name.split()) for name, _page, _checked in items]
+    if stopped:
+        heading = f"{' and '.join([stopped[0], *(what.lower() for what in stopped[1:])])} have stopped"
+        what = f"{app_name} has not finished checking your network for over 10 minutes."
+    else:
+        first = names[0] if len(names[0]) <= 60 else f"{names[0][:59]}…"
+        others = len(names) - 1
+        heading = f"Checks have stopped for {first}" + (f" and {others} other{'' if others == 1 else 's'}" if others else "")
+        what = f"{app_name} has not been able to check {'this item' if not others else f'these {len(names)} items'} for over 10 minutes."
+    meaning = f"This does not mean anything is down. {app_name} cannot tell right now, and you may not be alerted if something does go down."
+    action = f"In {app_name}, open Admin → Logs to see what is holding the checks up. If they do not start again, restart {app_name}."
+    rows = tuple(
+        (name, f"{f'Last checked {checked:%d %b %Y, %H:%M} UTC' if checked else 'Not checked yet'} · {page}")
+        for name, (_name, page, checked) in zip(names[:10], items)
+    )
+    if len(names) > 10:
+        rows += (("And more", f"{len(names) - 10} other items"),)
+    note = "You will not get another of these for at least 6 hours. To turn them off, go to Admin → Notifications."
+    details = "\n".join(f"{label}: {value}" for label, value in rows)
+    body = "\n\n".join(part for part in (what, meaning, details, action, note, f"— {app_name}") if part)
+    content = EmailContent(
+        eyebrow="Monitoring", heading=heading, paragraphs=(what, meaning, action), detail_rows=rows, note=note,
+        action_label=f"Open {app_name}" if s.get("email_brand_url") else "", action_url=s.get("email_brand_url", ""),
+    )
+    return [
+        (name, partial(_send_smtp, body, config, subject=f"{app_name} — {heading}", content=content))
+        for name, config in methods
+    ]
 
 
 def _alert_subject(message: str) -> str:

@@ -314,14 +314,19 @@ def verify_monitoring_upgrade(image: str, previous: str, environment: dict[str, 
                 )
 
             wait_for("public monitoring-delay warning beside healthy items", delayed_status, timeout=20)
-            wait_for("out-of-band SMTP monitoring warning", lambda: "status page source" in execute(peer, """
+            if execute(peer, "from pathlib import Path; print(Path('/tmp/monitoring-smoke-email').exists())") != "False":
+                raise RuntimeError("A short monitoring delay sent an email")
+            execute(candidate, """
+import app.main
+from app.services.monitoring.loop_health import LateItem, _email_operators
+assert _email_operators([], [LateItem('Delayed endpoint', 'Upgrade monitoring', None)])
+""")
+            wait_for("SMTP monitoring warning", lambda: "Checks have stopped for Delayed endpoint" in execute(peer, """
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
 path = Path('/tmp/monitoring-smoke-email')
-if path.exists():
-    message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
-    print(message.get_body(preferencelist=('plain',)).get_content())
+print(BytesParser(policy=policy.default).parsebytes(path.read_bytes())['subject'] if path.exists() else '')
 """), timeout=20)
             wait_for("both stalled HTTP connections to close", lambda: all(
                 f"closed {path}" in docker("logs", peer) for path in ("/slow-headers", "/slow-endpoint")

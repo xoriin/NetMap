@@ -46,6 +46,51 @@ function deliveryHistory(deliveries: NotificationDelivery[], profiles: Notificat
   return { rows, perProfile, inWindow, truncated };
 }
 
+function MonitoringWarningsPanel({ accessToken, onError, onSuccess }: {
+  accessToken: string;
+  onError: (message: string | null) => void;
+  onSuccess: (message: string | null) => void;
+}) {
+  const query = useApiQuery(() => api.adminSettings(accessToken), [accessToken]);
+  const [pending, setPending] = useState<boolean | null>(null);
+
+  async function toggle(next: boolean) {
+    setPending(next);
+    onError(null); onSuccess(null);
+    try {
+      query.setData(await api.updateAdminSettings(accessToken, { monitoring_delay_emails_enabled: next }));
+      onSuccess(next ? "Monitoring warning emails turned on." : "Monitoring warning emails turned off.");
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Unable to save the monitoring warning setting");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <section className="panel admin-panel nm-app-panel nm-motion-item" aria-label="Monitoring Warnings" style={motion(4)}>
+      <div className="admin-panel-header nm-app-panel-header">
+        <h2 className="admin-section-title"><Bell size={16} />Monitoring Warnings</h2>
+      </div>
+      {query.error && <div className="form-error">{query.error}</div>}
+      <div className="tool-form">
+        <label className="tool-form-inline-check">
+          <input
+            type="checkbox"
+            checked={pending ?? query.data?.monitoring_delay_emails_enabled === true}
+            disabled={pending !== null || !query.data}
+            onChange={(event) => void toggle(event.target.checked)}
+          />
+          <span className="tool-form-check-copy">
+            <span>Send an email when NetMap stops checking devices</span>
+            <span className="tool-note">Sent to every active email method when checks have been stopped for over 10 minutes, at most once every 6 hours. Down alerts for your devices are separate and are not affected. SuperAdmins always see the warning in NetMap.</span>
+          </span>
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export function NotificationsTab({
   accessToken,
   onError,
@@ -405,8 +450,10 @@ export function NotificationsTab({
         </aside>
       </div>
 
+      {canManageBranding && <MonitoringWarningsPanel accessToken={accessToken} onError={onError} onSuccess={onSuccess} />}
+
       {canManageBranding && (
-        <section className="panel admin-panel nm-app-panel email-branding-panel nm-motion-item" aria-label="Email Branding" style={motion(4)}>
+        <section className="panel admin-panel nm-app-panel email-branding-panel nm-motion-item" aria-label="Email Branding" style={motion(5)}>
           <div className="admin-panel-header nm-app-panel-header">
             <h2 className="admin-section-title"><IconPalette size={16} />Email Branding</h2>
           </div>

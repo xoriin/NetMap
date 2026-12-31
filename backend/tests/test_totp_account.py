@@ -294,6 +294,8 @@ def test_new_device_emails_can_be_switched_off_for_everyone_and_it_is_audited(cl
     assert response.status_code == 200 and response.json()["new_device_alerts_enabled"] is False
     assert client.put("/api/v1/admin/settings", headers=headers, json={"new_device_alerts_enabled": False}).status_code == 200
     assert client.put("/api/v1/admin/settings", headers=headers, json={"idle_timeout_minutes": 30}).json()["new_device_alerts_enabled"] is False
+    assert response.json()["monitoring_delay_emails_enabled"] is False
+    assert client.put("/api/v1/admin/settings", headers=headers, json={"monitoring_delay_emails_enabled": True}).json()["monitoring_delay_emails_enabled"] is True
     db.expire_all()
     assert alerts_enabled(db) is False
     changes = db.query(AuditLog).filter(AuditLog.action == "admin.new_device_alerts_changed").all()
