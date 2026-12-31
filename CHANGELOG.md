@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.8.5] - 2026-12-31
+
+### Added
+- Open **SSH** or **RDP** on your own computer straight from a device. NetMap never asks for or stores the password.
+- Monitor a device by hostname, for devices whose IP address changes. (#32)
+- Snooze alerts for one device or endpoint. You get an alert if it is still down when the snooze ends.
+- See and filter by tags in Monitoring. (#64)
+- Topology: group the map by VLAN, location, subnet, device type or health from the **View** button.
+- Topology: choose the speed and type for new links in **Link mode**.
+- Tools: a new **LLDP** tab shows what is plugged into each switch or router port, and can add missing devices and links to the map.
+- Exports: uptime reports for up to 30 days, with a CSV download.
+- New sign-in emails also cover new countries, and have a button to sign that device out.
+- Docker images are signed. [SECURITY.md](https://github.com/xoriin/NetMap/blob/main/SECURITY.md) shows how to check one.
+
+### Changed
+- **Check after upgrading:** devices that only answer on DNS port 53 now show as offline, because some firewalls answer that port for every address.
+- **Check after upgrading:** alert emails are titled with what happened, such as **Device name (IP address) is now OFFLINE**. Update any mail rules that look for **NetMap Notification**.
+- Phones have a new layout: **Home** shows what is down, **Devices** and **Networks** are single lists, and **Map** starts with your groups.
+- **Security** has a clearer event list with device names and a traffic timeline. Unknown addresses on your network are marked **Not in NetMap**.
+- Monitoring tables match Inventory's. Column widths you set there are reset once.
+- Inventory hides columns that don't fit while a device is open, so names are no longer cut off.
+- Device details highlight the whole row, and you can double-click the label to edit.
+- Spacing is consistent on every page, and **Exports** uses the full width.
+- SuperAdmins see new releases more easily, including on phones.
+
+### Fixed
+- One stuck device no longer stops every other check and leaves devices **Unknown**. (#74)
+- Status pages no longer flash **Status is temporarily unavailable**, and use less CPU on larger installs. A new outage can take a few seconds longer to appear. (#74)
+- Status pages and SuperAdmins are told when monitoring falls behind. Emails about it are off by default, in **Admin → Notifications**. (#74)
+- Upgrading with older notification settings no longer interrupts monitoring. (#74)
+- Email works with mail servers on port 465.
+- Reloading a page at the wrong moment no longer signs you out.
+- Topology: labels stay readable when zoomed out, and no longer cover devices.
+- Topology: **Per row** and **Auto-arrange** keep the number of devices you set for each row.
+- Security: opening an event shows its details instead of jumping to Topology.
+- The device **Activity** tab is readable in dark mode, shows more detail, and counts rejected traffic as blocked.
+- Deleting a group, site, SNMP profile or subnet no longer leaves other records pointing at it.
+- Security search can repair a damaged index on newer SQLite versions.
+- Smaller fixes to menus, filters, the sidebar, keyboard focus and text contrast.
+
 ## [1.8.4] - 2026-12-26
 
 ### Security
