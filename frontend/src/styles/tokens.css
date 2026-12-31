@@ -174,8 +174,9 @@
   --nm-workspace-gutter-y: 24px;
   --nm-workspace-section-gap: 16px;
   --nm-panel-inset: 16px;
+  --nm-side-column-min: 380px;
   /* A quarter of the page on wide screens, so side columns share an edge with the tiles above. */
-  --nm-side-column: max(380px, calc((100% - 3 * var(--nm-workspace-section-gap)) / 4));
+  --nm-side-column: max(var(--nm-side-column-min), calc((100% - 3 * var(--nm-workspace-section-gap)) / 4));
   --nm-space-1: 4px;
   --nm-space-2: 8px;
   --nm-space-3: 12px;

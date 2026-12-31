@@ -9,7 +9,7 @@ body.route-security .security-layout {
   display: grid;
   flex: 0 0 auto;
   gap: var(--nm-workspace-section-gap);
-  grid-template-columns: var(--nm-side-column) minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-columns: var(--nm-side-column-min) minmax(0, 4fr) minmax(0, 5fr);
 }
 
 .security-bento > .nm-summary-band {
@@ -87,7 +87,7 @@ body.route-security .security-layout {
 }
 
 @media (max-width: 1399px) {
-  .security-bento { grid-template-columns: var(--nm-side-column) minmax(0, 1fr); }
+  .security-bento { grid-template-columns: var(--nm-side-column-min) minmax(0, 1fr); }
   .security-bento > .nm-summary-band { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
@@ -130,7 +130,7 @@ body.theme-dark.route-security .security-results.nm-app-panel {
 }
 
 body.route-security .security-filters {
-  flex: 0 0 var(--nm-side-column);
+  flex: 0 0 var(--nm-side-column-min);
   gap: 11px;
   padding: 16px;
   border-radius: var(--nm-radius-lg);

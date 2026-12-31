@@ -118,7 +118,7 @@ for (const width of [1920, 1440, 1280]) {
   });
 }
 
-for (const width of [1920, 1440, 1280, 390]) {
+for (const width of [2560, 1920, 1440, 1280, 390]) {
   test(`Security keeps its legend labels and quick filters on one line at ${width}px`, async ({ page }) => {
     await open(page, "/security", width);
     const events = Array.from({ length: 100 }, (_, id) => ({ id, received_at: iso(1), event_time: null, action: id < 28 ? "block" : "pass", src_ip: "10.0.0.1", dst_ip: "1.1.1.1", protocol: "tcp", interface: "wan", raw_log: "" }));
@@ -143,9 +143,17 @@ for (const path of ["/locations", "/admin#users", "/admin#security", "/admin#aut
   });
 }
 
-test("every page uses the same side column width", async ({ page }) => {
+for (const width of [1440, 1920, 2560]) {
+  test(`Security keeps its filters compact at ${width}px`, async ({ page }) => {
+    await open(page, "/security", width);
+    const widths = await page.locator(".security-mix-panel, .security-filters").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width)));
+    expect(widths).toEqual([380, 380]);
+  });
+}
+
+test("side columns share one width on every page but Security", async ({ page }) => {
   const widths: Record<string, number> = {};
-  for (const [path, side] of [["/locations", ".nm-console-side"], ["/ipam#internal", ".ipam-context"], ["/tools", ".tools-support-rail"], ["/exports", ".exports-context"], ["/security", ".security-filters"]] as const) {
+  for (const [path, side] of [["/locations", ".nm-console-side"], ["/ipam#internal", ".ipam-context"], ["/tools", ".tools-support-rail"], ["/exports", ".exports-context"]] as const) {
     await open(page, path, 1920);
     widths[path] = Math.round(await page.locator(side).first().evaluate((node) => node.getBoundingClientRect().width));
   }
