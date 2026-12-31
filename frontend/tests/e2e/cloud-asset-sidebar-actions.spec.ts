@@ -28,7 +28,7 @@ for(const theme of ['light','dark'] as const) {
   await expect.poll(async()=>field.evaluate(el=>{
    const probe=document.createElement('span'); probe.style.background='var(--nm-row-hover)'; document.body.append(probe);
    const want=getComputedStyle(probe).backgroundColor; probe.remove();
-   return getComputedStyle(el).backgroundColor===want;
+   return getComputedStyle(el,'::before').backgroundColor===want;
   })).toBe(true);
  });
 
