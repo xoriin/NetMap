@@ -155,9 +155,17 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           cosign sign --yes "$IMAGE_NAME@$DIGEST"
-          cosign verify "$IMAGE_NAME@$DIGEST" \
-            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          # Docker Hub can take a while to list a new signature.
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if cosign verify "$IMAGE_NAME@$DIGEST" \
+              --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null; then
+              exit 0
+            fi
+            echo "Signature not verified yet (attempt $attempt)"
+            sleep 15
+          done
+          exit 1
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
