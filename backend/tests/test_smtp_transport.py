@@ -49,3 +49,21 @@ def test_encryption_follows_the_port(used, port, tls, expected):
     settings = {"smtp_host": "mail.example.com", "smtp_port": port, "smtp_tls": tls, "smtp_to": "a@example.com", "smtp_user": "u", "smtp_password": "p"}
     assert notifications._send_smtp("Hello", settings) == "ok"
     assert used == expected
+
+
+@pytest.mark.parametrize("message, subject, body", [
+    ("NetMap Alert\n\n⚠️ nas (10.0.0.2) is now OFFLINE", "⚠️ nas (10.0.0.2) is now OFFLINE", ()),
+    ("[TEST] Home Lab Alert\n\n✅ nas (10.0.0.2) is back ONLINE", "[TEST] ✅ nas (10.0.0.2) is back ONLINE", ()),
+    ("NetMap Alert\n\n📅 1 IP reservation(s) expiring soon:\n• printer", "📅 1 IP reservation(s) expiring soon", ("• printer",)),
+    ("NetMap Alert", "NetMap Alert", ()),
+    ("", "Notification", ()),
+])
+def test_alert_emails_are_titled_with_what_happened(message, subject, body):
+    from app.services.email_templates import split_headline
+
+    assert split_headline(message) == (subject, body)
+    assert notifications._alert_subject(message) == subject
+
+
+def test_a_long_alert_title_is_shortened():
+    assert len(notifications._alert_subject("x" * 500)) == 150

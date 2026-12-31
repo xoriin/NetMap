@@ -73,6 +73,19 @@ def branding_subset(settings: dict[str, str]) -> dict[str, str]:
     return {key: str(settings[key]) for key in keys if key in settings}
 
 
+def split_headline(plain_text: str) -> tuple[str, tuple[str, ...]]:
+    """What happened, then the rest. The "<app name> Alert" line above an alert is skipped."""
+    chunks = [chunk.strip() for chunk in plain_text.split("\n\n") if chunk.strip()]
+    if not chunks:
+        return "Notification", ()
+    prefix = ""
+    if len(chunks) > 1 and "\n" not in chunks[0] and chunks[0].endswith(" Alert"):
+        prefix = "[TEST] " if chunks[0].startswith("[TEST] ") else ""
+        chunks = chunks[1:]
+    first, _, rest = chunks[0].partition("\n")
+    return prefix + " ".join(first.split()).rstrip(":"), tuple(part for part in (rest.strip(), *chunks[1:]) if part)
+
+
 def build_email_message(
     plain_text: str,
     settings: dict[str, str],
@@ -139,12 +152,8 @@ def _render_html(plain_text: str, settings: dict[str, str], content: EmailConten
     if theme not in {"login_banner", "clean_stripe"}:
         theme = "login_banner"
     if content is None:
-        chunks = tuple(chunk.strip() for chunk in plain_text.split("\n\n") if chunk.strip())
-        content = EmailContent(
-            eyebrow="Notification",
-            heading=chunks[0].splitlines()[0] if chunks else "Notification",
-            paragraphs=chunks[1:] if len(chunks) > 1 else chunks,
-        )
+        heading, paragraphs = split_headline(plain_text)
+        content = EmailContent(eyebrow="Notification", heading=heading, paragraphs=paragraphs)
 
     safe_name = escape(brand_name)
     safe_logo = escape(logo_src, quote=True)

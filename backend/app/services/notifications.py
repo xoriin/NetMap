@@ -16,6 +16,7 @@ from app.services.email_templates import (
     branding_subset,
     build_email_message,
     load_email_branding_settings,
+    split_headline,
 )
 
 logger = logging.getLogger(__name__)
@@ -669,6 +670,11 @@ def _send_signal(message: str, s: dict[str, str]) -> str:
         return "ok" if resp.status in (200, 201) else f"HTTP {resp.status}"
 
 
+def _alert_subject(message: str) -> str:
+    headline = split_headline(message)[0]
+    return headline if len(headline) <= 150 else f"{headline[:149]}…"
+
+
 IMPLICIT_TLS_PORT = 465
 
 
@@ -676,7 +682,7 @@ def _send_smtp(
     message: str,
     s: dict[str, str],
     *,
-    subject: str = "NetMap Notification",
+    subject: str | None = None,
     content: EmailContent | None = None,
 ) -> str:
     host = s.get("smtp_host", "").strip()
@@ -692,7 +698,7 @@ def _send_smtp(
     msg = build_email_message(
         message,
         s,
-        subject=subject,
+        subject=subject or _alert_subject(message),
         from_addr=from_addr,
         to_addr=to_addr,
         content=content,
