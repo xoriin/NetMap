@@ -2824,9 +2824,13 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 }
 
 .details-panel dl {
+  --details-label-width: 110px;
+  --details-column-gap: 12px;
+  --details-row-gap: 16px;
   display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 16px 12px;
+  isolation: isolate;
+  grid-template-columns: var(--details-label-width) 1fr;
+  gap: var(--details-row-gap) var(--details-column-gap);
   margin: 18px 0;
   padding: 0 4px;
 }
@@ -2844,6 +2848,7 @@ body.theme-dark .modal-header button.modal-close-btn:hover {
 
 .details-panel dd {
   margin: 0;
+  align-content: center;
   font-size: 13.5px;
   color: var(--nm-text);
   overflow-wrap: anywhere;
@@ -3059,16 +3064,25 @@ body.route-inventory .details-panel .device-security-panel {
 .details-monitor-value .nm-snooze { align-self: center; }
 
 .editable-dd {
+  position: relative;
   cursor: text;
-  border-radius: 3px;
-  padding: 1px 3px;
-  margin: -1px -3px;
+}
+
+.editable-dd:focus-visible { outline: none; }
+
+/* The highlight covers the whole row: label, value and half the gap on each side. */
+.editable-dd::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--details-row-gap) / -2) -8px calc(var(--details-row-gap) / -2) calc(-8px - var(--details-label-width) - var(--details-column-gap));
+  border-radius: var(--nm-radius-sm);
+  content: "";
   transition: background 0.12s;
 }
 
-.editable-dd:hover {
-  background: var(--nm-row-hover);
-}
+.editable-dd:hover:not(:has(input, select, textarea))::before { background: var(--nm-row-hover); }
+.editable-dd:focus-visible::before { outline: 2px solid var(--nm-focus-border); outline-offset: -2px; }
+dt:has(+ .editable-dd) { pointer-events: none; }
 
 .details-copy-row {
   display: inline-flex;

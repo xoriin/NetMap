@@ -266,18 +266,29 @@ for (const theme of ['light','dark'] as const) {
    addresses:Array.from({length:30},(_,i)=>mockAddress({id:i+1,ip_address:`8.8.8.${i+1}`,label:`Endpoint ${i+1}`}))});
   await page.route('**/api/v1/admin/device-types', route=>route.fulfill({json:[]}));
   const token = (name:string) => page.evaluate(variable=>{ const probe=document.createElement('i'); probe.style.color=`var(${variable})`; document.body.append(probe); const value=getComputedStyle(probe).color; probe.remove(); return value; }, name);
-  const hovered = async (selector:string) => {
+  const hovered = async (selector:string, part?:string) => {
    const el=page.locator(selector).first();
    await el.hover();
    await page.waitForTimeout(250);
-   const style=await el.evaluate(node=>{ const s=getComputedStyle(node); return {background:s.backgroundColor,color:s.color,border:s.borderTopColor}; });
+   const style=await el.evaluate((node,pseudo)=>{ const s=getComputedStyle(node,pseudo); return {background:s.backgroundColor,color:s.color,border:s.borderTopColor}; },part);
    await page.mouse.move(0,0);
    return style;
   };
   const read = async () => {
    const next=await hovered('.inv-pagination-btn:not(:disabled)');
    await page.locator('.inventory-row:not(.inventory-table-header)').first().click();
-   const field=await hovered('.editable-dd');
+   const field=await hovered('.editable-dd','::before');
+   expect(await page.locator('.details-panel dl').first().evaluate(list=>new Set([...list.querySelectorAll('dd')].map(dd=>{ const s=getComputedStyle(dd); return Math.round((dd.getBoundingClientRect().left+parseFloat(s.paddingLeft))*10)/10; })).size)).toBe(1);
+   const row=page.locator('dt:has-text("IP address") + .editable-dd');
+   const label=page.locator('dt:has(+ .editable-dd)',{hasText:'IP address'});
+   const spot=(await label.boundingBox())!;
+   await page.mouse.move(spot.x+spot.width/2,spot.y+spot.height/2);
+   await expect(row).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+   expect(await row.evaluate(node=>node.matches(':hover'))).toBe(true);
+   await page.mouse.dblclick(spot.x+spot.width/2,spot.y+spot.height/2);
+   await expect(row.locator('input')).toBeVisible();
+   await page.keyboard.press('Escape');
+   await page.mouse.move(0,0);
    const add=await page.locator('.inventory-panel-header .nm-btn--primary:visible').first().evaluate(node=>({height:getComputedStyle(node).height,radius:getComputedStyle(node).borderTopLeftRadius}));
    return {next,field,add};
   };
